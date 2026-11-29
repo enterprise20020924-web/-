@@ -1,0 +1,59 @@
+name: deploy-pages
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - 'dist/**'
+      - '.github/workflows/pages.yaml'
+  workflow_run:
+    workflows: ['bundle']
+    types:
+      - completed
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout dist only
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: |
+            dist
+          sparse-checkout-cone-mode: true
+          fetch-depth: 1
+
+      - name: Prepare static site payload
+        run: |
+          mkdir -p _site
+          cp -r dist _site/dist
+          touch _site/.nojekyll
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
