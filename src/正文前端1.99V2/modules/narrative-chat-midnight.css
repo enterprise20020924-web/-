@@ -1,0 +1,98 @@
+/* =========================================================
+   Midnight Refined Velvet-Obsidian Comic Mode (clean, high-craft contrast)
+   ========================================================= */
+.bp-chat-thread.is-midnight {
+  color-scheme: dark;
+  --p5-paper: linear-gradient(142deg, #05091d 0%, #091234 48%, #060a22 100%);
+  --p5-plane-a: rgba(20, 44, 134, 0.24);
+  --p5-plane-b: rgba(16, 36, 114, 0.3);
+  --p5-sweep-0: rgba(24, 66, 224, 0.16);
+  --p5-sweep-1: rgba(36, 226, 248, 0.06);
+  --p5-sweep-2: rgba(5, 9, 29, 0);
+  --p5-spine-top: rgba(36, 226, 248, 0.04);
+  --p5-spine-mid: rgba(244, 50, 82, 0.2);
+  --p5-spine-line: rgba(36, 226, 248, 0.45);
+  --p5-hairline-a: rgba(36, 226, 248, 0.52);
+  --p5-hairline-b: rgba(244, 50, 82, 0.55);
+  --p5-dot-color: rgba(160, 215, 255, 0.08);
+  --p5-ink: #f4f9ff;
+  --p5-scene-opacity: 0.1;
+}
+
+.bp-chat-thread.is-midnight .bp-chat-thread-viewport::-webkit-scrollbar-thumb {
+  background: rgba(36, 226, 248, 0.44);
+}
+
+.bp-chat-thread.is-midnight .bp-chat-thread-viewport::-webkit-scrollbar-thumb:hover {
+  background: rgba(36, 226, 248, 0.82);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .bp-chat-thread.is-midnight .bp-chat-thread-viewport {
+    scrollbar-color: rgba(36, 226, 248, 0.48) transparent;
+  }
+}
+.bp-chat-thread.is-midnight .bp-chat-narration {
+  color: #f4fbff;
+  --p5-nar-fill: #183bb8;
+  --p5-nar-ink: #040712;
+  --p5-nar-collar: #24e2f8;
+  --p5-nar-back: #f43252;
+  --p5-nar-back-dot: rgba(255, 255, 255, 0.34);
+  --p5-nar-cyan: #24e2f8;
+  --p5-nar-tape: #ffffff;
+  --p5-nar-star: #24e2f8;
+  --p5-nar-left-bar: #24e2f8;
+  --p5-nar-dot: rgba(140, 232, 255, 0.26);
+  --p5-nar-slash: rgba(255, 255, 255, 0.14);
+}
+
+.bp-chat-thread.is-midnight .bp-chat-row.is-narration:hover .bp-chat-narration {
+  --p5-nar-collar: #ffffff;
+}
+.bp-chat-thread.is-midnight .bp-chat-bubble-shell {
+  --p5-bub-fill: #09133c;
+
+  --p5-bub-stroke: #ffffff;
+  --p5-bub-shadow: rgba(244, 50, 82, 0.54);
+  --p5-bub-accent: #f43252;
+  --p5-bub-inner: rgba(36, 226, 248, 0.52);
+  --p5-bub-sheen: rgba(255, 255, 255, 0.05);
+}
+
+.bp-chat-thread.is-midnight .bp-chat-dialogue.is-right .bp-chat-bubble-shell {
+  --p5-bub-fill: #ffffff;
+  --p5-bub-stroke: #24e2f8;
+  --p5-bub-shadow: rgba(22, 62, 232, 0.72);
+  --p5-bub-accent: #163ee8;
+  --p5-bub-inner: rgba(22, 62, 232, 0.2);
+}
+
+.bp-chat-thread.is-midnight .bp-chat-cutin-frame {
+  --p5-port-ink: #04081a;
+  --p5-port-shadow: rgba(36, 226, 248, 0.36);
+}
+
+.bp-chat-thread.is-midnight .bp-chat-dialogue.is-right .bp-chat-cutin-frame {
+  --p5-port-shadow: rgba(244, 50, 82, 0.48);
+}
+
+.bp-chat-thread.is-midnight .bp-chat-latest-button {
+  background: #f43252;
+  border-color: #ffffff;
+  box-shadow: 5px 5px 0 #24e2f8;
+}
+
+.bp-chat-thread.is-midnight .bp-chat-latest-button:hover {
+  background: #24e2f8;
+  color: #060d30;
+  box-shadow: 7px 7px 0 #f43252;
+}
+
+.bp-chat-thread.is-midnight .bp-chat-empty-state {
+  color: #9cb8e4;
+}
+
+.bp-chat-thread.is-midnight .bp-chat-empty-state strong {
+  color: #ffffff;
+}

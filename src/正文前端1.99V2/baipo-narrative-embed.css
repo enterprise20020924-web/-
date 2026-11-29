@@ -1,0 +1,6 @@
+@import './styles/bp.tokens.css';
+@import './styles/bp.base.css';
+
+.bp-narrative-panel.is-battle-open > :not(.bp-inline-battle) {
+  visibility: hidden;
+}

@@ -183,16 +183,17 @@ function tavern_sync(compiler: webpack.Compiler) {
 }
 
 function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Configuration {
-  const should_obfuscate = fs
-    .readFileSync(path.join(import.meta.dirname, entry.script), 'utf-8')
-    .includes('@obfuscate');
+  const entry_source = fs.readFileSync(path.join(import.meta.dirname, entry.script), 'utf-8');
+  const should_obfuscate = entry_source.includes('@obfuscate');
+  const should_disable_production_source_map = entry_source.includes('@no-production-source-map');
+  const should_allow_async_chunks = entry_source.includes('@allow-async-chunks');
   const script_filepath = path.parse(entry.script);
 
   return (_env, argv) => ({
     experiments: {
       outputModule: true,
     },
-    devtool: argv.mode === 'production' ? 'source-map' : 'eval-source-map',
+    devtool: argv.mode === 'production' ? (should_disable_production_source_map ? false : 'source-map') : 'eval-source-map',
     watchOptions: {
       ignored: ['**/dist', '**/node_modules'],
     },
@@ -216,10 +217,12 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
         'dist',
         path.relative(import.meta.dirname, script_filepath.dir).replace(/^[^\\/]+[\\/]/, ''),
       ),
-      chunkFilename: `${script_filepath.name}.[contenthash].chunk.js`,
+      chunkFilename: should_allow_async_chunks
+        ? 'chunks/[name].[contenthash:8].js'
+        : `${script_filepath.name}.[contenthash].chunk.js`,
       asyncChunks: true,
       clean: true,
-      publicPath: '',
+      publicPath: should_allow_async_chunks ? 'auto' : '',
       library: {
         type: 'module',
       },
@@ -233,6 +236,14 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
         },
         {
           oneOf: [
+            {
+              resourceQuery: /asset-url/,
+              type: 'asset/resource',
+              generator: {
+                filename: 'payloads/[name][ext]',
+              },
+              exclude: /node_modules/,
+            },
             {
               test: /\.tsx?$/,
               loader: 'ts-loader',
@@ -317,6 +328,7 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
             {
               test: /\.html$/,
               use: 'html-loader',
+              resourceQuery: { not: [/vue/] },
               exclude: /node_modules/,
             },
             {
@@ -460,7 +472,7 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
           // globs: ['src/panel/component/*.vue'],
           resolvers: [VueUseComponentsResolver(), VueUseDirectiveResolver()],
         }),
-        new webpack.optimize.LimitChunkCountPlugin({ maxChunks: 1 }),
+        ...(should_allow_async_chunks ? [] : [new webpack.optimize.LimitChunkCountPlugin({ maxChunks: 1 })]),
         new webpack.DefinePlugin({
           __VUE_OPTIONS_API__: false,
           __VUE_PROD_DEVTOOLS__: process.env.CI !== 'true',
@@ -482,6 +494,9 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
           : [],
       ),
     optimization: {
+      ...(should_allow_async_chunks
+        ? { moduleIds: 'deterministic', chunkIds: 'named', mangleExports: 'deterministic' }
+        : {}),
       minimize: true,
       minimizer: [
         argv.mode === 'production'
@@ -497,26 +512,43 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
               },
             }),
       ],
-      splitChunks: {
-        chunks: 'async',
-        minSize: 20000,
-        minChunks: 1,
-        maxAsyncRequests: 30,
-        maxInitialRequests: 30,
-        cacheGroups: {
-          vendor: {
-            name: 'vendor',
-            test: /[\\/]node_modules[\\/]/,
-            priority: -10,
-          },
-          default: {
-            name: 'default',
+      splitChunks: (should_allow_async_chunks
+        ? {
+            chunks: 'async',
+            minSize: 15000,
             minChunks: 2,
-            priority: -20,
-            reuseExistingChunk: true,
-          },
-        },
-      },
+            maxAsyncRequests: 30,
+            maxInitialRequests: 30,
+            cacheGroups: {
+              defaultVendors: false,
+              default: {
+                name: 'shared-async',
+                minChunks: 2,
+                priority: -20,
+                reuseExistingChunk: true,
+              },
+            },
+          }
+        : {
+            chunks: 'async',
+            minSize: 20000,
+            minChunks: 1,
+            maxAsyncRequests: 30,
+            maxInitialRequests: 30,
+            cacheGroups: {
+              vendor: {
+                name: 'vendor',
+                test: /[\\/]node_modules[\\/]/,
+                priority: -10,
+              },
+              default: {
+                name: 'default',
+                minChunks: 2,
+                priority: -20,
+                reuseExistingChunk: true,
+              },
+            },
+          }) as NonNullable<webpack.Configuration['optimization']>['splitChunks'],
     },
     externals: ({ context, request }, callback) => {
       if (!context || !request) {

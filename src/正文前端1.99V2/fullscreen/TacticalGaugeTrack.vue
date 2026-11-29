@@ -1,0 +1,72 @@
+<template>
+  <svg class="bp-tb-track" viewBox="0 0 196 14" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient :id="`${uid}-fill`" x1="0" y1="0" x2="1" y2="0">
+        <template v-if="tone === 'gold'">
+          <stop offset="0%" stop-color="#de9223" />
+          <stop offset="100%" stop-color="#ffdb62" />
+        </template>
+        <template v-else-if="tone === 'pink'">
+          <stop offset="0%" stop-color="#dd689e" />
+          <stop offset="100%" stop-color="#ffd9ef" />
+        </template>
+        <template v-else>
+          <stop offset="0%" stop-color="#1689dc" />
+          <stop offset="62%" stop-color="#20dde9" />
+          <stop offset="100%" stop-color="#89ffef" />
+        </template>
+      </linearGradient>
+      <clipPath v-if="metrics.clipPath" :id="`${uid}-charge`">
+        <path :d="metrics.clipPath" />
+      </clipPath>
+    </defs>
+
+    <!-- 深海暗底槽 -->
+    <path d="M5 1.5H195L191 12.5H1Z" fill="#0b1b44" vector-effect="non-scaling-stroke" />
+
+    <!-- 流光填充 + 亮黄封口高光 + 末缘白闪 + 循环微流光 -->
+    <template v-if="metrics.fillPath">
+      <path :d="metrics.fillPath" :fill="`url(#${uid}-fill)`" />
+      <path :d="metrics.capPath" fill="#f5ff92" />
+      <path :d="metrics.glintPath" fill="#ffffff" />
+      <g :clip-path="`url(#${uid}-charge)`">
+        <path d="M7 2h8l-4 10H3Z" class="bp-tb-flow-glint" fill="#ffffff" />
+      </g>
+    </template>
+
+    <!-- 斜切刻度线 -->
+    <path
+      v-for="(tickD, idx) in metrics.ticks"
+      :key="idx"
+      :d="tickD"
+      stroke="#87b8e8"
+      stroke-opacity="0.6"
+      stroke-width="0.85"
+      vector-effect="non-scaling-stroke"
+    />
+
+    <!-- 完整闭合四边外框 -->
+    <path d="M5 1.5H195L191 12.5H1Z" fill="none" stroke="#517899" stroke-width="0.85" vector-effect="non-scaling-stroke" />
+  </svg>
+</template>
+
+<script setup lang="ts">
+import { computed, useId } from 'vue';
+import { buildGaugeTrackMetrics } from './tactical-svg';
+
+const props = withDefaults(
+  defineProps<{
+    value: number;
+    max: number;
+    tone?: 'electric' | 'gold' | 'pink';
+    core?: boolean;
+  }>(),
+  {
+    tone: 'electric',
+    core: false,
+  },
+);
+
+const uid = `bp-gauge-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+const metrics = computed(() => buildGaugeTrackMetrics(props.value, props.max, props.core));
+</script>
