@@ -83,6 +83,8 @@ export interface FixedIdentityStart {
   potential: number;
 }
 
+export const DEFAULT_STARTING_RANK = 'D';
+
 export interface IdentityMechanismDefinition {
   id: string;
   kind: 'affection-count';
@@ -107,6 +109,7 @@ export interface Archetype {
   icon: string;
   passiveSkill: Skill;
   fixedStart?: FixedIdentityStart; // 身份自带开局条件，不消耗加点额度
+  startingRank?: string; // 仅固定初始段位，不锁定等级与潜力
   startingAttributePoints?: number;
   startingItems?: Record<string, { 类型: '其他'; 描述: string; 数量: number }>;
   openingStory?: string;
@@ -168,7 +171,7 @@ export const INITIAL_ATTRIBUTES: CharacterAttributes = {
     _等级: 1,
     经验值: 0,
     声望: 0,
-    _段位: '无段位',
+    _段位: DEFAULT_STARTING_RANK,
   },
   核心状态: {
     $属性点: 0,

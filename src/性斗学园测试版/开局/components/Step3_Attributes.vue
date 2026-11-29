@@ -64,6 +64,9 @@
       身份固定开局：{{ fixedStart.level }} 级 · {{ fixedStart.rank }}-rank ·
       {{ fixedStart.potential }} 潜力，不消耗加点额度。
     </p>
+    <p v-else class="sk-assessment-fixed-note text-secondary text-sm">
+      开局固定段位：{{ startingRank }}-rank。
+    </p>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <div
         v-for="stat in stats"
@@ -143,6 +146,7 @@ import { CharacterAttributes, CharacterData } from '../types';
 import {
   getIdentityFixedStart,
   getIdentityInitialAttributes,
+  getIdentityStartingRank,
   isIdentityAttributeLocked,
 } from '../utils/identityStartingAttributes';
 import { updateLatestStatData } from '../../shared/mvuStore';
@@ -160,6 +164,7 @@ const isUpdating = ref(false);
 const x10Mode = ref(false);
 const identity = computed(() => getIdentityById(props.data.archetypeId));
 const fixedStart = computed(() => getIdentityFixedStart(props.data));
+const startingRank = computed(() => getIdentityStartingRank(props.data));
 const initialAttributes = computed(() => getIdentityInitialAttributes(props.data));
 const isStatLocked = (path: string) => isIdentityAttributeLocked(props.data, path);
 

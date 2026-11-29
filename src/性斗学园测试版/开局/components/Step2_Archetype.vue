@@ -104,6 +104,9 @@
               固定以 {{ selectedArchetype.fixedStart.level }} 级、{{ selectedArchetype.fixedStart.rank }}-rank、
               {{ selectedArchetype.fixedStart.potential }} 潜力开局，等级与潜力不可调整，不消耗加点额度。
             </p>
+            <p v-else-if="selectedArchetype.startingRank" class="sk-archetype-fixed text-secondary mb-4 text-sm">
+              初始段位固定为 {{ selectedArchetype.startingRank }}-rank。
+            </p>
 
             <div class="sk-archetype-bonuses w-full pt-4 border-t border-white/10">
               <h4 class="sk-archetype-bonus-title text-xs uppercase tracking-widest text-gray-500 mb-3">永久状态</h4>

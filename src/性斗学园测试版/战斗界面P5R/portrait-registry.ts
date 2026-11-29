@@ -111,6 +111,7 @@ const FULLBODY_PORTRAIT_META: Array<
   { fileName: '白川千夏.png', names: ['白川千夏', '白川', '千夏'], affiliation: '女权协会 见习成员' },
   { fileName: '白石响子.png', names: ['白石响子', '白石', '响子'], affiliation: '独立' },
   { fileName: '神崎凛1.png', names: ['神崎凛'], affiliation: '学生会' },
+  { fileName: '竹取赫映4K.png', displayName: '竹取赫映', names: ['竹取赫映', '竹取', '赫映'], affiliation: 'BF社' },
   { fileName: '米莉.png', names: ['米莉'], affiliation: '体育联盟 啦啦队' },
   { fileName: '索亚伊万诺娃.png', names: ['索亚伊万诺娃', '索亚', '伊万诺娃'], affiliation: '独立' },
   { fileName: '索菲亚.png', names: ['索菲亚'], affiliation: '教师' },

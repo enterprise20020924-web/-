@@ -442,6 +442,7 @@ export const ARCHETYPES: Record<Gender, Archetype[]> = {
       defaultName: '江口虎子',
       description: '健康的小麦色皮肤，性格豪爽，玩得很花。',
       icon: 'Zap',
+      startingRank: 'B',
       userProfile: {
         basicInfo: `<user>生得一副让常人看上一眼就发怵的霸气长相与气场：丰满的小麦色身躯，及臀的狂野纯白长发大背头，不同寻常的金瞳，笑起来会露出一排尖锐的鲨鱼齿。
 甚至拥有一米八二的身高，帅气到炸也是比漂亮更符合她的形容词。

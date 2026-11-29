@@ -1,10 +1,21 @@
 import { getSelectedIdentity } from '../data/identityDatabase';
-import { INITIAL_ATTRIBUTES, type CharacterAttributes, type CharacterData, type FixedIdentityStart } from '../types';
+import {
+  DEFAULT_STARTING_RANK,
+  INITIAL_ATTRIBUTES,
+  type CharacterAttributes,
+  type CharacterData,
+  type FixedIdentityStart,
+} from '../types';
 
 type IdentitySelection = Pick<CharacterData, 'name' | 'gender' | 'archetypeId'>;
 
 export function getIdentityFixedStart(data: IdentitySelection) {
   return getSelectedIdentity(data)?.fixedStart;
+}
+
+export function getIdentityStartingRank(data: IdentitySelection): string {
+  const identity = getSelectedIdentity(data);
+  return identity?.fixedStart?.rank ?? identity?.startingRank ?? DEFAULT_STARTING_RANK;
 }
 
 function withFixedStart(attributes: CharacterAttributes, start: FixedIdentityStart): CharacterAttributes {
@@ -19,22 +30,31 @@ function withFixedStart(attributes: CharacterAttributes, start: FixedIdentitySta
 export function applyIdentityStartingAttributes(data: CharacterData, previous?: CharacterData): CharacterData {
   const start = getIdentityFixedStart(data);
   if (start) return { ...data, attributes: withFixedStart(data.attributes, start) };
-  if (!previous || !getIdentityFixedStart(previous)) return data;
-
-  // 切换身份时撤回原身份赠送的三项固定数值，其余已分配属性照常保留。
+  const startingRank = getIdentityStartingRank(data);
+  if (previous && getIdentityFixedStart(previous)) {
+    // 切换身份时撤回原身份赠送的三项固定数值，其余已分配属性照常保留。
+    return {
+      ...data,
+      attributes: withFixedStart(data.attributes, {
+        level: INITIAL_ATTRIBUTES.角色基础._等级,
+        rank: startingRank,
+        potential: INITIAL_ATTRIBUTES.核心状态._潜力,
+      }),
+    };
+  }
+  if (data.attributes.角色基础._段位 === startingRank) return data;
   return {
     ...data,
-    attributes: withFixedStart(data.attributes, {
-      level: INITIAL_ATTRIBUTES.角色基础._等级,
-      rank: INITIAL_ATTRIBUTES.角色基础._段位 ?? '无段位',
-      potential: INITIAL_ATTRIBUTES.核心状态._潜力,
-    }),
+    attributes: {
+      ...data.attributes,
+      角色基础: { ...data.attributes.角色基础, _段位: startingRank },
+    },
   };
 }
 
 export function getIdentityInitialAttributes(data: IdentitySelection): CharacterAttributes {
   const attributes: CharacterAttributes = {
-    角色基础: { ...INITIAL_ATTRIBUTES.角色基础 },
+    角色基础: { ...INITIAL_ATTRIBUTES.角色基础, _段位: getIdentityStartingRank(data) },
     核心状态: { ...INITIAL_ATTRIBUTES.核心状态 },
     基础属性: { ...INITIAL_ATTRIBUTES.基础属性 },
   };
@@ -50,8 +70,10 @@ export function isIdentityAttributeLocked(data: IdentitySelection, path: string)
 export function getIdentityStartingUpdates(data: IdentitySelection): Record<string, unknown> {
   const identity = getSelectedIdentity(data);
   const start = identity?.fixedStart;
+  const startingRank = getIdentityStartingRank(data);
   const updates: Record<string, unknown> = {
     '角色基础.身份': identity?.name ?? '泛泛之辈',
+    '角色基础._段位': startingRank,
     ...(start
       ? { '角色基础._等级': start.level, '角色基础._段位': start.rank, '核心状态._潜力': start.potential }
       : {}),
