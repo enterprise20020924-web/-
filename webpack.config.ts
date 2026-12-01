@@ -183,17 +183,27 @@ function tavern_sync(compiler: webpack.Compiler) {
 }
 
 function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Configuration {
+<<<<<<< HEAD
   const entry_source = fs.readFileSync(path.join(import.meta.dirname, entry.script), 'utf-8');
   const should_obfuscate = entry_source.includes('@obfuscate');
   const should_disable_production_source_map = entry_source.includes('@no-production-source-map');
   const should_allow_async_chunks = entry_source.includes('@allow-async-chunks');
+=======
+  const should_obfuscate = fs
+    .readFileSync(path.join(import.meta.dirname, entry.script), 'utf-8')
+    .includes('@obfuscate');
+>>>>>>> d15c13b75048ffee032e7915e3bbab5f70489147
   const script_filepath = path.parse(entry.script);
 
   return (_env, argv) => ({
     experiments: {
       outputModule: true,
     },
+<<<<<<< HEAD
     devtool: argv.mode === 'production' ? (should_disable_production_source_map ? false : 'source-map') : 'eval-source-map',
+=======
+    devtool: argv.mode === 'production' ? 'source-map' : 'eval-source-map',
+>>>>>>> d15c13b75048ffee032e7915e3bbab5f70489147
     watchOptions: {
       ignored: ['**/dist', '**/node_modules'],
     },
@@ -217,12 +227,19 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
         'dist',
         path.relative(import.meta.dirname, script_filepath.dir).replace(/^[^\\/]+[\\/]/, ''),
       ),
+<<<<<<< HEAD
       chunkFilename: should_allow_async_chunks
         ? 'chunks/[name].[contenthash:8].js'
         : `${script_filepath.name}.[contenthash].chunk.js`,
       asyncChunks: true,
       clean: true,
       publicPath: should_allow_async_chunks ? 'auto' : '',
+=======
+      chunkFilename: `${script_filepath.name}.[contenthash].chunk.js`,
+      asyncChunks: true,
+      clean: true,
+      publicPath: '',
+>>>>>>> d15c13b75048ffee032e7915e3bbab5f70489147
       library: {
         type: 'module',
       },
@@ -237,6 +254,7 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
         {
           oneOf: [
             {
+<<<<<<< HEAD
               resourceQuery: /asset-url/,
               type: 'asset/resource',
               generator: {
@@ -245,6 +263,8 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
               exclude: /node_modules/,
             },
             {
+=======
+>>>>>>> d15c13b75048ffee032e7915e3bbab5f70489147
               test: /\.tsx?$/,
               loader: 'ts-loader',
               options: {
@@ -328,7 +348,10 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
             {
               test: /\.html$/,
               use: 'html-loader',
+<<<<<<< HEAD
               resourceQuery: { not: [/vue/] },
+=======
+>>>>>>> d15c13b75048ffee032e7915e3bbab5f70489147
               exclude: /node_modules/,
             },
             {
@@ -464,6 +487,10 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
             { from: 'klona', imports: ['klona'] },
             { from: 'vue-final-modal', imports: ['useModal'] },
             { from: 'zod', imports: ['z'] },
+<<<<<<< HEAD
+=======
+            { from: 'type-fest', imports: [['*', 'TypeFest']], type: true },
+>>>>>>> d15c13b75048ffee032e7915e3bbab5f70489147
           ],
         }),
         unpluginVueComponents({
@@ -472,7 +499,11 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
           // globs: ['src/panel/component/*.vue'],
           resolvers: [VueUseComponentsResolver(), VueUseDirectiveResolver()],
         }),
+<<<<<<< HEAD
         ...(should_allow_async_chunks ? [] : [new webpack.optimize.LimitChunkCountPlugin({ maxChunks: 1 })]),
+=======
+        new webpack.optimize.LimitChunkCountPlugin({ maxChunks: 1 }),
+>>>>>>> d15c13b75048ffee032e7915e3bbab5f70489147
         new webpack.DefinePlugin({
           __VUE_OPTIONS_API__: false,
           __VUE_PROD_DEVTOOLS__: process.env.CI !== 'true',
@@ -494,9 +525,12 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
           : [],
       ),
     optimization: {
+<<<<<<< HEAD
       ...(should_allow_async_chunks
         ? { moduleIds: 'deterministic', chunkIds: 'named', mangleExports: 'deterministic' }
         : {}),
+=======
+>>>>>>> d15c13b75048ffee032e7915e3bbab5f70489147
       minimize: true,
       minimizer: [
         argv.mode === 'production'
@@ -512,6 +546,7 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
               },
             }),
       ],
+<<<<<<< HEAD
       splitChunks: (should_allow_async_chunks
         ? {
             chunks: 'async',
@@ -530,6 +565,9 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
             },
           }
         : {
+=======
+      splitChunks: {
+>>>>>>> d15c13b75048ffee032e7915e3bbab5f70489147
             chunks: 'async',
             minSize: 20000,
             minChunks: 1,
@@ -548,7 +586,11 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
                 reuseExistingChunk: true,
               },
             },
+<<<<<<< HEAD
           }) as NonNullable<webpack.Configuration['optimization']>['splitChunks'],
+=======
+      },
+>>>>>>> d15c13b75048ffee032e7915e3bbab5f70489147
     },
     externals: ({ context, request }, callback) => {
       if (!context || !request) {
@@ -592,9 +634,23 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
       const cdn = {
         sass: 'https://jspm.dev/sass',
       };
+<<<<<<< HEAD
       return callback(
         null,
         'module-import ' + (cdn[request as keyof typeof cdn] ?? `https://testingcf.jsdelivr.net/npm/${request}/+esm`),
+=======
+      const package_json = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'package.json'), 'utf-8')) as {
+        dependencies?: Record<string, string>;
+        devDependencies?: Record<string, string>;
+      };
+      const package_versions = { ...package_json.devDependencies, ...package_json.dependencies };
+      const version = package_versions[request]?.replace(/^[~^]/, '');
+      const versioned_request = /^[.\d]+$/.test(version) ? `${request}@${version}` : request;
+      return callback(
+        null,
+        'module-import ' +
+          (cdn[request as keyof typeof cdn] ?? `https://testingcf.jsdelivr.net/npm/${versioned_request}/+esm`),
+>>>>>>> d15c13b75048ffee032e7915e3bbab5f70489147
       );
     },
   });
