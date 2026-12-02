@@ -22,6 +22,8 @@ on:
 permissions:
   actions: read
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
   group: ${{ github.workflow }}
@@ -31,6 +33,10 @@ jobs:
     runs-on: ubuntu-latest
     env:
       NODE_OPTIONS: --max-old-space-size=6144
+    outputs:
+      has_work: ${{ steps.select.outputs.has_work }}
+      build_entries: ${{ steps.select.outputs.build_entries }}
+      mode: ${{ steps.select.outputs.mode }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -98,12 +104,56 @@ jobs:
           add: dist
           message: '[bot] bundle'
 
-      # 自动打版本 tag, 从而让 jsdelivr 基于版本号在 12h 内更新缓存而不是用非版本号的 7d 缓存
-      - id: autotag
-        if: steps.select.outputs.has_work == 'true' && github.repository != 'StageDog/tavern_helper_template'
-        uses: phish108/autotag-action@v1.1.64
+  deploy-pages:
+    needs: bundle
+    if: ${{ needs.bundle.outputs.has_work == 'true' && github.repository != 'StageDog/tavern_helper_template' }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout dist from latest branch head
+        uses: actions/checkout@v4
         with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          with-v: true
-      - if: steps.select.outputs.has_work == 'true' && github.repository != 'StageDog/tavern_helper_template' && steps.autotag.outputs.tag != '0.0.0' && steps.autotag.outputs.new-tag != steps.autotag.outputs.tag
-        run: git push --delete origin ${{ steps.autotag.outputs.tag }}
+          ref: ${{ github.ref_name }}
+          sparse-checkout: |
+            dist
+          sparse-checkout-cone-mode: true
+          fetch-depth: 1
+
+      - name: Prepare static site payload
+        run: |
+          mkdir -p _site
+          cp -r dist _site/dist
+          touch _site/.nojekyll
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Publish GitHub Pages entry URLs
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          BUILT_ENTRIES: ${{ needs.bundle.outputs.build_entries }}
+        run: |
+          base="${PAGE_URL%/}"
+          echo "### GitHub Pages dist published" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$BUILT_ENTRIES" ]; then
+            IFS=',' read -ra list <<< "$BUILT_ENTRIES"
+            for entry in "${list[@]}"; do
+              echo "- \`import '${base}/dist/${entry}/index.js';\`" >> "$GITHUB_STEP_SUMMARY"
+            done
+          else
+            echo "- Base URL: \`${base}/dist/\`" >> "$GITHUB_STEP_SUMMARY"
+          fi
