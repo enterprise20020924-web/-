@@ -1,0 +1,4 @@
+.bpv-art{display:block;overflow:visible;pointer-events:none}.bpv-frame-compact{display:none}.bpv-header-plates{filter:drop-shadow(0 2px 3px #63c5fa26)}@container bp-host (max-width:560px){.bpv-frame-wide{display:none}.bpv-frame-compact{display:inline}}.bpv-circuit-flow{animation:bpv-circuit 12s linear infinite}.bpv-signal-bars{animation:bpv-spark 3.8s ease-in-out infinite}@keyframes bpv-circuit{to{stroke-dashoffset:-368}}
+
+.bp-arona-assistant{display:block;object-fit:contain;object-position:center;pointer-events:none;-webkit-user-select:none;user-select:none;filter:drop-shadow(0 5px 9px rgb(36 151 217/16%));animation:bp-arona-float 4.5s ease-in-out infinite}@keyframes bp-arona-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}@media (prefers-reduced-motion:reduce){.bp-arona-assistant{animation:none}}
+
