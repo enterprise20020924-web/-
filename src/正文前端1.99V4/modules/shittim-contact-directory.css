@@ -1,0 +1,1289 @@
+.shittim-dir {
+  --navy: #08144a;
+  --blue: #1638e8;
+  --aqua: #24e2f8;
+  --ruby: #f43252;
+  --sub: #425777;
+  --pad: clamp(14px, 2.45cqw, 32px);
+  --body: MiSans, 'HarmonyOS Sans SC', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --number: Bahnschrift, 'DIN Alternate', var(--body);
+  --cut: polygon(0 10px, 10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+  --corner: polygon(0 10px, 10px 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%);
+  --wedge: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid #b0c1d8;
+  color-scheme: light;
+  color: var(--navy);
+  background: linear-gradient(105deg, #fff, #f6fbff 46%, #e8f2ff 80%, #e0ebf8);
+  font: 16px/1.45 var(--body);
+  text-align: left;
+  text-shadow: none;
+}
+.shittim-dir,
+.shittim-dir *,
+.shittim-dir *::before,
+.shittim-dir *::after {
+  box-sizing: border-box;
+}
+.shittim-dir :where(h1, h2, h3, h4, p, dl, dt, dd, button) {
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-shadow: none;
+}
+.shittim-dir :where(button) {
+  appearance: none;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.shittim-dir button:focus-visible {
+  outline: 3px solid #c37522;
+  outline-offset: -4px;
+}
+.shittim-dir-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: square;
+  stroke-linejoin: round;
+}
+.shittim-dir-chassis,
+.shittim-dir-chassis::before,
+.shittim-dir-chassis::after {
+  position: absolute;
+  pointer-events: none;
+}
+.shittim-dir-chassis {
+  inset: 0;
+  overflow: hidden;
+}
+.shittim-dir-chassis::before,
+.shittim-dir-chassis::after {
+  z-index: -1;
+}
+.shittim-dir-chassis::before {
+  content: '';
+  inset: 0;
+  background: linear-gradient(
+    101deg,
+    transparent 30%,
+    #dce9f855 30% 36%,
+    transparent 36% 43%,
+    #fff 43% 44%,
+    transparent 44%
+  );
+}
+.shittim-dir-chassis::after {
+  content: '';
+  bottom: -13%;
+  left: -32%;
+  width: 138%;
+  height: 54%;
+  transform: perspective(340px) rotateX(57deg) rotateZ(-12deg);
+  background:
+    repeating-linear-gradient(90deg, #7399c84d 0 1px, transparent 1px 46px),
+    repeating-linear-gradient(0deg, #7399c84d 0 1px, transparent 1px 38px);
+  mask-image: linear-gradient(transparent, #000 75%);
+}
+.shittim-dir-chassis i {
+  position: absolute;
+  z-index: 1;
+  width: 14px;
+  height: 14px;
+  border: solid #7296bd;
+  border-width: 1px 0 0 1px;
+}
+.shittim-dir-chassis i::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 3px;
+  height: 3px;
+  background: #6088b8;
+}
+.shittim-dir-chassis i:nth-child(1) {
+  top: 12px;
+  left: 9px;
+}
+.shittim-dir-chassis i:nth-child(2) {
+  top: 12px;
+  right: 9px;
+  rotate: 90deg;
+}
+.shittim-dir-chassis i:nth-child(3) {
+  bottom: 12px;
+  right: 9px;
+  rotate: 180deg;
+}
+.shittim-dir-chassis i:nth-child(4) {
+  bottom: 12px;
+  left: 9px;
+  rotate: 270deg;
+}
+
+.shittim-dir-header {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(14px, 2.8cqw, 38px);
+  padding: 16px var(--pad);
+  min-width: 0;
+  border-top: 7px solid var(--navy);
+  border-bottom: 1px solid #b8c7dc;
+  background: linear-gradient(100deg, #dce8f7 10%, #fff 45%, #e9f1fb 80%, #fcffff);
+  box-shadow:
+    inset 0 -3px #fff,
+    0 3px #bdcfe4;
+}
+.shittim-dir-header::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  right: 12%;
+  width: 11%;
+  height: 7px;
+  background: linear-gradient(100deg, var(--ruby) 0 78%, #fff 78% 82%, var(--blue) 82%);
+  transform: skewX(-18deg);
+}
+.shittim-dir .shittim-dir-brand {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-self: start;
+  flex: none;
+  gap: clamp(13px, 1.4cqw, 19px);
+  padding: 10px 42px 11px 24px;
+  white-space: nowrap;
+  color: white;
+  font-size: clamp(24px, 2.6cqw, 34px);
+  line-height: 1.2;
+  font-weight: 900;
+  letter-spacing: 0.055em;
+  transform: skewX(-4deg);
+  filter: drop-shadow(2px 3px 0 #a8c6da);
+}
+.shittim-dir-brand > svg {
+  width: 1.6em;
+  height: 1em;
+}
+.shittim-dir-brand::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(110deg, #071441 24%, #16387a 80%, #102455);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 17px) 100%, 0 100%);
+}
+.shittim-dir-brand::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 29px;
+  clip-path: polygon(17px 0, 100% 0, 12px 100%, 0 100%);
+  background: linear-gradient(108deg, #52edff 43%, #102455 44% 55%, #f43252 56%);
+}
+.shittim-dir-tabs {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.shittim-dir-tabs button,
+.shittim-dir-back,
+.shittim-dir-details {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: transform 180ms ease;
+}
+.shittim-dir-tabs button {
+  overflow: hidden;
+  padding: 0 clamp(12px, 1.7cqw, 23px);
+  clip-path: var(--wedge);
+  color: #496582;
+}
+.shittim-dir-tabs .shittim-dir-icon {
+  width: 15px;
+  height: 15px;
+}
+.shittim-dir-tabs button[aria-pressed='false']::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 6px;
+  transform: skewX(-13deg);
+  border: 1px solid #9db6cc;
+  background: linear-gradient(112deg, #ffffffa8, #e8f4fc66 65%, #ffffffae);
+}
+.shittim-dir-tabs button[aria-pressed='true'] {
+  background: linear-gradient(106deg, #0c1b62, #173c9a);
+  color: white;
+  box-shadow: inset 0 -3px var(--aqua);
+}
+.shittim-dir-tabs button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  right: 9px;
+  width: 22px;
+  height: 4px;
+  background: var(--ruby);
+  transform: skew(-20deg);
+}
+.shittim-dir-back {
+  justify-self: end;
+  margin-left: auto;
+  padding: 0 20px;
+  filter: drop-shadow(2px 3px 0 #112a58);
+  color: white;
+}
+.shittim-dir-back::before,
+.shittim-dir-details::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  clip-path: var(--wedge);
+  background: linear-gradient(110deg, #1a3b79, #0b1950 78%);
+  box-shadow:
+    inset 0 1px #b9faff,
+    inset 0 -2px #49dcf3;
+}
+.shittim-dir-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+  gap: clamp(14px, 2.55cqw, 34px);
+  min-height: 0;
+  padding: 20px var(--pad) 12px;
+}
+.shittim-dir-list {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #9ab4d2 transparent;
+  padding: 3px 7px 9px 2px;
+}
+.shittim-dir-list section + section {
+  margin-top: clamp(22px, 2.4cqw, 32px);
+}
+.shittim-dir-section-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid #aabed9;
+  padding-bottom: 10px;
+}
+.shittim-dir-section-head h2 {
+  font-size: clamp(21px, 2.15cqw, 28px);
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+}
+.shittim-dir-section-head::before {
+  content: '';
+  width: 11px;
+  height: 22px;
+  transform: skew(-12deg);
+  background: linear-gradient(90deg, var(--blue) 54%, transparent 54% 70%, var(--aqua) 70%);
+}
+.shittim-dir-section-head::after {
+  content: '';
+  width: 38px;
+  height: 2px;
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  background: var(--blue);
+}
+.shittim-dir-count {
+  position: relative;
+  isolation: isolate;
+  min-width: 34px;
+  padding-inline: 8px;
+  color: white;
+  text-align: center;
+  font: 800 16px/24px var(--number);
+  filter: drop-shadow(2px 2px 0 #83afd9);
+}
+.shittim-dir-count::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--navy);
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+.shittim-dir-rows {
+  display: grid;
+  gap: 11px;
+}
+.shittim-dir-section-head + :is(.shittim-dir-rows, .shittim-dir-standby, .shittim-dir-known-empty) {
+  margin-top: 12px;
+}
+.shittim-dir-standby {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 37%;
+  align-items: center;
+  min-height: clamp(90px, 10.8cqw, 146px);
+  padding: 12px clamp(12px, 1.6cqw, 22px);
+  clip-path: var(--corner);
+  box-shadow:
+    inset 0 1px #b8d6e9,
+    inset 0 -1px #94bbd6;
+  background:
+    radial-gradient(ellipse at 81% 55%, #fbffff 2%, transparent 42%),
+    linear-gradient(110deg, #f9fdff, #eaf3fc 64%, #d4e6f7);
+}
+.shittim-dir-standby::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  z-index: -1;
+  border: 1px solid #fff9;
+  clip-path: var(--corner);
+  background: repeating-linear-gradient(105deg, transparent 0 19px, #6797b518 19px 20px);
+  mask-image: linear-gradient(90deg, #0004, #0000 35%, #000);
+}
+.shittim-dir-standby::after {
+  content: '';
+  position: absolute;
+  width: 30px;
+  height: 3px;
+  bottom: 5px;
+  left: 10px;
+  background: repeating-linear-gradient(115deg, #6c99b9 0 2px, transparent 2px 5px);
+}
+.shittim-dir-standby p {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #395578;
+  text-wrap: pretty;
+  font-size: 15px;
+  font-weight: 600;
+}
+.shittim-dir-standby p::before {
+  content: '';
+  flex: 0 0 12px;
+  height: 5px;
+  transform: skewX(-24deg);
+  background: #254cc5;
+}
+.shittim-dir-seal {
+  position: absolute;
+  inset: 0 1% 0 auto;
+  width: 39%;
+  height: 100%;
+}
+.shittim-dir-seal-shadow {
+  color: #9edfed;
+}
+.shittim-dir-seal-ink {
+  color: #5682ba;
+  filter: drop-shadow(0 0 3px #bbefff);
+  animation: seal-breathe 5s ease-in-out infinite;
+}
+@keyframes seal-breathe {
+  50% {
+    opacity: 0.76;
+  }
+}
+.shittim-dir-known-empty {
+  padding: 15px 12px;
+  color: var(--sub);
+  font-size: 15px;
+}
+.shittim-dir-factions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 13px 0;
+}
+.shittim-dir-factions button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 11px;
+  overflow: hidden;
+  clip-path: var(--cut);
+  background: #e5eff9;
+  color: #263d68;
+  box-shadow: inset 0 -2px #9bb1d0;
+  font-size: 14px;
+  font-weight: 700;
+  transition: transform 180ms ease;
+  overflow-wrap: anywhere;
+}
+.shittim-dir-factions b {
+  font: 700 15px var(--number);
+}
+.shittim-dir-factions button[aria-pressed='true'] {
+  background: var(--navy);
+  color: white;
+  box-shadow: inset 0 -3px var(--blue);
+}
+.shittim-dir-contact {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  min-width: 0;
+  gap: clamp(8px, 1.25cqw, 16px);
+  min-height: clamp(72px, 7.35cqw, 96px);
+  padding: 7px 17px 7px 9px;
+  filter: drop-shadow(2px 3px 0 #9eb7d5);
+  transition:
+    transform 180ms ease,
+    filter 180ms ease;
+}
+.shittim-dir-faceplate {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  clip-path: var(--corner);
+  background: #a2b9d8;
+  pointer-events: none;
+}
+.shittim-dir-faceplate::before {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  clip-path: var(--corner);
+  background: linear-gradient(130deg, white 0 19%, #f5faff 19.3%, #fff 56%, #edf6fc);
+  box-shadow: inset 2px 2px white;
+}
+.shittim-dir-contact::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  right: 6px;
+  width: 18px;
+  height: 8px;
+  background: #8aabcc;
+  clip-path: polygon(85% 0, 100% 0, 57% 100%, 0 100%, 15% 74%, 52% 74%);
+}
+.shittim-dir-contact[aria-pressed='true'] {
+  filter: drop-shadow(3px 4px 0 #2ad7ee);
+  color: white;
+}
+.shittim-dir-contact[aria-pressed='true']::after {
+  width: 33px;
+  height: 15px;
+  background: linear-gradient(0deg, #73f8ff, #27d9f5);
+  clip-path: polygon(
+    89% 0,
+    100% 0,
+    56% 100%,
+    0 100%,
+    10% 80%,
+    52% 80%,
+    77% 22%,
+    69% 22%,
+    48% 66%,
+    22% 66%,
+    28% 54%,
+    44% 54%,
+    68% 0
+  );
+}
+.shittim-dir-contact[aria-pressed='true'] .shittim-dir-faceplate {
+  background: #4bdef3;
+}
+.shittim-dir-contact[aria-pressed='true'] .shittim-dir-faceplate::before {
+  box-shadow: none;
+  background:
+    linear-gradient(103deg, #fe3656 0 7px, transparent 7.5px),
+    linear-gradient(112deg, #091747 12%, #0e286b 59%, transparent 60%),
+    repeating-linear-gradient(112deg, transparent 0 7px, #bedaff10 7px 8px),
+    linear-gradient(112deg, #163275 46%, #214491 80%, #123170 80% 88%, #1b407c 88%);
+}
+.shittim-dir-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  overflow: hidden;
+  clip-path: var(--cut);
+  width: clamp(56px, 5.9cqw, 76px);
+  aspect-ratio: 1;
+  padding: 4px;
+  color: var(--navy);
+  background: linear-gradient(145deg, white, #e4f4fd 55%, #b9d6ed);
+  font-size: 25px;
+  font-weight: 800;
+}
+.shittim-dir-avatar::after {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  border: 1px solid #f5ffff;
+  clip-path: var(--cut);
+  pointer-events: none;
+}
+.shittim-dir-avatar img,
+.shittim-dir-portrait img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  object-position: center;
+}
+.shittim-dir img[hidden],
+.shittim-dir img:not([hidden]) + span {
+  display: none;
+}
+.shittim-dir-copy {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+.shittim-dir-copy strong {
+  font-size: clamp(19px, 1.95cqw, 26px);
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+}
+.shittim-dir-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  align-items: center;
+  color: var(--sub);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.shittim-dir-meta span + span {
+  border-left: 1px solid currentColor;
+  padding-left: 8px;
+}
+.shittim-dir-contact[aria-pressed='true'] .shittim-dir-meta {
+  color: #d1e4ff;
+}
+.shittim-dir-row-level {
+  font: 650 14px var(--number);
+  white-space: nowrap;
+}
+.shittim-dir-row-level b {
+  font-size: 23px;
+  margin-left: 2px;
+}
+.shittim-dir-contact > .shittim-dir-icon {
+  width: 14px;
+}
+.shittim-dir-contact[aria-pressed='true'] > .shittim-dir-icon {
+  color: var(--aqua);
+}
+
+.shittim-dir-profile {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #ecf5ff;
+  clip-path: polygon(19px 0, 100% 0, 100% calc(100% - 17px), calc(100% - 17px) 100%, 0 100%, 0 19px);
+}
+.shittim-dir-stage,
+.shittim-dir-facets {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.shittim-dir-facets {
+  background:
+    linear-gradient(
+      101deg,
+      transparent 66%,
+      #61e6ff 66% 66.8%,
+      #f7fdff 66.8% 68%,
+      #224ad8 68% 78%,
+      #1638bd 78% 85%,
+      #122674 85% 88%,
+      #10215f 88%
+    ),
+    linear-gradient(171deg, transparent 41%, #ffffffba 41% 44%, transparent 44%),
+    repeating-linear-gradient(90deg, #739ec01c 0 1px, transparent 1px 36px),
+    linear-gradient(125deg, #e3effd, #f5fbff 39%, #b9d9f8 85%);
+}
+.shittim-dir-facets::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  mask-image: linear-gradient(101deg, transparent 68%, black 68.1%);
+  background:
+    repeating-linear-gradient(135deg, transparent 0 5px, #cceeff28 5px 6px),
+    linear-gradient(102deg, transparent 78%, #76a7ff44 78% 79%, transparent 79%);
+}
+.shittim-dir-facets::after {
+  content: '';
+  position: absolute;
+  top: 3%;
+  right: 2.8%;
+  width: 8%;
+  height: 5px;
+  background: repeating-linear-gradient(110deg, #e4faff 0 4px, transparent 4px 7px);
+  transform: skew(-11deg);
+}
+.shittim-dir-crystals {
+  position: absolute;
+  top: 5%;
+  right: 0;
+  width: 28%;
+  height: 56%;
+  opacity: 0.68;
+}
+.shittim-dir-crystals g {
+  animation: crystal-drift 8s ease-in-out infinite alternate;
+}
+.shittim-dir-crystals g:nth-child(2) {
+  animation-delay: -5s;
+}
+.shittim-dir-crystals g:nth-child(3) {
+  animation-delay: -3s;
+}
+@keyframes crystal-drift {
+  to {
+    transform: translate(3px, -6px);
+    opacity: 0.72;
+  }
+}
+.shittim-dir-ring {
+  position: absolute;
+  top: 37%;
+  left: 49%;
+  width: 79%;
+  height: 81%;
+  transform: translate(-50%, -50%);
+  color: #688fc2;
+  opacity: 0.32;
+}
+.shittim-dir-floor {
+  position: absolute;
+  left: 19%;
+  bottom: 8%;
+  width: 77%;
+  height: 16%;
+  border: 1px solid #7db2de73;
+  border-radius: 50%;
+  opacity: 0.85;
+  background: radial-gradient(ellipse, #f6feff 4%, #67d8ff9c 28%, #528ee250 45%, transparent 72%);
+  box-shadow:
+    0 -10px 45px #82d9ff83,
+    inset 0 2px 16px #b4e8ffb3;
+}
+.shittim-dir-portrait {
+  position: absolute;
+  inset: 1.4% 1% auto 4%;
+  height: 114.8%;
+  animation: portrait-enter 240ms cubic-bezier(0.2, 0.74, 0.22, 1);
+}
+.shittim-dir-portrait img {
+  object-position: 50% 0;
+  filter: drop-shadow(0 0 3px #b5faff) drop-shadow(7px 6px 0 #10276568);
+}
+.shittim-dir-portrait span {
+  position: absolute;
+  left: 48%;
+  top: 30%;
+  transform: translate(-50%, -50%) skewX(-5deg);
+  font-size: clamp(76px, 10cqw, 140px);
+  font-weight: 900;
+  color: #173871;
+  text-shadow:
+    2px 2px #e7ffff,
+    4px 4px #8fb9dc;
+}
+@keyframes portrait-enter {
+  from {
+    opacity: 0.35;
+    transform: translate(14px, 6px);
+  }
+}
+.shittim-dir-level {
+  position: absolute;
+  left: 3.5%;
+  top: 3.5%;
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 3px 13px 4px 9px;
+  color: white;
+  background: var(--navy);
+  clip-path: var(--wedge);
+  font-family: var(--number);
+  line-height: 1;
+}
+.shittim-dir-level span {
+  padding-left: 4px;
+  color: #a6f6ff;
+  font-size: 15px;
+  font-weight: 700;
+}
+.shittim-dir-level b {
+  font-size: clamp(30px, 3.25cqw, 43px);
+  font-style: italic;
+  letter-spacing: -0.035em;
+}
+.shittim-dir-identity {
+  --band: polygon(0 0, 37% 0, 65% 24px, 100% 24px, 100% 100%, 0 100%);
+  position: relative;
+  isolation: isolate;
+  padding: 17px clamp(17px, 2cqw, 28px) 19px;
+  filter: drop-shadow(0 -4px 7px #14295f1c);
+  overflow-wrap: anywhere;
+}
+.shittim-dir-identity::before,
+.shittim-dir-identity::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  clip-path: var(--band);
+}
+.shittim-dir-identity::before {
+  background: linear-gradient(104deg, #f33154 37%, #153a89 37.2% 38.2%, #26dced 38.4%);
+}
+.shittim-dir-identity::after {
+  top: 4px;
+  background:
+    linear-gradient(
+      113deg,
+      transparent 68%,
+      #dbfaffb3 68% 77%,
+      transparent 77% 80%,
+      #42dcec26 80% 82%,
+      transparent 82%
+    ),
+    linear-gradient(106deg, white 52%, #f4faff);
+}
+.shittim-dir-bio {
+  animation: bio-enter 210ms cubic-bezier(0.2, 0.74, 0.22, 1);
+}
+@keyframes bio-enter {
+  from {
+    opacity: 0.8;
+    transform: translateY(7px);
+  }
+}
+.shittim-dir-affiliation {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #2e4e84;
+  font-size: 14px;
+  font-weight: 750;
+}
+.shittim-dir-affiliation svg {
+  width: 16px;
+  height: 16px;
+}
+.shittim-dir-identity h2 {
+  font-size: clamp(34px, 3.9cqw, 52px);
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  line-height: 1.15;
+  margin: 2px 0 4px;
+  transform: skewX(-5deg);
+  transform-origin: left;
+}
+.shittim-dir-note {
+  color: #2e4663;
+  font-size: 15px;
+}
+.shittim-dir-relations {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin: 7px 0 10px;
+  font-size: 14px;
+  font-weight: 650;
+  color: #294061;
+}
+.shittim-dir-relations > span:first-child {
+  border-left: 2px solid #7292bc;
+  padding-left: 7px;
+}
+.shittim-dir-relations > span + span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.shittim-dir-relations svg {
+  width: 15px;
+  height: 15px;
+  color: #c52c53;
+}
+.shittim-dir-profile-end {
+  border-top: 1px solid #a6bcd5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(12px, 1.8cqw, 24px);
+  padding-top: 10px;
+}
+.shittim-dir-profile-end dl {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(10px, 1.8cqw, 24px);
+}
+.shittim-dir-profile-end dl > div {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 5px;
+  align-items: baseline;
+}
+.shittim-dir-profile-end dt {
+  color: #405678;
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.shittim-dir-profile-end dd {
+  font: 750 clamp(20px, 2.1cqw, 28px)/1.15 var(--number);
+  text-align: right;
+}
+.shittim-dir-meter {
+  grid-column: 1/-1;
+  height: 6px;
+  position: relative;
+  overflow: hidden;
+  transform: skew(-19deg);
+  background: #bed0e3;
+  box-shadow: inset 0 1px 2px #3e609336;
+}
+.shittim-dir-meter i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #1638b4, #24dff8);
+  transform-origin: left;
+  transition: transform 260ms ease;
+}
+.shittim-dir-pleasure i {
+  background: linear-gradient(90deg, #2342bf, #d73f83 75%, #f43252);
+}
+.shittim-dir-meter::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), #f4fbffb3 calc(10% - 1px) 10%);
+}
+.shittim-dir-details {
+  min-height: 46px;
+  padding: 0 21px;
+  gap: 12px;
+  color: white;
+  font-size: 17px;
+  filter: drop-shadow(2px 3px 0 #0a184a);
+}
+.shittim-dir-details::before {
+  background: linear-gradient(110deg, #081846, #193b91 72%, #255ccd 72%);
+  box-shadow:
+    inset 0 1px #a9e9ff,
+    inset 0 -3px #29d9ee;
+}
+.shittim-dir-details svg {
+  width: 22px;
+  height: 22px;
+  color: #88f4ff;
+}
+.shittim-dir-idle {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 16px;
+  background: #edf7ffb8;
+  color: #354f78;
+  font-weight: 650;
+}
+.shittim-dir-idle svg {
+  width: min(40%, 160px);
+  color: #5682ba;
+  filter: drop-shadow(2px 3px #9edfed);
+}
+.shittim-dir .shittim-dir-pending {
+  place-self: center;
+  padding: 28px;
+  font-size: 17px;
+}
+.shittim-dir-sheen {
+  position: absolute;
+  inset: 0;
+  clip-path: var(--wedge);
+  overflow: hidden;
+  pointer-events: none;
+}
+.shittim-dir-faceplate::after,
+.shittim-dir-sheen::after,
+.shittim-dir-tabs button::before,
+.shittim-dir-factions button::before {
+  content: '';
+  position: absolute;
+  inset: -20% 0;
+  pointer-events: none;
+  transform: translateX(-115%) skewX(-16deg);
+  background: linear-gradient(90deg, transparent 34%, #c2f4ff50 45%, #fff9 49%, transparent 57%);
+}
+.shittim-dir-faceplate::after {
+  background: linear-gradient(94deg, transparent 40%, #50f0ff55 47%, #f1ffff99 50%, transparent 58%);
+}
+@keyframes flash-pass {
+  to {
+    transform: translateX(115%) skewX(-16deg);
+  }
+}
+@media (hover: hover) {
+  .shittim-dir :is(.shittim-dir-contact, .shittim-dir-details, .shittim-dir-back):hover {
+    transform: translateY(-2px);
+  }
+  .shittim-dir-contact:hover .shittim-dir-faceplate {
+    background: #2e62d5;
+  }
+  .shittim-dir-contact:hover .shittim-dir-faceplate::after {
+    animation: flash-pass 180ms ease-out;
+  }
+  .shittim-dir button:hover .shittim-dir-sheen::after,
+  .shittim-dir-tabs button:hover::before,
+  .shittim-dir-factions button:hover::before {
+    animation: flash-pass 230ms ease-out;
+  }
+  .shittim-dir-tabs button:hover,
+  .shittim-dir-factions button:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.06);
+  }
+  .shittim-dir-tabs button[aria-pressed='false']:hover {
+    color: #244d7e;
+  }
+  .shittim-dir-tabs button[aria-pressed='false']:hover::after {
+    border-color: #7297bf;
+    background: #ffffffc9;
+  }
+}
+.shittim-dir :is(.shittim-dir-contact, .shittim-dir-details, .shittim-dir-back):active {
+  transform: translateY(1px);
+}
+
+@container shittim-panel (680px < width <= 980px) {
+  .shittim-dir {
+    --pad: 15px;
+  }
+  .shittim-dir-header {
+    display: flex;
+    gap: 12px;
+    padding: 10px var(--pad);
+  }
+  .shittim-dir .shittim-dir-brand {
+    padding: 8px 32px 8px 17px;
+    gap: 13px;
+    font-size: 25px;
+  }
+  .shittim-dir-tabs button {
+    min-height: 40px;
+    padding-inline: 12px;
+  }
+  .shittim-dir-panes {
+    gap: 14px;
+    padding-top: 12px;
+    padding-bottom: 6px;
+  }
+  .shittim-dir-list section + section {
+    margin-top: 16px;
+  }
+  .shittim-dir-section-head {
+    padding-bottom: 7px;
+  }
+  .shittim-dir-section-head + :is(.shittim-dir-rows, .shittim-dir-standby) {
+    margin-top: 8px;
+  }
+  .shittim-dir-rows {
+    gap: 8px;
+  }
+  .shittim-dir-contact {
+    padding: 5px 11px 5px 8px;
+    min-height: 63px;
+    gap: 8px;
+  }
+  .shittim-dir-copy {
+    gap: 2px;
+  }
+  .shittim-dir-meta {
+    font-size: 13px;
+    gap: 1px 5px;
+  }
+  .shittim-dir-meta span + span {
+    padding-left: 5px;
+  }
+  .shittim-dir-row-level b {
+    font-size: 19px;
+  }
+  .shittim-dir-standby {
+    min-height: 76px;
+  }
+  .shittim-dir-factions {
+    margin: 9px 0;
+    gap: 4px;
+  }
+  .shittim-dir-factions button {
+    min-height: 30px;
+    padding-inline: 8px;
+  }
+  .shittim-dir-avatar {
+    width: 54px;
+  }
+  .shittim-dir-portrait {
+    height: 122.8%;
+  }
+  .shittim-dir-identity {
+    padding: 12px 17px 13px;
+  }
+  .shittim-dir-relations {
+    margin: 5px 0 7px;
+  }
+  .shittim-dir-profile-end {
+    gap: 12px;
+    padding-top: 7px;
+  }
+  .shittim-dir-details {
+    padding-inline: 15px;
+    gap: 7px;
+    font-size: 16px;
+  }
+  .shittim-dir-profile-end dl {
+    gap: 10px;
+  }
+  .shittim-dir-profile-end dl > div {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .shittim-dir-profile-end dd {
+    text-align: left;
+  }
+  .shittim-dir-meter {
+    height: 5px;
+    margin-top: 3px;
+  }
+}
+@container shittim-panel (max-width: 680px) {
+  .shittim-dir {
+    --pad: 12px;
+  }
+  .shittim-dir-header {
+    grid-template: auto auto / minmax(0, 1fr) auto;
+    gap: 10px 8px;
+    padding: 10px 12px;
+  }
+  .shittim-dir .shittim-dir-brand {
+    font-size: 24px;
+    padding: 7px 32px 8px 16px;
+    gap: 13px;
+  }
+  .shittim-dir-tabs {
+    grid-area: 2/1/3/-1;
+    width: 100%;
+  }
+  .shittim-dir-tabs button {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 5px;
+    font-size: 15px;
+    gap: 5px;
+  }
+  .shittim-dir-back {
+    grid-area: 1/2;
+    padding-inline: 20px;
+    margin: 0;
+    font-size: 15px;
+  }
+  .shittim-dir-panes {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+    gap: 20px;
+    padding: 12px var(--pad) 16px;
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+  }
+  .shittim-dir-list {
+    flex: none;
+    padding: 2px 5px 7px 1px;
+    overflow: visible;
+  }
+  .shittim-dir-list section + section {
+    margin-top: 20px;
+  }
+  .shittim-dir-standby {
+    min-height: 92px;
+  }
+  .shittim-dir-contact {
+    padding: 6px 12px 6px 9px;
+    gap: 9px;
+    min-height: 76px;
+  }
+  .shittim-dir-avatar {
+    width: 58px;
+  }
+  .shittim-dir-meta {
+    font-size: 13px;
+    column-gap: 6px;
+  }
+  .shittim-dir-meta span + span {
+    padding-left: 6px;
+  }
+  .shittim-dir-row-level b {
+    font-size: 20px;
+  }
+  .shittim-dir-factions button {
+    min-height: 44px;
+  }
+  .shittim-dir-profile {
+    flex: none;
+    order: -1;
+    min-height: 480px;
+    padding-top: 246px;
+  }
+  .shittim-dir-level {
+    top: 18px;
+    left: 18px;
+  }
+  .shittim-dir-portrait {
+    inset: 1.6% 0 auto 4%;
+    height: 120%;
+  }
+  .shittim-dir-identity {
+    padding: 14px 15px 15px;
+  }
+  .shittim-dir-identity h2 {
+    font-size: 36px;
+  }
+  .shittim-dir-relations {
+    gap: 5px 10px;
+  }
+  .shittim-dir-profile-end {
+    gap: 10px;
+    padding-top: 8px;
+  }
+  .shittim-dir-profile-end dl {
+    gap: 10px;
+  }
+  .shittim-dir-profile-end dl > div {
+    grid-template-columns: 1fr;
+    gap: 1px;
+  }
+  .shittim-dir-profile-end dd {
+    text-align: left;
+  }
+  .shittim-dir-details {
+    padding-inline: 15px;
+    gap: 6px;
+    font-size: 16px;
+  }
+  .shittim-dir-meter {
+    height: 5px;
+    margin-top: 2px;
+  }
+}
+@container shittim-panel (max-height: 500px) and (min-width: 560px) {
+  .shittim-dir-header {
+    display:flex; height:calc(40px + var(--bp-safe-top, 0px)); border-top-width:2px;
+    padding:var(--bp-safe-top, 0px) max(12px,var(--bp-safe-right,0px)) 0 max(12px,var(--bp-safe-left,0px));
+    justify-content:space-between; gap:8px;
+  }
+  .shittim-dir .shittim-dir-brand { font-size:17px; padding:3px 21px 3px 9px; gap:6px; }
+  .shittim-dir-tabs { width:auto; }
+  .shittim-dir-tabs button, .shittim-dir-back { min-height:30px; padding:0 12px; margin:0; font-size:13px; }
+  .shittim-dir-panes {
+    display:grid; grid-template: minmax(0,1fr) / minmax(0,.92fr) minmax(0,1.08fr);
+    gap:8px; min-height:0; overflow:hidden;
+    padding:6px max(12px,var(--bp-safe-right,0px)) max(6px,var(--bp-safe-bottom,0px)) max(12px,var(--bp-safe-left,0px));
+  }
+  .shittim-dir-list, .shittim-dir-profile { min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+  .shittim-dir-list { padding:1px 4px 4px; }
+  .shittim-dir-section-head { padding-bottom:4px; }
+  .shittim-dir-contact { min-height:50px; padding:3px 8px; gap:6px; }
+  .shittim-dir-avatar { width:42px; height:42px; }
+  .shittim-dir-copy strong { font-size:16px; }
+  .shittim-dir-meta { font-size:12px; }
+  .shittim-dir-rows { gap:4px; }
+  .shittim-dir-profile { order:0; display:block; padding:0; }
+  .shittim-dir-stage { position:relative; height:clamp(92px,31cqh,156px); }
+  .shittim-dir-portrait { inset:0; height:188%; }
+  .shittim-dir-level { top:7px; left:10px; }
+  .shittim-dir-identity { padding:6px 12px 10px; }
+  .shittim-dir-identity h2 { font-size:23px; }
+  .shittim-dir-note { font-size:12px; line-height:1.4; }
+  .shittim-dir-relations { margin:3px 0; font-size:12px; }
+  .shittim-dir-profile-end { padding-top:4px; gap:8px; }
+  .shittim-dir-profile-end dl > div { grid-template-columns:1fr; gap:0; }
+  .shittim-dir-profile-end dd { text-align:left; }
+  .shittim-dir-details { min-height:34px; font-size:14px; padding-inline:12px; }
+}
+@container shittim-panel (max-width:520px) {
+  .shittim-dir-panes { gap:8px; }
+  .shittim-dir-profile { min-height:0; padding-top:106px; }
+  .shittim-dir-stage { bottom:auto; height:150px; }
+  .shittim-dir-portrait { height:260%; }
+  .shittim-dir-identity { padding:7px 12px 10px; }
+  .shittim-dir-identity h2 { font-size:24px; }
+  .shittim-dir-note { font-size:12px; }
+  .shittim-dir-contact { min-height:55px; padding-block:3px; }
+  .shittim-dir-avatar { width:44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shittim-dir *,
+  .shittim-dir *::before,
+  .shittim-dir *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .shittim-dir button:is(:hover, :active) {
+    transform: none !important;
+  }
+}
