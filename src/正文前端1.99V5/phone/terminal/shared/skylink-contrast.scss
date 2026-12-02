@@ -1,0 +1,74 @@
+.skylink-phone.sda-phone-ui {
+  --sk-ex-gradient: linear-gradient(
+    110deg,
+    #83eaff 0%,
+    #a9b9ff 18%,
+    #d7acff 36%,
+    #ffb2e5 52%,
+    #fff3a6 70%,
+    #adf3df 86%,
+    #83eaff 100%
+  );
+}
+
+/* Phone-only semantic colors. Text, surfaces and selected states travel together. */
+.skylink-phone.sda-phone-ui .phone-frame {
+  --sk-ink: #142d50;
+  --sk-muted: #415773;
+  --sk-blue: #0755a3;
+  --sk-success: #075943;
+  --sk-warning: #6e4b00;
+  --sk-danger: #a32137;
+  --sk-violet: #573399;
+  --sk-pink: #922651;
+  --sk-action: #0864bd;
+  --sk-on-action: #fff;
+  --sk-disabled-bg: #e2eaf3;
+  --sk-disabled-ink: #4c6078;
+  --sk-ex-text-gradient: linear-gradient(110deg, #006078, #49449b, #78378c, #94245f, #705000, #0b6048, #006078);
+  color-scheme: light;
+
+  &.theme-midnight {
+    --sk-ink: #e3f1ff;
+    --sk-muted: #b4cbe0;
+    --sk-blue: #8ecaff;
+    --sk-success: #8ae4c2;
+    --sk-warning: #ffe09b;
+    --sk-danger: #ffb2bd;
+    --sk-violet: #d5baff;
+    --sk-pink: #ffb3d6;
+    --sk-disabled-bg: #263b53;
+    --sk-disabled-ink: #bed0e2;
+    --sk-ex-text-gradient: var(--sk-ex-gradient);
+    color-scheme: dark;
+  }
+
+  /* Wallpaper must not determine the contrast of launcher labels or page text. */
+  .sk-phone-hardware,
+  .sk-system-nav {
+    background: var(--sk-soft);
+  }
+  .sk-home-metrics,
+  .sk-home-apps {
+    background: var(--sk-paper);
+    border-radius: 8px;
+    padding: 10px 6px;
+  }
+  .sk-app-index {
+    color: var(--sk-muted);
+  }
+  &.has-custom-wallpaper .app-page-shell {
+    background: var(--sk-soft);
+  }
+  &.has-custom-wallpaper .sk-home-hero {
+    background: var(--sk-paper);
+  }
+  .sk-location-strip {
+    background: var(--sk-action);
+    color: var(--sk-on-action);
+  }
+  .sk-location-strip > small {
+    color: inherit;
+  }
+
+}

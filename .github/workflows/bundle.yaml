@@ -35,6 +35,8 @@ jobs:
           version: 10
 
       - run: pnpm install && pnpm build
+      - name: Restore the V5 distribution built by the full V1.99 project
+        run: git restore --source=HEAD --worktree -- 'dist/正文前端1.99V5'
       - name: Only keep 角色卡示例 in dist for template upstream
         if: github.repository == 'StageDog/tavern_helper_template'
         run: |
