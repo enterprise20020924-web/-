@@ -1,5 +1,6 @@
 // @no-production-source-map
 // @allow-async-chunks
+// @narrative-v199
 import { shallowReactive } from 'vue';
 import RootApp from './RootApp.vue';
 import {

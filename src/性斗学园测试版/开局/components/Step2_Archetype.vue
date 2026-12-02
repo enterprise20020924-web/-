@@ -427,6 +427,7 @@
 import { computed, ref } from 'vue';
 import { CharacterData, Gender } from '../types';
 import { CUP_SIZES, GENITAL_TYPES, getAvailableArchetypes } from '../constants';
+import { getSelectedIdentity } from '../data/identityDatabase';
 import { getIconClass } from '../icon-helper';
 import { updateLatestStatData } from '../../shared/mvuStore';
 
@@ -460,28 +461,7 @@ const isOther = computed(() => props.data.gender === Gender.OTHER);
 const showBreasts = computed(() => isFemale.value || (isOther.value && props.data.configFeatures.hasBreasts));
 const showPenis = computed(() => isMale.value || (isOther.value && props.data.configFeatures.hasPenis));
 
-const selectedArchetype = computed(() => currentArchetypes.value.find(a => a.id === props.data.archetypeId));
-
-const getStatLabel = (path: string): string => {
-  // 处理路径字符串，如 "角色基础._等级" 或 "基础属性._魅力"
-  const parts = path.split('.');
-  const key = parts[parts.length - 1];
-  const map: Record<string, string> = {
-    _等级: '等级',
-    _潜力: '潜力',
-    _魅力: '魅力',
-    _幸运: '幸运',
-    _闪避率: '闪避率',
-    _暴击率: '暴击率',
-    魅力: '魅力',
-    幸运: '幸运',
-    $最大耐力: '最大耐力',
-    $最大快感: '最大快感',
-    闪避率: '闪避率',
-    暴击率: '暴击率',
-  };
-  return map[key] || key;
-};
+const selectedArchetype = computed(() => getSelectedIdentity(props.data));
 
 const getBonusLabel = (key: string): string => {
   const map: Record<string, string> = {
@@ -518,7 +498,7 @@ const handleArchetypeSelect = async (archetypeId: string) => {
   updateData({ archetypeId });
 
   // 然后实时更新 MVU 变量（只更新永久状态）
-  const archetype = currentArchetypes.value.find(a => a.id === archetypeId);
+  const archetype = getSelectedIdentity({ gender: props.data.gender, archetypeId });
   if (archetype && archetype.permanentState) {
     isUpdating.value = true;
     try {

@@ -566,15 +566,17 @@ export const STARTER_CONSTITUTIONS = {
   female: FEMALE_CONSTITUTIONS,
 };
 
-export const ALL_CONSTITUTIONS: ConstitutionData[] = [
+export const ALL_CONSTITUTIONS = Object.freeze<ConstitutionData[]>([
   ...COMMON_CONSTITUTIONS,
   ...MALE_CONSTITUTIONS,
   ...FEMALE_CONSTITUTIONS,
-];
+]);
+
+const constitutionById = new Map(ALL_CONSTITUTIONS.map(item => [item.id, item]));
 
 /** 按ID获取体质 */
 export function getConstitutionById(id: string): ConstitutionData | undefined {
-  return ALL_CONSTITUTIONS.find(c => c.id === id);
+  return constitutionById.get(id);
 }
 
 /** 按性别获取可用体质 */
@@ -610,8 +612,17 @@ export function canSelectConstitution(
   return data.archetypeId === 'f_magic_girl';
 }
 
-export function getConstitutionsForCharacter(data: { name?: string; gender?: string; archetypeId?: string | null }): ConstitutionData[] {
-  return getConstitutionsForGender(normalizeConstitutionGender(data.gender || '')).filter(constitution =>
-    canSelectConstitution(constitution, data),
+function availableConstitutions(gender: string, archetypeId?: string) {
+  return Object.freeze(
+    getConstitutionsForGender(gender).filter(item => canSelectConstitution(item, { gender, archetypeId })),
   );
+}
+
+const byGender = new Map(['male', 'female', 'other'].map(gender => [gender, availableConstitutions(gender)]));
+const magicGirlConstitutions = availableConstitutions('female', 'f_magic_girl');
+
+export function getConstitutionsForCharacter(data: { name?: string; gender?: string; archetypeId?: string | null }) {
+  const gender = normalizeConstitutionGender(data.gender || '');
+  if (gender === 'female' && data.archetypeId === 'f_magic_girl') return magicGirlConstitutions;
+  return byGender.get(gender) ?? byGender.get('other')!;
 }

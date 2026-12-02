@@ -22,7 +22,7 @@ export const USER_PROFILE_SECTIONS = [
   {
     key: 'sceneExpression',
     title: '场景表达',
-    hint: '防抢话的不用看，抢话流也只需要想想有没有什么需要特意明确的场景反应——挑前三项还没办法表达出来的反应写',
+    hint: '使用抢话流时，挑前三项还没写到、又想特意说明的场景反应来写',
   },
 ] as const;
 

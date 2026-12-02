@@ -1,4 +1,5 @@
 import { getBossPhase } from './bossMechanicEngine';
+import { normalizeEnemyName } from './enemyDatabase';
 import type { BossMechanicDefinition, BossPhaseDefinition, DeclarativeBossDefinition } from './bossMechanicEngine';
 
 export type CurrentBossId =
@@ -511,6 +512,19 @@ export const CURRENT_BOSS_DEFINITION_BY_ID = Object.fromEntries(
 
 export function getCurrentBossDefinition(bossId: CurrentBossId): CurrentBossDefinition {
   return CURRENT_BOSS_DEFINITION_BY_ID[bossId];
+}
+
+const bossIdsByName = new Map<string, CurrentBossId>();
+for (const boss of CURRENT_BOSS_DEFINITIONS) {
+  const names = [boss.id, boss.displayName, boss.sourceEntry, ...boss.aliases, ...boss.phases.map(phase => phase.dataKey)];
+  for (const name of names) {
+    const key = normalizeEnemyName(name || '');
+    if (!bossIdsByName.has(key)) bossIdsByName.set(key, boss.id);
+  }
+}
+
+export function getCurrentBossIdByName(name: string) {
+  return bossIdsByName.get(normalizeEnemyName(name));
 }
 
 export function getCurrentBossPhase(bossId: CurrentBossId, phase: number): CurrentBossPhaseDefinition | undefined {

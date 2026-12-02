@@ -1,7 +1,7 @@
 import { migrateTestSkillData } from './skillSaveMigration';
 import { initializeExperience, settleExperience } from '../../正文前端V1.99/progression/experience';
 import { creditMoney, settleMoney, type MoneyIncome } from '../../正文前端V1.99/money/ledger';
-import { hydrateMessageAmamiState } from '../../正文前端V1.99/state/persistence';
+import { commitAmamiStateForMessage, hydrateMessageAmamiState } from '../../正文前端V1.99/state/persistence';
 import { initializeIdentityState } from '../../正文前端V1.99/identity/mechanisms';
 const LATEST_MESSAGE_OPTION: VariableOption = { type: 'message', message_id: 'latest' };
 let latestMvuTransactionTail: Promise<void> = Promise.resolve();
@@ -211,7 +211,8 @@ export async function replaceLatestMvuData(mvuData: Mvu.MvuData): Promise<void> 
     return;
   }
   sanitizeMvuData(mvuData);
-  await Mvu.replaceMvuData(mvuData, LATEST_MESSAGE_OPTION);
+  const writePayload = commitAmamiStateForMessage(mvuData, 'latest');
+  await Mvu.replaceMvuData(writePayload, LATEST_MESSAGE_OPTION);
 }
 
 export async function updateLatestMvuData(

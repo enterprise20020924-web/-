@@ -44,7 +44,7 @@
 
 <script setup lang="ts">
 import { useId } from 'vue';
-import reference from '../assets/amami-reference.png?url';
+import reference from '../assets/amami-reference.webp?url';
 
 const id = `amami-${useId()}`;
 const inkFilter = `${id}-filter`;

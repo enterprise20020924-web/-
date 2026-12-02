@@ -1,4 +1,4 @@
-import { ARCHETYPES, canSelectArchetype } from '../constants';
+import { ARCHETYPES } from '../constants';
 import { Gender, type Archetype, type CharacterData } from '../types';
 
 export type RegisteredIdentity = Archetype & { gender: Gender };
@@ -14,7 +14,7 @@ export function getIdentityById(id: string | null | undefined): RegisteredIdenti
   return id ? IDENTITY_DATABASE[id] : undefined;
 }
 
-export function getSelectedIdentity(data: Pick<CharacterData, 'name' | 'gender' | 'archetypeId'>) {
+export function getSelectedIdentity(data: Pick<CharacterData, 'gender' | 'archetypeId'>) {
   const identity = getIdentityById(data.archetypeId);
-  return identity && identity.gender === data.gender && canSelectArchetype(identity, data) ? identity : undefined;
+  return identity?.gender === data.gender ? identity : undefined;
 }

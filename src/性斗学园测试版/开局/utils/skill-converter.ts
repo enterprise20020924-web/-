@@ -194,7 +194,7 @@ export function convertSkillToMvu(skill: SkillData, level: number = 1): MvuActiv
 /**
  * 批量转换技能
  */
-export function convertSkillsToMvu(skills: SkillData[], selectedIds: string[]): Record<string, MvuActiveSkill> {
+export function convertSkillsToMvu(skills: readonly SkillData[], selectedIds: string[]): Record<string, MvuActiveSkill> {
   const result: Record<string, MvuActiveSkill> = {};
 
   for (const skillId of selectedIds) {

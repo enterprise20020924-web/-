@@ -14,13 +14,15 @@ export function useAdmissionRailFollow(railRef: Ref<HTMLElement | null>, slotRef
     if (!rail || !slot) return;
 
     if (!hosts.length || window.innerWidth <= 760) {
-      delete rail.dataset.follow;
-      rail.style.removeProperty('--sk-rail-shift');
-      lastShift = '';
+      if (rail.dataset.follow === 'outer') {
+        delete rail.dataset.follow;
+        rail.style.removeProperty('--sk-rail-shift');
+        lastShift = '';
+      }
       return;
     }
 
-    rail.dataset.follow = 'outer';
+    if (rail.dataset.follow !== 'outer') rail.dataset.follow = 'outer';
     let naturalTop = slot.getBoundingClientRect().top + rail.offsetTop;
     let visibleTop = 0;
     let visibleBottom = window.innerHeight;

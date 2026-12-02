@@ -1,0 +1,19 @@
+.astro-app.is-embedded { height:100%; min-height:0; font-size:16px; line-height:normal; }
+.astro-return { display:flex; align-items:center; gap:5px; flex-shrink:0; min-height:34px; padding:0 10px 0 6px; border:1px solid #93cce24d; border-radius:2px 8px 2px 2px; background:#1027477d; color:#cde9f8; font:12px var(--sans); }
+.astro-return svg { width:14px; height:14px; transform:rotate(180deg); }
+.astro-return:hover { border-color:#c3eafe; background:#1c49659c; color:#fff4cc; }
+.astro-return:focus-visible { outline:2px solid #eacb8f; outline-offset:3px; }
+@container (max-width:600px) {
+  .is-embedded .astro-brand { display:none; }
+  .is-embedded .header-actions { margin-left:auto; }
+  .astro-return { min-height:44px; min-width:44px; padding:0 8px 0 5px; }
+}
+@container (max-width:360px) {
+  .is-embedded .progression-trigger { gap:4px; padding:0 5px; }
+  .is-embedded .header-actions { gap:5px; }
+  .is-embedded .point-counter { padding-left:5px; }
+}
+@container astrolabe (max-height:520px) and (min-width:560px) {
+  .is-embedded .astro-header .astro-brand { display:flex; }
+  .is-embedded .astro-return { min-height:30px; }
+}

@@ -1,0 +1,146 @@
+// Scale interface panels at their existing anchors, keeping the field and standees in place.
+.p3r-battle-root.combat-inline .battle-stage :is(.arena-top-left, .status-wing, .cmd-orbit, .skill-drawer, .jikimao-pip) {
+  zoom: 1;
+}
+html[data-cross-distance-layout='inline'] .result-overlay .result-content {
+  max-height: calc((100dvh - 56px) / var(--cross-distance-ui-scale, 1));
+}
+
+.p5r-combat.skylink-combat.sda-ui.combat-inline {
+  --duel-ui-scale: var(--cross-distance-ui-scale, 1);
+  grid-template-rows: minmax(0, 1fr) calc(32px * var(--duel-ui-scale));
+
+  .duel-hud,
+  .duel-stats-popup,
+  .combat-footer.orbital-footer,
+  .duel-unit-tag,
+  .duel-reaction-label,
+  .heisaki-debt-display,
+  .agnes-calorie-display,
+  .eden-sleep-icon {
+    scale: var(--duel-ui-scale);
+  }
+  .floating-log-panel {
+    height: calc(32px * var(--duel-ui-scale));
+  }
+  .combat-log {
+    border-width: calc(1px * var(--duel-ui-scale));
+  }
+  .combat-log:not(.log-expanded) {
+    height: calc(32px * var(--duel-ui-scale));
+    .log-header {
+      width: calc(126px * var(--duel-ui-scale));
+      height: calc(30px * var(--duel-ui-scale));
+      padding: 0 calc(9px * var(--duel-ui-scale));
+    }
+    .log-preview {
+      top: calc(7px * var(--duel-ui-scale));
+      left: calc(136px * var(--duel-ui-scale));
+      right: calc(9px * var(--duel-ui-scale));
+      font-size: calc(11px * var(--duel-ui-scale));
+      line-height: calc(16px * var(--duel-ui-scale));
+    }
+  }
+  .combat-log.log-expanded {
+    height: calc(78% * var(--duel-ui-scale));
+    .log-header {
+      height: calc(36px * var(--duel-ui-scale));
+      padding: 0 calc(14px * var(--duel-ui-scale));
+    }
+    .log-content {
+      padding: calc(44px * var(--duel-ui-scale)) calc(12px * var(--duel-ui-scale)) calc(8px * var(--duel-ui-scale));
+    }
+  }
+  .log-title {
+    font-size: calc(10px * var(--duel-ui-scale));
+    gap: calc(8px * var(--duel-ui-scale));
+  }
+  .log-title svg {
+    width: calc(12px * var(--duel-ui-scale));
+    height: calc(12px * var(--duel-ui-scale));
+  }
+  .log-toggle svg {
+    width: calc(14px * var(--duel-ui-scale));
+    height: calc(14px * var(--duel-ui-scale));
+  }
+  .log-preview {
+    padding: 0 calc(12px * var(--duel-ui-scale)) calc(7px * var(--duel-ui-scale));
+  }
+  .log-entry {
+    font-size: calc(10px * var(--duel-ui-scale));
+    margin-bottom: calc(4px * var(--duel-ui-scale));
+    padding-bottom: calc(4px * var(--duel-ui-scale));
+  }
+  .log-turn {
+    font-size: calc(12px * var(--duel-ui-scale));
+    margin-right: calc(8px * var(--duel-ui-scale));
+  }
+  .log-empty {
+    font-size: calc(14px * var(--duel-ui-scale));
+  }
+}
+
+html[data-cross-distance-ui-scale='1.2'] .p5r-combat.combat-inline {
+  .duel-hud {
+    transform-origin: left bottom;
+  }
+  .is-enemy .duel-hud {
+    transform-origin: right top;
+  }
+  .duel-stats-popup {
+    transform-origin: right bottom;
+  }
+  .is-enemy .duel-stats-popup {
+    transform-origin: left top;
+  }
+  .combat-footer.orbital-footer {
+    transform-origin: center;
+  }
+  .heisaki-debt-display,
+  .agnes-calorie-display {
+    transform-origin: left top;
+  }
+}
+
+html[data-cross-distance-layout='inline'] {
+  .skill-effect-tooltip {
+    gap: calc(0.35rem * var(--cross-distance-ui-scale, 1));
+    padding: calc(0.55rem * var(--cross-distance-ui-scale, 1));
+  }
+  .skill-effect-tooltip-title,
+  .skill-effect-tooltip-label {
+    font-size: calc(0.68rem * var(--cross-distance-ui-scale, 1));
+  }
+  .skill-effect-tooltip-item {
+    gap: calc(0.2rem * var(--cross-distance-ui-scale, 1));
+    padding-left: calc(0.45rem * var(--cross-distance-ui-scale, 1));
+  }
+  .skill-effect-tooltip-item p {
+    font-size: calc(0.66rem * var(--cross-distance-ui-scale, 1));
+  }
+  .result-content {
+    scale: var(--cross-distance-ui-scale, 1);
+    max-width: min(400px, calc((100vw - 24px) / var(--cross-distance-ui-scale, 1)));
+  }
+}
+
+@media (max-width: 760px) {
+  .p5r-combat.skylink-combat.sda-ui.combat-inline {
+    .combat-footer.orbital-footer {
+      width: min(85%, calc(96% / var(--duel-ui-scale)));
+    }
+    .combat-log:not(.log-expanded) {
+      .log-header {
+        width: calc(105px * var(--duel-ui-scale));
+        padding: 0 calc(7px * var(--duel-ui-scale));
+      }
+      .log-preview {
+        left: calc(112px * var(--duel-ui-scale));
+        font-size: calc(10px * var(--duel-ui-scale));
+      }
+    }
+  }
+  html[data-cross-distance-ui-scale='1.2'] .p5r-combat.combat-inline .is-enemy .duel-stats-popup {
+    transform-origin: left bottom;
+  }
+}

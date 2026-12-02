@@ -1,7 +1,7 @@
 import type { CharacterData } from '../types';
 import { assertPersonaContentClean } from './personaContentGuard';
 import { getUserInfoContent } from './userProfile';
-import { activateUserPersona } from '../../shared/userPersonaActivation';
+import { activateUserPersona } from '../../../../性斗学园/shared/userPersonaActivation';
 
 export type PlayerPersonaWriteStatus = 'created' | 'replaced';
 

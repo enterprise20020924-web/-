@@ -48,16 +48,16 @@
       <div class="sk-ability-scroll p-4 h-[350px] overflow-y-auto custom-scrollbar">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
           <button
-            v-for="skill in starterSkills"
+              v-for="skill in STARTER_SKILLS"
             :key="skill.id"
             type="button"
             @click="toggleActiveSkill(skill.id)"
             :disabled="
-              !data.initialActiveSkills.includes(skill.id) && data.initialActiveSkills.length >= MAX_ACTIVE_SKILLS
+              !activeSkillIds.has(skill.id) && data.initialActiveSkills.length >= MAX_ACTIVE_SKILLS
             "
             :class="[
               'sk-ability-card relative group p-3 rounded-xl border transition-all duration-300 text-left flex flex-col gap-2',
-              data.initialActiveSkills.includes(skill.id)
+              activeSkillIds.has(skill.id)
                 ? 'is-selected bg-secondary/20 border-secondary ring-1 ring-secondary'
                 : data.initialActiveSkills.length >= MAX_ACTIVE_SKILLS
                   ? 'bg-white/5 border-white/5 opacity-50 cursor-not-allowed'
@@ -69,7 +69,7 @@
               <div
                 :class="[
                   'sk-ability-card-icon p-2.5 rounded-lg transition-colors shrink-0',
-                  data.initialActiveSkills.includes(skill.id)
+                  activeSkillIds.has(skill.id)
                     ? 'bg-secondary text-white'
                     : 'bg-black/30 text-gray-400 group-hover:text-gray-200',
                 ]"
@@ -82,7 +82,7 @@
                   <h4
                     :class="[
                       'font-bold text-sm truncate pr-2 transition-colors',
-                      data.initialActiveSkills.includes(skill.id) ? 'text-white' : 'text-gray-200',
+                      activeSkillIds.has(skill.id) ? 'text-white' : 'text-gray-200',
                     ]"
                   >
                     {{ skill.name }}
@@ -123,7 +123,7 @@
             </div>
 
             <!-- 选中标记 -->
-            <div v-if="data.initialActiveSkills.includes(skill.id)" class="sk-equipped-mark absolute top-2 right-2">
+            <div v-if="activeSkillIds.has(skill.id)" class="sk-equipped-mark absolute top-2 right-2">
               <i class="fas fa-check-circle text-secondary"></i>
             </div>
           </button>
@@ -184,12 +184,12 @@
             type="button"
             @click="toggleConstitution(constitution.id)"
             :disabled="
-              !data.initialPassiveSkills.includes(constitution.id) &&
+              !passiveSkillIds.has(constitution.id) &&
               data.initialPassiveSkills.length >= MAX_PASSIVE_SKILLS
             "
             :class="[
               'sk-ability-card relative group p-3 rounded-xl border transition-all duration-300 text-left flex flex-col gap-2',
-              data.initialPassiveSkills.includes(constitution.id)
+              passiveSkillIds.has(constitution.id)
                 ? 'is-selected bg-secondary/20 border-secondary ring-1 ring-secondary'
                 : data.initialPassiveSkills.length >= MAX_PASSIVE_SKILLS
                   ? 'bg-white/5 border-white/5 opacity-50 cursor-not-allowed'
@@ -201,7 +201,7 @@
               <div
                 :class="[
                   'sk-ability-card-icon p-2.5 rounded-lg transition-colors shrink-0',
-                  data.initialPassiveSkills.includes(constitution.id)
+                  passiveSkillIds.has(constitution.id)
                     ? 'bg-secondary text-white'
                     : 'bg-black/30 text-gray-400 group-hover:text-gray-200',
                 ]"
@@ -214,7 +214,7 @@
                   <h4
                     :class="[
                       'font-bold text-sm truncate pr-2 transition-colors',
-                      data.initialPassiveSkills.includes(constitution.id) ? 'text-white' : 'text-gray-200',
+                      passiveSkillIds.has(constitution.id) ? 'text-white' : 'text-gray-200',
                     ]"
                   >
                     {{ constitution.name }}
@@ -259,7 +259,7 @@
             </div>
 
             <!-- 选中标记 -->
-            <div v-if="data.initialPassiveSkills.includes(constitution.id)" class="sk-equipped-mark absolute top-2 right-2">
+            <div v-if="passiveSkillIds.has(constitution.id)" class="sk-equipped-mark absolute top-2 right-2">
               <i class="fas fa-check-circle text-secondary"></i>
             </div>
           </button>
@@ -366,8 +366,14 @@ import {
   XIAOYEYUE_LIGHT_DARK_CONSTITUTION_ID,
   calculateXiaoyeyueLightDarkBonus,
 } from '../../shared/xiaoyeyueMagicGirl';
-import { ConstitutionRarity, getConstitutionsForCharacter } from '../data/constitutions';
-import { DamageSource, SkillRarity, STARTER_SKILLS } from '../data/skills';
+import {
+  canSelectConstitution,
+  ConstitutionRarity,
+  getConstitutionById,
+  getConstitutionsForCharacter,
+} from '../data/constitutions';
+import { DamageSource, SkillRarity } from '../data/skill-types';
+import { getStarterSkillById, STARTER_SKILLS } from '../data/starterSkills';
 import { getIconClass } from '../icon-helper';
 import { CharacterData } from '../types';
 
@@ -395,22 +401,12 @@ const emit = defineEmits<{
 
 const MAX_ACTIVE_SKILLS = 5;
 const MAX_PASSIVE_SKILLS = 2;
-const presetName = ref('');
+const presetName = ref(props.data.name.trim());
 const editingPresetName = ref('');
 
 const normalizedPresetName = computed(() => presetName.value.trim() || props.data.name.trim() || '默认预设');
 const normalizedEditingPresetName = computed(
   () => editingPresetName.value.trim() || props.selectedPlayerPresetName || '默认预设',
-);
-
-watch(
-  () => props.data.name,
-  name => {
-    if (!presetName.value.trim()) {
-      presetName.value = name.trim();
-    }
-  },
-  { immediate: true },
 );
 
 watch(
@@ -421,21 +417,23 @@ watch(
   { immediate: true },
 );
 
-// 使用新的数据结构
-const starterSkills = computed(() => STARTER_SKILLS);
-
-// 获取当前角色可用的体质
+const activeSkillIds = computed(() => new Set(props.data.initialActiveSkills));
+const passiveSkillIds = computed(() => new Set(props.data.initialPassiveSkills));
 const currentConstitutions = computed(() => getConstitutionsForCharacter(props.data));
+const getAvailableConstitution = (id: string) => {
+  const item = getConstitutionById(id);
+  return item && canSelectConstitution(item, props.data) ? item : undefined;
+};
 
 const selectedActiveSkillObjects = computed(() =>
   props.data.initialActiveSkills
-    .map(id => starterSkills.value.find(skill => skill.id === id))
+    .map(getStarterSkillById)
     .filter((skill): skill is (typeof STARTER_SKILLS)[number] => Boolean(skill)),
 );
 
 const selectedConstitutionObjects = computed(() =>
   props.data.initialPassiveSkills
-    .map(id => currentConstitutions.value.find(item => item.id === id))
+    .map(getAvailableConstitution)
     .filter((item): item is (typeof currentConstitutions.value)[number] => Boolean(item)),
 );
 const getConstitutionDisplayModifiers = (constitution: { id: string; permanentModifiers: DisplayModifier[] }) => {
@@ -542,7 +540,7 @@ const toggleActiveSkill = (skillId: string) => {
 };
 
 const toggleConstitution = (constitutionId: string) => {
-  if (!currentConstitutions.value.some(constitution => constitution.id === constitutionId)) {
+  if (!getAvailableConstitution(constitutionId)) {
     return;
   }
 

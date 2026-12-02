@@ -262,8 +262,39 @@ export function createBossMechanicRuntime(definition: DeclarativeBossDefinition)
   };
 }
 
+interface BossIndex {
+  phases: Map<number, BossPhaseDefinition>;
+  events: Map<BossTriggerType, BossMechanicDefinition[]>;
+  mechanics: Map<string, BossMechanicDefinition>;
+}
+
+const indices = new WeakMap<DeclarativeBossDefinition, BossIndex>();
+function indexBoss(definition: DeclarativeBossDefinition): BossIndex {
+  let index = indices.get(definition);
+  if (index) return index;
+  index = {
+    phases: new Map(definition.phases.map(phase => [phase.phase, phase])),
+    events: new Map(),
+    mechanics: new Map(),
+  };
+  for (const mechanic of definition.mechanics) {
+    index.mechanics.set(mechanic.id, mechanic);
+    for (const event of new Set(mechanic.triggers.map(trigger => trigger.type))) {
+      const rules = index.events.get(event);
+      if (rules) rules.push(mechanic);
+      else index.events.set(event, [mechanic]);
+    }
+  }
+  indices.set(definition, index);
+  return index;
+}
+
+export function getBossMechanicById(definition: DeclarativeBossDefinition, id: string) {
+  return indexBoss(definition).mechanics.get(id);
+}
+
 export function getBossPhase(definition: DeclarativeBossDefinition, phase: number): BossPhaseDefinition | undefined {
-  return definition.phases.find(item => item.phase === phase);
+  return indexBoss(definition).phases.get(phase);
 }
 
 export function getBossMechanicsByKind(
@@ -278,7 +309,14 @@ export function matchesBossTrigger(
   runtime: BossMechanicRuntime,
   context: BossMechanicContext,
 ): boolean {
-  if (trigger.type !== context.event) return false;
+  return trigger.type === context.event && matchesBossCondition(trigger, runtime, context);
+}
+
+function matchesBossCondition(
+  trigger: BossMechanicTrigger,
+  runtime: BossMechanicRuntime,
+  context: BossMechanicContext,
+): boolean {
   if (trigger.phase !== undefined && trigger.phase !== context.currentPhase) return false;
   if (trigger.requiresFlag && !readBooleanRecordValue(context.flags, runtime.flags, trigger.requiresFlag)) return false;
   if (trigger.blockedByFlag && readBooleanRecordValue(context.flags, runtime.flags, trigger.blockedByFlag))
@@ -355,20 +393,12 @@ export function matchesBossTrigger(
   }
 }
 
-function matchesBossCondition(
-  trigger: BossMechanicTrigger,
-  runtime: BossMechanicRuntime,
-  context: BossMechanicContext,
-): boolean {
-  return matchesBossTrigger(trigger, runtime, { ...context, event: trigger.type });
-}
-
 export function evaluateBossMechanics(
   definition: DeclarativeBossDefinition,
   runtime: BossMechanicRuntime,
   context: BossMechanicContext,
 ): BossMechanicEvaluation {
-  const normalizedContext: BossMechanicContext = {
+  const normalizedContext = context.currentPhase && context.turn ? context : {
     ...context,
     currentPhase: context.currentPhase || runtime.currentPhase,
     turn: context.turn || runtime.turn,
@@ -376,7 +406,7 @@ export function evaluateBossMechanics(
   const matchedMechanicIds: string[] = [];
   const actions: BossMechanicAction[] = [];
 
-  for (const mechanic of definition.mechanics) {
+  for (const mechanic of indexBoss(definition).events.get(context.event) ?? []) {
     if (mechanic.once && runtime.triggeredMechanicIds[mechanic.id]) continue;
     const hasEventTrigger = mechanic.triggers.some(trigger => matchesBossTrigger(trigger, runtime, normalizedContext));
     const matched =

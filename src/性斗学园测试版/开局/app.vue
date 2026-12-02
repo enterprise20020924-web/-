@@ -737,12 +737,8 @@
 </template>
 
 <script setup lang="ts">
-import { isKnownCheatCode, normalizeCheatCode, redeemCheatCode } from '../shared/cheatCodes';
 import { useSkylinkMotion } from '../shared/useSkylinkMotion';
 const { motionReduced, toggleMotion } = useSkylinkMotion();
-import { getEnemyPortraitUrl, savePlayerCustomAvatar } from '../战斗界面/constants';
-import { ENEMY_DATABASE } from '../战斗界面/enemyDatabase';
-import { ENEMY_SKILL_MAP, ENEMY_SKILLS } from '../战斗界面/enemySkillDatabase';
 import { syncInitialSetupFromMvu as syncFromMvu } from '../shared/initialSetupSync';
 import { CHAT_ADMISSION_IDENTITY_VARIABLE_KEY } from '../shared/admissionIdentity';
 import { getActivatedCheatCodes, saveActivatedCheatCodes } from '../shared/localPreferences';
@@ -761,23 +757,18 @@ import {
   type PlayerPresetSummary,
 } from '../shared/playerPresetStore';
 import { clearUserInfoWorldbook, saveCurrentChatUserInfo, writeUserInfoToWorldbook } from '../shared/userWorldbookSync';
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, onMounted, ref, shallowRef, watch } from 'vue';
 import AdmissionHeaderVisual from './components/AdmissionHeaderVisual.vue';
 import ArchiveMark from '../../正文前端V1.99/vector/AmamiMark.vue';
 import { useAdmissionDialogPlacement } from '../../正文前端V1.99/opening/useAdmissionDialogPlacement';
 import AdmissionCharacterSelect from './components/AdmissionCharacterSelect.vue';
 import AdmissionGenderSwitch from './components/AdmissionGenderSwitch.vue';
 import Step0_Welcome from './components/Step0_Welcome.vue';
-import Step1_Identity from './components/Step1_Identity.vue';
-import Step2_Archetype from './components/Step2_Archetype.vue';
-import Step3_Attributes from './components/Step3_Attributes.vue';
-import Step4_Skills from './components/Step4_Skills.vue';
-import { getAvailableArchetypes } from './constants';
+import { getSelectedIdentity } from './data/identityDatabase';
 import { canSelectConstitution, getConstitutionById } from './data/constitutions';
-import { STARTER_SKILLS } from './data/skills';
 import { getMainlineTimelineUpdates, MAINLINE_TIMELINE_CONFIG } from './mainlineTimeline';
 import { applyIdentityStartingAttributes, getIdentityStartingUpdates } from './utils/identityStartingAttributes';
-import { CharacterData, Difficulty, Gender, INITIAL_CHARACTER_DATA, MainlineTimeline } from './types';
+import { type CharacterData, Difficulty, Gender } from './types';
 import {
   buildPlayerPersonaDescription,
   createOrReplacePlayerPersonaFromCharacter,
@@ -789,12 +780,24 @@ import { buildIdentityOpeningInput } from '../../正文前端V1.99/engine/preset
 import { convertSkillsToMvu } from './utils/skill-converter';
 import { useAdmissionRailFollow } from './utils/admissionRailFollow';
 import {
-  cloneAdmissionCharacter,
   createCustomAdmissionCharacter,
   createAdmissionIdentityCharacter,
   type AdmissionGender,
   type AdmissionIdentityChoice,
 } from './utils/admissionCharacterSelection';
+
+const Step1_Identity = defineAsyncComponent(
+  () => import(/* webpackChunkName: "admission-profile" */ './components/Step1_Identity.vue'),
+);
+const Step2_Archetype = defineAsyncComponent(
+  () => import(/* webpackChunkName: "admission-archetype" */ './components/Step2_Archetype.vue'),
+);
+const Step3_Attributes = defineAsyncComponent(
+  () => import(/* webpackChunkName: "admission-attributes" */ './components/Step3_Attributes.vue'),
+);
+const Step4_Skills = defineAsyncComponent(
+  () => import(/* webpackChunkName: "admission-skills" */ './components/Step4_Skills.vue'),
+);
 
 const step = ref(1);
 const attributeAssessment = ref<InstanceType<typeof Step3_Attributes> | null>(null);
@@ -804,8 +807,8 @@ const admissionRailSlot = ref<HTMLElement | null>(null);
 const admissionRailElement = ref<HTMLElement | null>(null);
 useAdmissionRailFollow(admissionRailElement, admissionRailSlot);
 const loading = ref(false);
-const characterData = ref<CharacterData>({ ...INITIAL_CHARACTER_DATA });
-const playerPresets = ref<PlayerPresetSummary[]>([]);
+const characterData = shallowRef<CharacterData>(createCustomAdmissionCharacter(Gender.FEMALE));
+const playerPresets = shallowRef<PlayerPresetSummary[]>([]);
 const selectedPlayerPresetName = ref('');
 const showModal = ref(false);
 useAdmissionDialogPlacement(showModal, () => openingProps.archiveTheme);
@@ -828,7 +831,7 @@ const isApplyingCheatCode = ref(false);
 const isLifeSimMode = ref(false);
 const isLifeSimUnlocked = ref(true); // 默认解锁生活模拟模式
 const showLifeSimConfirm = ref(false); // 生活模拟确认弹窗
-const selectedNpc = ref<{
+const selectedNpc = shallowRef<{
   id: string;
   name: string;
   dbKey: string;
@@ -854,12 +857,12 @@ function rememberCustomAdmissionDraft() {
   if (admissionSelectedArchetypeId.value) {
     identityAdmissionDrafts.set(
       `${gender}:${admissionSelectedArchetypeId.value}:${admissionSelectedPresetName.value}`,
-      cloneAdmissionCharacter(characterData.value),
+      characterData.value,
     );
     return;
   }
   if (admissionSelectedPresetName.value) return;
-  customAdmissionDrafts.set(gender, cloneAdmissionCharacter(characterData.value));
+  customAdmissionDrafts.set(gender, characterData.value);
 }
 
 function showAdmissionCharacterSelection() {
@@ -872,9 +875,7 @@ function showAdmissionCharacterSelection() {
 function handleCustomAdmissionChoice(gender: AdmissionGender) {
   rememberCustomAdmissionDraft();
   const draft = customAdmissionDrafts.get(gender);
-  characterData.value = sanitizeCharacterData(
-    draft ? cloneAdmissionCharacter(draft) : createCustomAdmissionCharacter(gender),
-  );
+  characterData.value = sanitizeCharacterData(draft ?? createCustomAdmissionCharacter(gender));
   admissionSelectionGender.value = gender;
   admissionSelectedPresetName.value = '';
   admissionSelectedArchetypeId.value = null;
@@ -886,18 +887,8 @@ function handleCustomAdmissionChoice(gender: AdmissionGender) {
   admissionIdentityStage.value = 'edit';
 }
 
-function handleAdmissionPresetChoice(name: string) {
-  rememberCustomAdmissionDraft();
-  selectedPlayerPresetName.value = name;
-  if (!handleLoadPlayerPreset()) return;
-  admissionSelectedPresetName.value = name;
-  admissionSelectedArchetypeId.value = null;
-  admissionIdentityStage.value = 'edit';
-}
-
 function handleAdmissionIdentityChoice(choice: AdmissionIdentityChoice) {
-  const identity = createAdmissionIdentityCharacter(choice);
-  if (!getAvailableArchetypes(identity).some(item => item.id === choice.archetypeId)) return;
+  if (!getSelectedIdentity(choice)) return;
   rememberCustomAdmissionDraft();
   const draft = identityAdmissionDrafts.get(`${choice.gender}:${choice.archetypeId}:${choice.presetName || ''}`);
   const source = draft ?? (choice.presetName ? loadPlayerPreset(choice.presetName) : undefined);
@@ -919,12 +910,15 @@ function handleAdmissionIdentityChoice(choice: AdmissionIdentityChoice) {
   admissionIdentityStage.value = 'edit';
 }
 
-watch([step, admissionIdentityStage], async () => {
-  await nextTick();
-  document.querySelector<HTMLElement>('.opening-workspace-body')?.scrollTo({ top: 0, behavior: 'auto' });
-  document.querySelector<HTMLElement>('.opening-workspace')?.scrollTo({ top: 0, behavior: 'auto' });
-  document.scrollingElement?.scrollTo({ top: 0, behavior: 'auto' });
-});
+watch(
+  [step, admissionIdentityStage],
+  () => {
+    document.querySelector<HTMLElement>('.opening-workspace-body')?.scrollTo({ top: 0, behavior: 'auto' });
+    document.querySelector<HTMLElement>('.opening-workspace')?.scrollTo({ top: 0, behavior: 'auto' });
+    document.scrollingElement?.scrollTo({ top: 0, behavior: 'auto' });
+  },
+  { flush: 'post' },
+);
 
 // 生活模拟确认弹窗相关函数
 const showLifeSimConfirmModal = () => {
@@ -958,7 +952,7 @@ onMounted(async () => {
     if (mvuData) {
       const syncedAttributes = syncFromMvu(mvuData);
       if (syncedAttributes) {
-        characterData.value.attributes = syncedAttributes;
+        characterData.value = { ...characterData.value, attributes: syncedAttributes };
       }
     }
   } catch (error) {
@@ -978,6 +972,8 @@ const applyCheatCode = async () => {
   isApplyingCheatCode.value = true;
 
   try {
+    const { isKnownCheatCode, normalizeCheatCode, redeemCheatCode } =
+      await import(/* webpackChunkName: "admission-cheats" */ '../shared/cheatCodes');
     const code = normalizeCheatCode(cheatCode.value);
 
     // 开局与小手机共用同一兑换码服务，保证物品和兑换记录一致。
@@ -1873,10 +1869,10 @@ const stepDescriptions = computed(() => {
   ];
 });
 
-const admissionStepNumber = computed(() => navItems.value.findIndex(item => item.id === step.value) + 1);
+const admissionStepNumber = computed(() => (isLifeSimMode.value && step.value === MAX_STEPS ? 3 : step.value));
 const admissionArchetypeName = computed(
   () =>
-    getAvailableArchetypes(characterData.value).find(item => item.id === characterData.value.archetypeId)?.name ??
+    getSelectedIdentity(characterData.value)?.name ??
     (isLifeSimMode.value ? selectedNpc.value?.name : null) ??
     '待选择',
 );
@@ -1924,7 +1920,7 @@ const sanitizeCharacterData = (data: CharacterData, previous?: CharacterData): C
   let sanitized = data;
 
   if (data.archetypeId) {
-    const archetype = getAvailableArchetypes(data).find(archetype => archetype.id === data.archetypeId);
+    const archetype = getSelectedIdentity(data);
     if (!archetype) {
       sanitized = { ...sanitized, archetypeId: null };
     } else if (archetype.userProfile && data.userProfilePresetId !== archetype.id) {
@@ -1939,14 +1935,20 @@ const sanitizeCharacterData = (data: CharacterData, previous?: CharacterData): C
     }
   }
 
-  const passiveSkillIds = Array.isArray(data.initialPassiveSkills) ? data.initialPassiveSkills : [];
-  const validPassiveSkills = passiveSkillIds.filter(constitutionId => {
-    const constitution = getConstitutionById(constitutionId);
-    return constitution ? canSelectConstitution(constitution, data) : false;
-  });
-
-  if (validPassiveSkills.length !== passiveSkillIds.length || passiveSkillIds !== data.initialPassiveSkills) {
-    sanitized = { ...sanitized, initialPassiveSkills: validPassiveSkills };
+  if (
+    !previous ||
+    data.gender !== previous.gender ||
+    data.archetypeId !== previous.archetypeId ||
+    data.initialPassiveSkills !== previous.initialPassiveSkills
+  ) {
+    const passiveSkillIds = Array.isArray(data.initialPassiveSkills) ? data.initialPassiveSkills : [];
+    const validPassiveSkills = passiveSkillIds.filter(id => {
+      const constitution = getConstitutionById(id);
+      return constitution && canSelectConstitution(constitution, data);
+    });
+    if (validPassiveSkills.length !== passiveSkillIds.length || passiveSkillIds !== data.initialPassiveSkills) {
+      sanitized = { ...sanitized, initialPassiveSkills: validPassiveSkills };
+    }
   }
 
   return applyIdentityStartingAttributes(sanitized, previous ?? data);
@@ -1976,7 +1978,7 @@ const updateCharacterData = (fields: Partial<CharacterData>) => {
   }
 };
 
-const getDefaultPresetName = () => characterData.value.name.trim() || '默认预设';
+const getDefaultPresetName = (data = characterData.value) => data.name.trim() || '默认预设';
 
 const handleSavePlayerPreset = (name?: string) => {
   if (isLifeSimMode.value) {
@@ -1999,10 +2001,10 @@ const handleSavePlayerPreset = (name?: string) => {
   toastr.warning('保存人物预设失败，请检查酒馆变量接口。', '人物预设');
 };
 
-const savePlayerPresetQuietly = () => {
-  const presetName = getDefaultPresetName();
+const savePlayerPresetQuietly = (data: CharacterData) => {
+  const presetName = getDefaultPresetName(data);
   try {
-    if (savePlayerPreset(presetName, characterData.value)) {
+    if (savePlayerPreset(presetName, data)) {
       selectedPlayerPresetName.value = presetName;
       refreshPlayerPresets();
       console.info(`[开局] 正常模式人物预设「${presetName}」已保存到本地存储`);
@@ -2014,27 +2016,6 @@ const savePlayerPresetQuietly = () => {
   } catch (error) {
     console.warn('[开局] 正常模式人物预设保存异常:', error);
   }
-};
-
-const handleLoadPlayerPreset = () => {
-  const presetName = selectedPlayerPresetName.value || playerPresets.value[0]?.name || '';
-  const preset = loadPlayerPreset(presetName);
-  if (!preset) {
-    refreshPlayerPresets();
-    toastr.warning('没有找到可载入的人物预设。', '人物预设');
-    return false;
-  }
-
-  characterData.value = sanitizeCharacterData(preset);
-  isLifeSimMode.value = false;
-  selectedNpc.value = null;
-  isUsingTavernUserPersona.value = false;
-  pendingUserPersonaOverwriteName.value = '';
-  userPersonaMessage.value = '';
-  userPersonaMessageType.value = 'success';
-  selectedPlayerPresetName.value = presetName;
-  toastr.success(`已载入预设「${presetName || '默认预设'}」。`, '人物预设');
-  return true;
 };
 
 const handleCreateUserPersona = async () => {
@@ -2274,10 +2255,10 @@ const createPermanentStatusEntry = (bonus: Record<string, any> = {}, description
   描述: description,
 });
 
-const createConstitutionPermanentBonus = (constitution: {
-  id: string;
-  permanentModifiers: Array<{ stat: string; value: number }>;
-}): Record<BonusKey, number> => {
+const createConstitutionPermanentBonus = (
+  constitution: { id: string; permanentModifiers: Array<{ stat: string; value: number }> },
+  corruption: number,
+): Record<BonusKey, number> => {
   const bonus = createEmptyBonusStats();
   for (const mod of constitution.permanentModifiers) {
     if (BONUS_KEYS.includes(mod.stat as BonusKey)) {
@@ -2286,7 +2267,7 @@ const createConstitutionPermanentBonus = (constitution: {
   }
 
   if (constitution.id === XIAOYEYUE_LIGHT_DARK_CONSTITUTION_ID) {
-    const dynamicBonus = calculateXiaoyeyueLightDarkBonus(characterData.value.attributes?.核心状态?.堕落度 ?? 0);
+    const dynamicBonus = calculateXiaoyeyueLightDarkBonus(corruption);
     for (const key of BONUS_KEYS) {
       bonus[key] += dynamicBonus[key];
     }
@@ -2312,17 +2293,27 @@ const handleStartGame = async () => {
   loading.value = true;
 
   try {
-    const mainlineTimelineUpdates = getMainlineTimelineUpdates(characterData.value.mainlineTimeline);
+    const npc = isLifeSimMode.value ? selectedNpc.value : null;
+    const useTavernPersona = isUsingTavernUserPersona.value;
+    const data = npc ? characterData.value : sanitizeCharacterData(characterData.value);
+    const corruption = data.attributes?.核心状态?.堕落度 ?? 0;
+    if (!npc) characterData.value = data;
+    const mainlineTimelineUpdates = getMainlineTimelineUpdates(data.mainlineTimeline);
 
     // ==================== 生活模拟模式特殊处理 ====================
-    if (isLifeSimMode.value && selectedNpc.value) {
-      const npcData = ENEMY_DATABASE[selectedNpc.value.dbKey];
-      const npcSkillIds = ENEMY_SKILL_MAP[selectedNpc.value.skillKey] || [];
+    if (npc) {
+      const [{ ENEMY_DATABASE }, { getNpcStartingSkills }, { getEnemyPortraitUrl, savePlayerCustomAvatar }] =
+        await Promise.all([
+          import(/* webpackChunkName: "admission-npc-select" */ '../战斗界面/enemyDatabase'),
+          import(/* webpackChunkName: "admission-npc-skills" */ '!!./data/npc-skill-pools-loader.cjs!../战斗界面/enemySkillDatabase.ts'),
+          import(/* webpackChunkName: "admission-npc-portrait" */ '../战斗界面/constants'),
+        ]);
+      const npcData = ENEMY_DATABASE[npc.dbKey];
 
       if (!npcData) {
-        console.error('[开局] 找不到NPC数据:', selectedNpc.value.dbKey);
+        console.error('[开局] 找不到NPC数据:', npc.dbKey);
         loading.value = false;
-        openModal('错误', `找不到角色数据: ${selectedNpc.value.name}`);
+        openModal('错误', `找不到角色数据: ${npc.name}`);
         return;
       }
 
@@ -2334,7 +2325,7 @@ const handleStartGame = async () => {
         [Difficulty.MASOCHIST]: '抖M',
         [Difficulty.CHEATER]: '作弊',
       };
-      const mvuDifficulty = difficultyToMvu[characterData.value.difficulty] || '普通';
+      const mvuDifficulty = difficultyToMvu[data.difficulty] || '普通';
 
       // 辅助函数：将DamageSource枚举转换为MVU格式
       const mapDamageSource = (source: any): '性斗力' | '魅力' | '幸运' | '固定值' | '目标快感' => {
@@ -2419,45 +2410,42 @@ const handleStartGame = async () => {
 
       // 构建NPC的主动技能记录（使用正确的ActiveSkillSchema格式）
       const npcActiveSkills: Record<string, any> = {};
-      for (const skillId of npcSkillIds) {
-        const skillData = ENEMY_SKILLS[skillId];
-        if (skillData) {
-          // 获取主要伤害来源（取第一个damageFormula）
-          const primaryDamage = skillData.damageFormula?.[0];
+      for (const skillData of getNpcStartingSkills(npc.skillKey)) {
+        // 获取主要伤害来源（取第一个damageFormula）
+        const primaryDamage = skillData.damageFormula?.[0];
 
-          npcActiveSkills[skillData.name] = {
-            基本信息: {
-              技能名称: skillData.name,
-              技能描述: skillData.effectDescription || skillData.description || '',
-              基础描述: skillData.description || '',
-              技能等级: 1,
-              稀有度: skillData.rarity || 'C',
-            },
-            冷却与消耗: {
-              耐力消耗: skillData.staminaCost || 0,
-              冷却回合数: skillData.cooldown || 0,
-            },
-            伤害与效果: {
-              伤害来源: primaryDamage ? mapDamageSource(primaryDamage.source) : '性斗力',
-              系数: primaryDamage ? Math.round((primaryDamage.coefficient || 1) * 100) : 100,
-              基础命中率: skillData.accuracy || 100,
-              连击数: skillData.hitCount || 1,
-              准确率: skillData.accuracy || 100,
-              暴击修正: skillData.critModifier || 0,
-              效果列表: mapBuffsToEffects(skillData.buffs || []),
-            },
-          };
-        }
+        npcActiveSkills[skillData.name] = {
+          基本信息: {
+            技能名称: skillData.name,
+            技能描述: skillData.effectDescription || skillData.description || '',
+            基础描述: skillData.description || '',
+            技能等级: 1,
+            稀有度: skillData.rarity || 'C',
+          },
+          冷却与消耗: {
+            耐力消耗: skillData.staminaCost || 0,
+            冷却回合数: skillData.cooldown || 0,
+          },
+          伤害与效果: {
+            伤害来源: primaryDamage ? mapDamageSource(primaryDamage.source) : '性斗力',
+            系数: primaryDamage ? Math.round((primaryDamage.coefficient || 1) * 100) : 100,
+            基础命中率: skillData.accuracy || 100,
+            连击数: skillData.hitCount || 1,
+            准确率: skillData.accuracy || 100,
+            暴击修正: skillData.critModifier || 0,
+            效果列表: mapBuffsToEffects(skillData.buffs || []),
+          },
+        };
       }
 
       // 构建永久状态列表（状态自身携带加成）
       const permanentStatusList: Record<string, any> = {};
 
       // 添加选中的体质到永久状态
-      for (const constitutionId of characterData.value.initialPassiveSkills) {
+      for (const constitutionId of data.initialPassiveSkills) {
         const constitution = getConstitutionById(constitutionId);
-        if (constitution && canSelectConstitution(constitution, characterData.value)) {
-          const bonus = createConstitutionPermanentBonus(constitution);
+        if (constitution && canSelectConstitution(constitution, data)) {
+          const bonus = createConstitutionPermanentBonus(constitution, corruption);
           permanentStatusList[constitution.name] = createPermanentStatusEntry(
             bonus,
             constitution.effectDescription || '',
@@ -2469,9 +2457,9 @@ const handleStartGame = async () => {
       await updateMvuVariables(
         {
           // 角色基础
-          '角色基础._姓名': selectedNpc.value.name,
+          '角色基础._姓名': npc.name,
           '角色基础._等级': npcData.对手等级,
-          '角色基础.性别': selectedNpc.value.gender || '女', // 使用NPC设定的性别，默认女性
+          '角色基础.性别': npc.gender || '女', // 使用NPC设定的性别，默认女性
           '角色基础.难度': mvuDifficulty,
           // 核心状态
           '核心状态.$最大耐力': npcData.对手最大耐力,
@@ -2492,7 +2480,7 @@ const handleStartGame = async () => {
       );
 
       console.info('[开局] 生活模拟模式 - NPC数据已写入MVU');
-      console.info('[开局] NPC:', selectedNpc.value.name, '等级:', npcData.对手等级);
+      console.info('[开局] NPC:', npc.name, '等级:', npcData.对手等级);
       console.info('[开局] 技能数量:', Object.keys(npcActiveSkills).length);
 
       // 生活模拟模式：保存NPC的立绘作为玩家头像（战斗界面使用）
@@ -2503,17 +2491,17 @@ const handleStartGame = async () => {
         艾格妮丝蔷薇: '艾格妮丝',
         伊甸芙宁: '伊甸芙宁_2',
       };
-      const portraitName = specialPortraitMap[selectedNpc.value.name] || selectedNpc.value.name;
+      const portraitName = specialPortraitMap[npc.name] || npc.name;
       const npcPortraitUrl = getEnemyPortraitUrl(portraitName);
       savePlayerCustomAvatar(npcPortraitUrl);
       console.info('[开局] 生活模拟模式 - 已保存NPC立绘作为玩家头像:', npcPortraitUrl);
 
       // 发送角色基础数据到酒馆
-      sendCharacterDataToTavern();
+      sendCharacterDataToTavern(data, Boolean(npc), useTavernPersona);
 
       // 处理世界书条目 - 根据"抖M"难度决定是否写入抖M特性
       // （与正常模式逻辑一致）
-      if (characterData.value.difficulty === Difficulty.MASOCHIST) {
+      if (data.difficulty === Difficulty.MASOCHIST) {
         // 如果难度为"抖M"，写入特性到世界书
         await writeMasochistTraitToWorldbook();
       } else {
@@ -2524,20 +2512,19 @@ const handleStartGame = async () => {
       // 完成创建
       setTimeout(() => {
         loading.value = false;
-        openModal('角色创建完成！', `你将以${selectedNpc.value!.name}的身份开始学园生活...`);
+        openModal('角色创建完成！', `你将以${npc.name}的身份开始学园生活...`);
       }, 1500);
       return;
     }
 
     // ==================== 正常模式 ====================
-    characterData.value = sanitizeCharacterData(characterData.value);
     // 保存选中的主动技能到 MVU 变量
     // 使用新的 ActiveSkillSchema 结构
-    const activeSkillsRecord = convertSkillsToMvu(STARTER_SKILLS, characterData.value.initialActiveSkills);
+    const { STARTER_SKILLS } = await import(/* webpackChunkName: "admission-skills" */ './data/starterSkills');
+    const activeSkillsRecord = convertSkillsToMvu(STARTER_SKILLS, data.initialActiveSkills);
 
     // 获取当前角色类型的永久状态
-    const currentArchetypes = getAvailableArchetypes(characterData.value);
-    const selectedArchetype = currentArchetypes.find(a => a.id === characterData.value.archetypeId);
+    const selectedArchetype = getSelectedIdentity(data);
 
     // 构建永久状态列表（状态自身携带加成）
     const permanentStatusList: Record<string, any> = {};
@@ -2551,10 +2538,10 @@ const handleStartGame = async () => {
     }
 
     // 添加选中的体质到永久状态
-    for (const constitutionId of characterData.value.initialPassiveSkills) {
+    for (const constitutionId of data.initialPassiveSkills) {
       const constitution = getConstitutionById(constitutionId);
-      if (constitution && canSelectConstitution(constitution, characterData.value)) {
-        const bonus = createConstitutionPermanentBonus(constitution);
+      if (constitution && canSelectConstitution(constitution, data)) {
+        const bonus = createConstitutionPermanentBonus(constitution, corruption);
         permanentStatusList[constitution.name] = createPermanentStatusEntry(
           bonus,
           constitution.effectDescription || '',
@@ -2570,7 +2557,7 @@ const handleStartGame = async () => {
       [Difficulty.MASOCHIST]: '抖M',
       [Difficulty.CHEATER]: '作弊',
     };
-    const mvuDifficulty = difficultyToMvu[characterData.value.difficulty] || '普通';
+    const mvuDifficulty = difficultyToMvu[data.difficulty] || '普通';
 
     // 将性别转换为 MVU 使用的格式
     const genderToMvu: Record<string, string> = {
@@ -2578,16 +2565,16 @@ const handleStartGame = async () => {
       [Gender.FEMALE]: '女',
       [Gender.OTHER]: '非二元',
     };
-    const mvuGender = genderToMvu[characterData.value.gender] || '女';
-    const { 核心状态, 基础属性 } = characterData.value.attributes;
+    const mvuGender = genderToMvu[data.gender] || '女';
+    const { 核心状态, 基础属性 } = data.attributes;
 
-    savePlayerPresetQuietly();
+    savePlayerPresetQuietly(data);
 
     await updateMvuVariables(
       {
         '技能系统.主动技能': activeSkillsRecord,
         '永久状态.状态列表': permanentStatusList,
-        '角色基础._姓名': characterData.value.name,
+        '角色基础._姓名': data.name,
         '角色基础.难度': mvuDifficulty, // 新增：写入难度
         '角色基础.性别': mvuGender, // 新增：写入性别
         '核心状态._潜力': 核心状态._潜力,
@@ -2596,11 +2583,11 @@ const handleStartGame = async () => {
         '基础属性._魅力': 基础属性._魅力,
         '基础属性._幸运': 基础属性._幸运,
         ...mainlineTimelineUpdates,
-        ...getIdentityStartingUpdates(characterData.value),
+        ...getIdentityStartingUpdates(data),
       },
       {
-        initialLevel: characterData.value.attributes.角色基础._等级,
-        identityId: characterData.value.archetypeId ?? '',
+        initialLevel: data.attributes.角色基础._等级,
+        identityId: data.archetypeId ?? '',
       },
     );
 
@@ -2609,11 +2596,11 @@ const handleStartGame = async () => {
     console.info('[开局] 永久状态:', permanentStatusList);
 
     // 发送角色基础数据到酒馆
-    sendCharacterDataToTavern();
+    sendCharacterDataToTavern(data, Boolean(npc), useTavernPersona);
 
     // 处理世界书条目
     // 根据"抖M"难度决定是否写入抖M特性
-    if (characterData.value.difficulty === Difficulty.MASOCHIST) {
+    if (data.difficulty === Difficulty.MASOCHIST) {
       // 如果难度为"抖M"，写入特性到世界书
       await writeMasochistTraitToWorldbook();
     } else {
@@ -2634,15 +2621,14 @@ const handleStartGame = async () => {
 };
 
 // 发送角色基础数据到酒馆
-const sendCharacterDataToTavern = async () => {
-  const currentArchetypes = getAvailableArchetypes(characterData.value);
-  const selectedArchetype = currentArchetypes.find(a => a.id === characterData.value.archetypeId);
-  const openingStory = isLifeSimMode.value ? undefined : selectedArchetype?.openingStory;
+const sendCharacterDataToTavern = async (data: CharacterData, lifeSim: boolean, useTavernPersona: boolean) => {
+  const selectedArchetype = getSelectedIdentity(data);
+  const openingStory = lifeSim ? undefined : selectedArchetype?.openingStory;
 
   // 根据身体配置决定实际性别输出
-  const isFemale = characterData.value.gender === Gender.FEMALE;
-  const isMale = characterData.value.gender === Gender.MALE;
-  const config = characterData.value.configFeatures || { hasBreasts: isFemale, hasPenis: isMale };
+  const isFemale = data.gender === Gender.FEMALE;
+  const isMale = data.gender === Gender.MALE;
+  const config = data.configFeatures || { hasBreasts: isFemale, hasPenis: isMale };
   const hasBreasts = config.hasBreasts;
   const hasPenis = config.hasPenis;
 
@@ -2661,7 +2647,7 @@ const sendCharacterDataToTavern = async () => {
   // 构建角色描述文本
   let characterDescription: string;
 
-  if (isLifeSimMode.value) {
+  if (lifeSim) {
     // 生活模拟模式：简化输出
     const difficultyMap: Record<string, string> = {
       学园生活: '简单',
@@ -2670,16 +2656,16 @@ const sendCharacterDataToTavern = async () => {
       抖M特化: '抖M',
       作弊者: '作弊',
     };
-    const mvuDifficultyText = difficultyMap[characterData.value.difficulty] || characterData.value.difficulty;
+    const mvuDifficultyText = difficultyMap[data.difficulty] || data.difficulty;
 
-    const legacyOpeningScene = characterData.value.personality?.includes('[生活模拟模式开局场景]')
-      ? characterData.value.personality.replace('[生活模拟模式开局场景]\n', '').trim()
+    const legacyOpeningScene = data.personality?.includes('[生活模拟模式开局场景]')
+      ? data.personality.replace('[生活模拟模式开局场景]\n', '').trim()
       : '';
-    const openingScene = characterData.value.openingSceneOutline?.trim() || legacyOpeningScene;
+    const openingScene = data.openingSceneOutline?.trim() || legacyOpeningScene;
 
     const lifeSimParts: string[] = [
       `【学员档案】`,
-      `姓名：${characterData.value.name}`,
+      `姓名：${data.name}`,
       `模式：生活模拟`,
       `性别：${genderText}`,
       `难度：${mvuDifficultyText}`,
@@ -2687,7 +2673,7 @@ const sendCharacterDataToTavern = async () => {
       `【生活模拟模式开局场景】`,
       openingScene || '（未设定）',
     ];
-    const timelineConfig = MAINLINE_TIMELINE_CONFIG[characterData.value.mainlineTimeline];
+    const timelineConfig = MAINLINE_TIMELINE_CONFIG[data.mainlineTimeline];
     lifeSimParts.push('', `【主线时间线开局指令】`, timelineConfig.openingPrompt);
 
     characterDescription = `<用户信息>\n${lifeSimParts.join('\n')}\n</用户信息>`;
@@ -2695,35 +2681,35 @@ const sendCharacterDataToTavern = async () => {
     // 正常模式：完整输出
     const infoParts: string[] = [
       `【学员档案】`,
-      `姓名：${characterData.value.name}`,
+      `姓名：${data.name}`,
       `模式：正常模式`,
       `性别：${genderText}`,
-      `难度：${characterData.value.difficulty}`,
-      `身高：${characterData.value.height}cm`,
+      `难度：${data.difficulty}`,
+      `身高：${data.height}cm`,
     ];
 
     // 只有有胸部时才显示罩杯和臀围（女性特征）
     if (hasBreasts) {
-      if (characterData.value.cupSize) {
-        infoParts.push(`罩杯：${characterData.value.cupSize}`);
+      if (data.cupSize) {
+        infoParts.push(`罩杯：${data.cupSize}`);
       }
-      if (characterData.value.hips) {
-        infoParts.push(`臀围：${characterData.value.hips}cm`);
+      if (data.hips) {
+        infoParts.push(`臀围：${data.hips}cm`);
       }
       // 女性性器特征
-      if (characterData.value.femaleGenitalType) {
-        infoParts.push(`女性性器特征：${characterData.value.femaleGenitalType}`);
+      if (data.femaleGenitalType) {
+        infoParts.push(`女性性器特征：${data.femaleGenitalType}`);
       }
     }
 
     // 只有有阴茎时才显示阴茎长度和男性性器特征
     if (hasPenis) {
-      if (characterData.value.cockLength) {
-        infoParts.push(`阴茎长度：${characterData.value.cockLength}cm`);
+      if (data.cockLength) {
+        infoParts.push(`阴茎长度：${data.cockLength}cm`);
       }
       // 男性性器特征
-      if (characterData.value.maleGenitalType) {
-        infoParts.push(`男性性器特征：${characterData.value.maleGenitalType}`);
+      if (data.maleGenitalType) {
+        infoParts.push(`男性性器特征：${data.maleGenitalType}`);
       }
     }
 
@@ -2732,10 +2718,10 @@ const sendCharacterDataToTavern = async () => {
       infoParts.push(`性器特征：无性`);
     }
 
-    const userInfo = getUserInfoContent(characterData.value);
+    const userInfo = getUserInfoContent(data);
     if (userInfo) infoParts.push('', userInfo);
-    if (!openingStory && characterData.value.openingSceneOutline?.trim()) {
-      infoParts.push('', `【开局情景大纲】`, characterData.value.openingSceneOutline.trim());
+    if (!openingStory && data.openingSceneOutline?.trim()) {
+      infoParts.push('', `【开局情景大纲】`, data.openingSceneOutline.trim());
     }
 
     infoParts.push('', `【校园身份】`);
@@ -2744,7 +2730,7 @@ const sendCharacterDataToTavern = async () => {
     infoParts.push(`特性描述：${selectedArchetype?.description || ''}`);
 
     if (!openingStory) {
-      const timelineConfig = MAINLINE_TIMELINE_CONFIG[characterData.value.mainlineTimeline];
+      const timelineConfig = MAINLINE_TIMELINE_CONFIG[data.mainlineTimeline];
       infoParts.push('', `【主线时间线开局指令】`, timelineConfig.openingPrompt);
     }
 
@@ -2754,17 +2740,17 @@ const sendCharacterDataToTavern = async () => {
   const userInput = buildIdentityOpeningInput(
     characterDescription,
     openingStory,
-    isLifeSimMode.value ? undefined : characterData.value.archetypeId,
-    characterData.value.name,
+    lifeSim ? undefined : data.archetypeId,
+    data.name,
   );
 
   insertOrAssignVariables(
-    { [CHAT_ADMISSION_IDENTITY_VARIABLE_KEY]: isLifeSimMode.value ? '' : characterData.value.archetypeId || '' },
+    { [CHAT_ADMISSION_IDENTITY_VARIABLE_KEY]: lifeSim ? '' : data.archetypeId || '' },
     { type: 'chat' },
   );
-  if (isUsingTavernUserPersona.value) {
-    const personaDescription = buildPlayerPersonaDescription(characterData.value);
-    const personaName = normalizePlayerPersonaName(characterData.value.name);
+  if (useTavernPersona) {
+    const personaDescription = buildPlayerPersonaDescription(data);
+    const personaName = normalizePlayerPersonaName(data.name);
     if (saveCurrentChatUserInfo(personaDescription, personaName)) {
       console.info('[开局] 已使用酒馆用户人设，当前聊天用户信息已保存到聊天变量');
     } else {
@@ -2786,12 +2772,12 @@ const sendCharacterDataToTavern = async () => {
         {
           role: 'user',
           message: userInput,
-          name: characterData.value.name,
+          name: data.name,
         },
       ]);
 
       // 2. 旧世界书 user 仅保留非用户人设模式；用户人设模式只清空旧条目，避免混用。
-      if (isUsingTavernUserPersona.value) {
+      if (useTavernPersona) {
         try {
           await clearUserInfoWorldbook('[开局]');
         } catch (worldbookError) {
@@ -2813,7 +2799,7 @@ const sendCharacterDataToTavern = async () => {
       }
 
       // @ts-ignore - toastr 为全局注入
-      if (isUsingTavernUserPersona.value) {
+      if (useTavernPersona) {
         toastr.success('角色信息已发送，并使用酒馆用户人设进入学园生活...', '命运的序章');
         console.info('[开局] 角色数据已发送到酒馆，已跳过世界书 user 写入');
       } else {

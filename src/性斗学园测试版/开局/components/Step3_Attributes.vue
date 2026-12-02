@@ -147,7 +147,6 @@ import {
   getIdentityFixedStart,
   getIdentityInitialAttributes,
   getIdentityStartingRank,
-  isIdentityAttributeLocked,
 } from '../utils/identityStartingAttributes';
 import { updateLatestStatData } from '../../shared/mvuStore';
 
@@ -166,7 +165,7 @@ const identity = computed(() => getIdentityById(props.data.archetypeId));
 const fixedStart = computed(() => getIdentityFixedStart(props.data));
 const startingRank = computed(() => getIdentityStartingRank(props.data));
 const initialAttributes = computed(() => getIdentityInitialAttributes(props.data));
-const isStatLocked = (path: string) => isIdentityAttributeLocked(props.data, path);
+const isStatLocked = (path: string) => Boolean(fixedStart.value) && (path === '角色基础._等级' || path === '核心状态._潜力');
 
 const timelineTalentBonus = computed(() => MAINLINE_TIMELINE_TALENT_BONUS[props.data.mainlineTimeline] ?? 0);
 
@@ -178,44 +177,27 @@ const totalPointsAvailable = computed(() => {
 
 // 根据路径获取当前值
 const getCurrentValue = (path: string): number => {
-  const [category, key] = path.split('.');
-  return (props.data.attributes[category as keyof CharacterAttributes] as any)?.[key] || 0;
+  const [category, key] = statFields.get(path)!;
+  return (props.data.attributes[category] as any)?.[key] || 0;
 };
 
 // 根据路径获取初始值
 const getInitialValue = (path: string): number => {
-  const [category, key] = path.split('.');
-  return (initialAttributes.value[category as keyof CharacterAttributes] as any)?.[key] || 0;
+  const [category, key] = statFields.get(path)!;
+  return (initialAttributes.value[category] as any)?.[key] || 0;
 };
 
 // 计算已使用的点数（只计算可分配的6个属性）
 const pointsUsed = computed(() => {
-  let used = 0;
   const attrs = props.data.attributes;
   const init = initialAttributes.value;
-
-  // 确保所有值都存在，否则使用0
-  const getVal = (obj: any, path: string[], fallback: number) => {
-    let val = obj;
-    for (const key of path) {
-      val = val?.[key];
-      if (val === undefined) return fallback;
-    }
-    return val ?? fallback;
-  };
-
-  // 角色基础 - 等级
-  used += (getVal(attrs, ['角色基础', '_等级'], 1) - getVal(init, ['角色基础', '_等级'], 1)) * 1;
-  // 核心状态 - 潜力（使用 Math.round 避免浮点数精度问题）
-  const potentialDiff = getVal(attrs, ['核心状态', '_潜力'], 5.0) - getVal(init, ['核心状态', '_潜力'], 5.0);
-  used += Math.round(potentialDiff * 10) * 2; // 0.1潜力 = 2点，先乘10取整再乘2避免浮点误差
-  // 基础属性 - 魅力
-  used += (getVal(attrs, ['基础属性', '_魅力'], 10) - getVal(init, ['基础属性', '_魅力'], 10)) * 1;
-  // 基础属性 - 幸运
-  used += (getVal(attrs, ['基础属性', '_幸运'], 10) - getVal(init, ['基础属性', '_幸运'], 10)) * 1;
-  // 核心状态 - 最大耐力和最大快感
-  used += (getVal(attrs, ['核心状态', '$最大耐力'], 100) - getVal(init, ['核心状态', '$最大耐力'], 100)) / 5;
-  used += (getVal(attrs, ['核心状态', '$最大快感'], 100) - getVal(init, ['核心状态', '$最大快感'], 100)) / 5;
+  const potentialDiff = (attrs.核心状态?._潜力 ?? 5) - init.核心状态._潜力;
+  let used = (attrs.角色基础?._等级 ?? 1) - init.角色基础._等级;
+  used += Math.round(potentialDiff * 10) * 2;
+  used += (attrs.基础属性?._魅力 ?? 10) - init.基础属性._魅力;
+  used += (attrs.基础属性?._幸运 ?? 10) - init.基础属性._幸运;
+  used += ((attrs.核心状态?.$最大耐力 ?? 100) - init.核心状态.$最大耐力) / 5;
+  used += ((attrs.核心状态?.$最大快感 ?? 100) - init.核心状态.$最大快感) / 5;
 
   return Math.max(0, Math.ceil(used));
 });
@@ -251,10 +233,17 @@ const stats = [
   { path: '基础属性._幸运', label: '基础幸运', icon: 'fa-clover', color: 'text-cyan-400', costText: '1点 = 1幸运' },
 ];
 
+const statFields = new Map(
+  stats.map(({ path }) => {
+    const [category, key] = path.split('.');
+    return [path, [category as keyof CharacterAttributes, key]] as const;
+  }),
+);
+
 const handleStatChange = async (path: string, delta: number) => {
   if (isUpdating.value || isStatLocked(path)) return;
 
-  const [category, key] = path.split('.');
+  const [category, key] = statFields.get(path)!;
 
   // 计算实际的变化倍数
   const multiplier = x10Mode.value ? 10 : 1;
@@ -283,28 +272,7 @@ const handleStatChange = async (path: string, delta: number) => {
   const minVal = getInitialValue(path);
 
   // 计算新值
-  let newVal = currentVal + valueChange;
-
-  // 如果超过上限，调整到上限
-  if (newVal > maxVal) {
-    newVal = maxVal;
-    // 重新计算实际使用的点数
-    const actualValueChange = newVal - currentVal;
-    if (path === '核心状态.$最大耐力' || path === '核心状态.$最大快感') {
-      valueChange = actualValueChange;
-    } else if (path === '核心状态._潜力') {
-      valueChange = actualValueChange;
-    } else {
-      valueChange = actualValueChange;
-    }
-  }
-
-  // 如果低于下限，调整到下限
-  if (newVal < minVal) {
-    newVal = minVal;
-    valueChange = newVal - currentVal;
-  }
-
+  let newVal = Math.max(minVal, Math.min(maxVal, currentVal + valueChange));
   if (path === '核心状态._潜力') newVal = parseFloat(newVal.toFixed(1));
 
   if (newVal <= maxVal && newVal >= minVal) {
@@ -313,9 +281,9 @@ const handleStatChange = async (path: string, delta: number) => {
     try {
       // 更新本地状态
       const newAttributes = { ...props.data.attributes };
-      const categoryObj = { ...newAttributes[category as keyof CharacterAttributes] } as any;
+      const categoryObj = { ...newAttributes[category] } as any;
       categoryObj[key] = newVal;
-      newAttributes[category as keyof CharacterAttributes] = categoryObj as any;
+      newAttributes[category] = categoryObj;
 
       // 先更新本地状态（立即反馈）
       emit('update-data', {
@@ -374,10 +342,10 @@ const handleResetStats = async () => {
     const updates: Record<string, number> = {};
     for (const stat of stats) {
       if (isStatLocked(stat.path)) continue;
-      const [category, key] = stat.path.split('.');
-      const initVal = (init[category as keyof CharacterAttributes] as any)?.[key];
+      const [category, key] = statFields.get(stat.path)!;
+      const initVal = (init[category] as any)?.[key];
       if (initVal !== undefined) {
-        (newAttributes[category as keyof CharacterAttributes] as any)[key] = initVal;
+        (newAttributes[category] as any)[key] = initVal;
         updates[stat.path] = initVal;
       }
     }

@@ -1,6 +1,6 @@
 // @no-production-source-map
 // @allow-async-chunks
-// @no-ci The full V1.99 build publishes the stylesheets and embedded applications together.
+// @narrative-v199
 import { shallowReactive } from 'vue';
 import RootApp from './RootApp.vue';
 import {

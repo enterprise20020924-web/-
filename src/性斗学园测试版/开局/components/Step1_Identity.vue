@@ -278,12 +278,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, ref, shallowRef, watch } from 'vue';
 import { getIdentityById } from '../data/identityDatabase';
 import type { NpcCharacter } from '../data/npcCharacters';
 import { CharacterData, Difficulty, Gender, MainlineTimeline, type UserProfile } from '../types';
 import { MAINLINE_TIMELINE_CONFIG } from '../mainlineTimeline';
-import { generatePalettePersona, type UserInfoGenerationMode } from '../utils/palettePersonaGenerator';
+import type { UserInfoGenerationMode } from '../utils/palettePersonaGenerator';
 import {
   USER_PROFILE_SECTIONS,
   getUserInfoContent,
@@ -291,8 +291,11 @@ import {
   readUserProfile,
   updatePersonalizedUserInfo,
 } from '../utils/userProfile';
-import NpcCharacterSelect from './NpcCharacterSelect.vue';
 import AdmissionDossierBasics from './AdmissionDossierBasics.vue';
+
+const NpcCharacterSelect = defineAsyncComponent(
+  () => import(/* webpackChunkName: "admission-npc-select" */ './NpcCharacterSelect.vue'),
+);
 
 const props = defineProps<{
   data: CharacterData;
@@ -315,7 +318,7 @@ const emit = defineEmits<{
 }>();
 
 // 本地状态
-const localSelectedNpc = ref<NpcCharacter | null>(null);
+const localSelectedNpc = shallowRef<NpcCharacter | null>(null);
 const isGeneratingPalettePersona = ref(false);
 const generatingUserInfoMode = ref<UserInfoGenerationMode | null>(null);
 const palettePersonaMessage = ref('');
@@ -343,13 +346,15 @@ const palettePersonaDisplayText = computed(() => {
   return userInfoContent.value;
 });
 
-watch(streamingPalettePersonaPreview, async () => {
-  if (!isGeneratingPalettePersona.value) return;
-  await nextTick();
-  if (palettePersonaPreviewRef.value) {
-    palettePersonaPreviewRef.value.scrollTop = palettePersonaPreviewRef.value.scrollHeight;
-  }
-});
+watch(
+  streamingPalettePersonaPreview,
+  () => {
+    if (isGeneratingPalettePersona.value && palettePersonaPreviewRef.value) {
+      palettePersonaPreviewRef.value.scrollTop = palettePersonaPreviewRef.value.scrollHeight;
+    }
+  },
+  { flush: 'post' },
+);
 
 // 切换模式
 const toggleLifeSimMode = () => {
@@ -411,6 +416,8 @@ const handleGeneratePalettePersona = async (mode: UserInfoGenerationMode) => {
   streamingPalettePersonaPreview.value = '';
 
   try {
+    const { generatePalettePersona } =
+      await import(/* webpackChunkName: "admission-persona" */ '../utils/palettePersonaGenerator');
     const generatedPersona = await generatePalettePersona(props.data, {
       mode,
       onStream: fullText => {

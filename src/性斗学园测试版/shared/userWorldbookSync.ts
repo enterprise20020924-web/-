@@ -1,4 +1,4 @@
-import { activateUserPersona } from './userPersonaActivation';
+import { activateUserPersona } from '../../../性斗学园/shared/userPersonaActivation';
 
 export const CHAT_USER_INFO_VARIABLE_KEY = '性斗学园当前聊天用户信息';
 export const CHAT_USER_PERSONA_NAME_VARIABLE_KEY = '性斗学园当前聊天用户人设名称';

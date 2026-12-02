@@ -1694,405 +1694,6 @@ export const ENEMY_DATABASE: Record<string, EnemyBaseData> = {
   //   对手性斗力: 数值,
   //   对手忍耐力: 数值,
   // },
-};
-
-/**
- * 角色名称别名映射
- * 用于支持模糊匹配，长名字拆分成多个部分
- */
-export const NAME_ALIASES: Record<string, string> = {
-  // 4字及以上名字拆分
-  雪莉: '雪莉克里姆希尔德',
-  克里姆: '雪莉克里姆希尔德',
-  希尔德: '雪莉克里姆希尔德',
-  爱丽丝: '爱丽丝温特',
-  温特: '爱丽丝温特',
-  伊丽莎白: '伊丽莎白夜羽',
-  夜羽: '伊丽莎白夜羽',
-  克劳迪娅: '克劳迪娅威斯特',
-  威斯特: '克劳迪娅威斯特',
-  克里奥: '克里奥佩特拉七世',
-  佩特拉: '克里奥佩特拉七世',
-  七世: '克里奥佩特拉七世',
-  娜塔莎: '娜塔莎斯迈尔',
-  斯迈尔: '娜塔莎斯迈尔',
-  安娜: '安娜科兹洛娃',
-  科兹洛娃: '安娜科兹洛娃',
-  弗洛拉: '弗洛拉梅斯梅尔',
-  梅斯梅尔: '弗洛拉梅斯梅尔',
-  布伦: '布伦希尔德',
-  布伦希尔德: '布伦希尔德',
-  女武神: '布伦希尔德',
-  中岛: '中岛诗织',
-  诗织: '中岛诗织',
-  九条: '九条凛音',
-  凛音: '九条凛音',
-  伊尼亚: '伊尼亚德瓦卢瓦',
-  德瓦卢瓦: '伊尼亚德瓦卢瓦',
-  伊甸: '伊甸阿斯莫德',
-  阿斯莫德: '伊甸阿斯莫德',
-  佐藤健: '佐藤健',
-  佐藤幸子: '佐藤幸子',
-  凰天羽: '凰天羽',
-  天羽: '凰天羽',
-  加藤: '加藤鹰',
-  加藤鹰: '加藤鹰',
-  天宫院: '天宫院抚子',
-  抚子: '天宫院抚子',
-  小鸟游: '小鸟游雏子',
-  雏子: '小鸟游雏子',
-  早坂: '早坂蕾娜',
-  蕾娜: '早坂蕾娜',
-  星野: '星野光',
-  星野光: '星野光',
-  月下: '月下香',
-  月下香: '月下香',
-  月城: '月城遥',
-  月城遥: '月城遥',
-  望月: '望月静',
-  望月静: '望月静',
-  李小云: '李小云',
-  李强: '李强',
-  桃乃: '桃乃爱',
-  桃乃爱: '桃乃爱',
-  樱井: '樱井结衣',
-  结衣: '樱井结衣',
-  樱岛: '樱岛麻衣',
-  麻衣: '樱岛麻衣',
-  橘美玲: '橘美玲',
-  潘多拉: '潘多拉小姐',
-  犬饲: '犬饲真子',
-  真子: '犬饲真子',
-  猫宫: '猫宫宁宁',
-  宁宁: '猫宫宁宁',
-  白川: '白川千夏',
-  千夏: '白川千夏',
-  白石: '白石响子',
-  响子: '白石响子',
-  神崎: '神崎凛',
-  神崎凛: '神崎凛',
-  索亚: '索亚伊万诺娃',
-  伊万诺娃: '索亚伊万诺娃',
-  索菲亚: '索菲亚',
-  绫濑川: '绫濑川',
-  维多利亚: '维多利亚戈德温',
-  戈德温: '维多利亚戈德温',
-  维纳斯: '维纳斯',
-  美咲: '美咲绫',
-  美咲绫: '美咲绫',
-  艾丽卡: '艾丽卡施耐德',
-  施耐德: '艾丽卡施耐德',
-  艾米丽: '艾米丽威廉姆斯',
-  威廉姆斯: '艾米丽威廉姆斯',
-  莉莉安: '莉莉安',
-  莎拉: '莎拉斯通',
-  斯通: '莎拉斯通',
-  蓝原: '蓝原结衣',
-  蝶: '蝶',
-  角楯: '角楯花凛',
-  花凛: '角楯花凛',
-  赤城: '赤城朱音',
-  朱音: '赤城朱音',
-  赵婷婷: '赵婷婷',
-  辣妹子: '辣妹子阳菜',
-  阳菜: '辣妹子阳菜',
-  铃木: '铃木惠美',
-  惠美: '铃木惠美',
-  铃音: '铃音',
-  灵音: '铃音',
-  阿米莉亚: '阿米莉亚安斯华斯',
-  安斯华斯: '阿米莉亚安斯华斯',
-  雪: '雪',
-  零: '零',
-  露娜: '露娜拉克缇丝',
-  拉克缇丝: '露娜拉克缇丝',
-  风: '风',
-  风音: '风音',
-  黑塔: '黑塔小姐',
-  上杉: '上杉亚衣',
-  亚衣: '上杉亚衣',
-  安琪: '安琪',
-  // 沐芯兰 BOSS 别名
-  茉莉: '沐芯兰_1',
-  沐芯兰: '沐芯兰_1',
-  '茉莉(?)': '沐芯兰_1',
-  祸星茉莉: '沐芯兰_2',
-  '꧁༺茉莉༻꧂': '沐芯兰_2',
-  '沐芯兰（真身）': '沐芯兰_3',
-  // 新增人物别名
-  芙宁: '伊甸芙宁',
-  伊甸芙宁: '伊甸芙宁',
-  // 克莉丝汀 BOSS 别名
-  克莉丝汀: '克莉丝汀_1',
-  书记: '克莉丝汀_1',
-  '克莉丝汀(?)': '克莉丝汀_1',
-  女王克莉丝汀: '克莉丝汀_2',
-  处刑人克莉丝汀: '克莉丝汀_2',
-  艾格妮丝: '艾格妮丝',
-  鼠族公主: '艾格妮丝',
-  蔷薇: '艾格妮丝',
-  暴食: '艾格妮丝',
-  山田花子: '山田花子',
-  山田花子伪装: '山田花子_伪装',
-  花子伪装: '山田花子_伪装',
-  西园寺辉夜: '山田花子',
-  西园寺辉夜解放: '山田花子_解放',
-  '西园寺辉夜（解放形态）': '山田花子_解放',
-  庄方宜: '庄方宜',
-  渊主: '庄方宜',
-  龙君: '庄方宜',
-  龙宫之主: '庄方宜',
-  络新妇: '络新妇',
-  蛛娘: '络新妇',
-  Jorogumo: '络新妇',
-  Jorōgumo: '络新妇',
-  // 米莉别名
-  米莉: '米莉',
-  啦啦队: '米莉',
-  // 芙莲别名
-  芙莲: '芙莲',
-  精灵老师: '芙莲',
-  森林的腐蚀者: '芙莲',
-  // 伽拉娜别名
-  伽拉娜: '伽拉娜',
-  雕塑部长: '伽拉娜',
-  肉体重塑者: '伽拉娜',
-  // 露美别名
-  露美: '露美',
-  摄影部长: '露美',
-  闪光灯下的偷窥狂: '露美',
-  // 墨柒别名（本名：墨染）
-  墨柒: '墨柒',
-  墨染: '墨柒',
-  书法部长: '墨柒',
-  // 缪斯别名
-  缪斯: '缪斯',
-  声乐部长: '缪斯',
-  声学魔女: '缪斯',
-  // 响木天音别名
-  响木天音: '响木天音',
-  塞拉斯芙妮亚奥尔特: '响木天音',
-  塞拉斯芙妮亚: '响木天音',
-  // 维斯伊尔别名
-  维斯伊尔: '维斯伊尔',
-  艺术社社长: '维斯伊尔',
-  冰之绘画圣女: '维斯伊尔',
-  // 薇丝佩菈别名
-  薇丝佩菈: '薇丝佩菈',
-  Vespera: '薇丝佩菈',
-  色欲: '薇丝佩菈',
-  鬼族: '薇丝佩菈',
-  // 黑崎晴雯别名
-  黑崎晴雯: '黑崎晴雯',
-  晴雯: '黑崎晴雯',
-  黑崎: '黑崎晴雯',
-  龙魔女: '黑崎晴雯',
-  贪婪: '黑崎晴雯',
-  梅朵: '梅朵',
-  广播社社长: '梅朵',
-  竞技场解说员: '梅朵',
-  柳烟霞: '柳烟霞',
-  柳仙子: '柳烟霞',
-  玉台仙苑首席: '柳烟霞',
-  夏洛特: '夏洛特',
-  夏洛特·德·瓦伦蒂娜: '夏洛特',
-  瓦莱里乌斯大小姐: '夏洛特',
-  莉莉丝: '莉莉丝',
-  魅魔公主: '莉莉丝',
-  基赫纳首席: '莉莉丝',
-  莉莉娜: '莉莉娜',
-  魅魔妹妹: '莉莉娜',
-  分叉长舌: '莉莉娜',
-  安洁莉卡: '安洁莉卡',
-  苦修队长: '安洁莉卡',
-  修道院审戒者: '安洁莉卡',
-  云溪: '云溪',
-  仙苑外门弟子: '云溪',
-  净化触碰: '云溪',
-  青鸾: '青鸾',
-  仙苑女侠: '青鸾',
-  玄霜: '玄霜',
-  冰系师妹: '玄霜',
-  白袜萝莉: '玄霜',
-  菲奥娜: '菲奥娜',
-  教科书手技: '菲奥娜',
-  皇家见习生: '菲奥娜',
-  玛德琳: '玛德琳',
-  足技专家: '玛德琳',
-  波旁贵族: '玛德琳',
-  伊莎贝拉: '伊莎贝拉',
-  银发贵族: '伊莎贝拉',
-  哈布斯堡之花: '伊莎贝拉',
-  阿黛尔: '阿黛尔',
-  施泰因继承人: '阿黛尔',
-  军式审讯官: '阿黛尔',
-  梅菲丝: '梅菲丝',
-  小型淫魔: '梅菲丝',
-  反转魅魔: '梅菲丝',
-  赛莲: '赛莲',
-  蛇魔保姆: '赛莲',
-  翠尾压制者: '赛莲',
-  贝尔芬格: '贝尔芬格',
-  梦魔双身: '贝尔芬格',
-  梦境入侵者: '贝尔芬格',
-  玛利亚: '玛利亚',
-  见习修女: '玛利亚',
-  净化仪式: '玛利亚',
-  特蕾莎: '特蕾莎',
-  苦修修女: '特蕾莎',
-  苦乐共鸣: '特蕾莎',
-  贝阿特丽切: '贝阿特丽切',
-  修道院审判官: '贝阿特丽切',
-};
-
-/**
- * 规范化对手名称：去除中间点等特殊字符
- * 例如："雪莉·克里姆希尔德" -> "雪莉克里姆希尔德"
- * @param name 原始名称
- * @returns 规范化后的名称
- */
-export function normalizeEnemyName(name: string): string {
-  // 去除中间点（·、・、‧等变体）
-  return name.replace(/[·・‧]/g, '');
-}
-
-/**
- * 根据对手名称获取静态基础数据（支持包含匹配）
- * @param enemyName 对手名称（可以是全名、部分名称或包含多个角色的复合名称）
- * @returns 敌人静态基础数据，如果不存在则返回null
- */
-export function getEnemyBaseDataByName(enemyName: string): EnemyBaseData | null {
-  // 预处理：去除名字中的中间点
-  const normalizedName = normalizeEnemyName(enemyName);
-
-  // 1. 先尝试精确匹配（对手名刚好是某个数据库全名）
-  if (normalizedName in ENEMY_DATABASE) {
-    return ENEMY_DATABASE[normalizedName];
-  }
-
-  // 2. 先尝试精确别名匹配（避免短名包含匹配误判，如"雪莉"误命中"雪"）
-  if (normalizedName in NAME_ALIASES) {
-    const fullName = NAME_ALIASES[normalizedName];
-    if (fullName in ENEMY_DATABASE) {
-      return ENEMY_DATABASE[fullName];
-    }
-  }
-
-  // 3. 尝试包含匹配：遍历数据库全名，如果对手名包含某个全名，返回该数据
-  //    如果包含多个，以第一个为准
-  const enemyDbNames = Object.keys(ENEMY_DATABASE).sort((a, b) => b.length - a.length);
-  for (const fullName of enemyDbNames) {
-    if (normalizedName.includes(fullName)) {
-      console.info(
-        `[敌人数据库] 包含匹配成功（数据）: "${enemyName}" (规范化: "${normalizedName}") 包含 "${fullName}"`,
-      );
-      return ENEMY_DATABASE[fullName];
-    }
-  }
-
-  // 4. 尝试别名包含匹配：遍历别名表，如果对手名包含某个别名，返回对应数据
-  //    如果包含多个，以第一个为准
-  const enemyAliases = Object.entries(NAME_ALIASES).sort((a, b) => b[0].length - a[0].length);
-  for (const [alias, fullName] of enemyAliases) {
-    if (normalizedName.includes(alias) && fullName in ENEMY_DATABASE) {
-      console.info(
-        `[敌人数据库] 别名包含匹配成功（数据）: "${enemyName}" (规范化: "${normalizedName}") 包含别名 "${alias}" -> "${fullName}"`,
-      );
-      return ENEMY_DATABASE[fullName];
-    }
-  }
-
-  // 5. 都没匹配到，返回null
-  console.warn(`[敌人数据库] 未找到数据匹配: "${enemyName}"`);
-  return null;
-}
-
-/**
- * 根据对手名称获取完整名称（支持包含匹配）
- * @param enemyName 对手名称（可以是全名、部分名称或包含多个角色的复合名称）
- * @returns 完整名称，如果不存在则返回原名称
- */
-export function resolveEnemyName(enemyName: string): string {
-  // 预处理：去除名字中的中间点
-  const normalizedName = normalizeEnemyName(enemyName);
-
-  // 1. 先尝试精确匹配（对手名刚好是某个数据库全名）
-  if (normalizedName in ENEMY_DATABASE) {
-    return normalizedName;
-  }
-
-  // 2. 先尝试精确别名匹配（避免短名包含匹配误判，如"雪莉"误命中"雪"）
-  if (normalizedName in NAME_ALIASES) {
-    const fullName = NAME_ALIASES[normalizedName];
-    if (fullName in ENEMY_DATABASE) {
-      return fullName;
-    }
-  }
-
-  // 3. 尝试包含匹配：遍历数据库全名，如果对手名包含某个全名，返回该全名
-  //    如果包含多个，以第一个为准
-  const enemyDbNames = Object.keys(ENEMY_DATABASE).sort((a, b) => b.length - a.length);
-  for (const fullName of enemyDbNames) {
-    if (normalizedName.includes(fullName)) {
-      console.info(`[敌人数据库] 包含匹配成功: "${enemyName}" (规范化: "${normalizedName}") 包含 "${fullName}"`);
-      return fullName;
-    }
-  }
-
-  // 4. 尝试别名包含匹配：遍历别名表，如果对手名包含某个别名，返回对应全名
-  //    如果包含多个，以第一个为准
-  const enemyAliases = Object.entries(NAME_ALIASES).sort((a, b) => b[0].length - a[0].length);
-  for (const [alias, fullName] of enemyAliases) {
-    if (normalizedName.includes(alias) && fullName in ENEMY_DATABASE) {
-      console.info(
-        `[敌人数据库] 别名包含匹配成功: "${enemyName}" (规范化: "${normalizedName}") 包含别名 "${alias}" -> "${fullName}"`,
-      );
-      return fullName;
-    }
-  }
-
-  // 5. 都没匹配到，返回原名
-  console.warn(`[敌人数据库] 未找到匹配: "${enemyName}"，返回原名`);
-  return enemyName;
-}
-
-/**
- * 检查是否存在指定名称的敌人数据（支持模糊匹配）
- * @param enemyName 对手名称
- * @returns 是否存在
- */
-export function hasEnemyData(enemyName: string): boolean {
-  return getEnemyBaseDataByName(enemyName) !== null;
-}
-
-function exorcismEnemyData(params: {
-  level: number;
-  sexPower: number;
-  charm: number;
-  luck: number;
-  evasion: number;
-  crit: number;
-  endurance: number;
-  maxPleasure: number;
-  baseEndurance?: number;
-}): EnemyBaseData {
-  return {
-    对手魅力: params.charm,
-    对手幸运: params.luck,
-    对手闪避率: params.evasion,
-    对手暴击率: params.crit,
-    对手等级: params.level,
-    对手耐力: params.endurance,
-    对手最大耐力: params.endurance,
-    对手快感: 0,
-    对手最大快感: params.maxPleasure,
-    对手高潮次数: 0,
-    对手性斗力: params.sexPower,
-    对手忍耐力: params.baseEndurance ?? params.level * 10,
-  };
-}
-
-Object.assign(ENEMY_DATABASE, {
   // 驱魔 B1 小怪
   淫蛇女妖: exorcismEnemyData({
     level: 23,
@@ -2506,64 +2107,6 @@ Object.assign(ENEMY_DATABASE, {
     endurance: 640,
     maxPleasure: 680,
   }),
-});
-
-Object.assign(NAME_ALIASES, {
-  鬼童子: '夜叉娘',
-  天狗娘: '天狗',
-  椿: '鬼巫女椿_一阶段',
-  鬼巫女椿: '鬼巫女椿_一阶段',
-  鬼樱: '鬼樱',
-  黑暗史莱姆娘: '黑暗史莱姆',
-  黑暗史莱姆: '黑暗史莱姆',
-  阿曼达: '阿曼达_一阶段',
-  Amanda: '阿曼达_一阶段',
-  希思: '希思_一阶段',
-  Heath: '希思_一阶段',
-  无常: '无常_小黑',
-  黑无常: '无常_小黑',
-  白无常: '无常_小白',
-  黑白无常: '无常_小黑',
-  无常姐妹: '无常_小黑',
-  八尺夫人: '八尺夫人_慈母',
-  八尺大人: '八尺夫人_慈母',
-  克洛伊: '克洛伊_魔化面',
-  Chloe: '克洛伊_魔化面',
-  玉藻前: '玉藻前_一阶段',
-  玉藻: '玉藻前_一阶段',
-  Tamamo: '玉藻前_一阶段',
-  万魔之母: '万魔之母_一阶段',
-  万魔母: '万魔之母_一阶段',
-});
-
-function dlcEnemyData(params: {
-  level: number;
-  sexPower: number;
-  charm: number;
-  luck: number;
-  evasion: number;
-  crit: number;
-  endurance: number;
-  maxPleasure: number;
-  baseEndurance?: number;
-}): EnemyBaseData {
-  return {
-    对手等级: params.level,
-    对手魅力: params.charm,
-    对手幸运: params.luck,
-    对手闪避率: params.evasion,
-    对手暴击率: params.crit,
-    对手耐力: params.endurance,
-    对手最大耐力: params.endurance,
-    对手快感: 0,
-    对手最大快感: params.maxPleasure,
-    对手高潮次数: 0,
-    对手性斗力: params.sexPower,
-    对手忍耐力: params.baseEndurance ?? params.level * 10,
-  };
-}
-
-Object.assign(ENEMY_DATABASE, {
   // 期中考核转学生
   句星兰熙: dlcEnemyData({
     level: 55,
@@ -2811,9 +2354,280 @@ Object.assign(ENEMY_DATABASE, {
     maxPleasure: 520,
     baseEndurance: 820,
   }),
-});
+};
 
-Object.assign(NAME_ALIASES, {
+/**
+ * 角色名称别名映射
+ * 用于支持模糊匹配，长名字拆分成多个部分
+ */
+export const NAME_ALIASES: Record<string, string> = {
+  // 4字及以上名字拆分
+  雪莉: '雪莉克里姆希尔德',
+  克里姆: '雪莉克里姆希尔德',
+  希尔德: '雪莉克里姆希尔德',
+  爱丽丝: '爱丽丝温特',
+  温特: '爱丽丝温特',
+  伊丽莎白: '伊丽莎白夜羽',
+  夜羽: '伊丽莎白夜羽',
+  克劳迪娅: '克劳迪娅威斯特',
+  威斯特: '克劳迪娅威斯特',
+  克里奥: '克里奥佩特拉七世',
+  佩特拉: '克里奥佩特拉七世',
+  七世: '克里奥佩特拉七世',
+  娜塔莎: '娜塔莎斯迈尔',
+  斯迈尔: '娜塔莎斯迈尔',
+  安娜: '安娜科兹洛娃',
+  科兹洛娃: '安娜科兹洛娃',
+  弗洛拉: '弗洛拉梅斯梅尔',
+  梅斯梅尔: '弗洛拉梅斯梅尔',
+  布伦: '布伦希尔德',
+  布伦希尔德: '布伦希尔德',
+  女武神: '布伦希尔德',
+  中岛: '中岛诗织',
+  诗织: '中岛诗织',
+  九条: '九条凛音',
+  凛音: '九条凛音',
+  伊尼亚: '伊尼亚德瓦卢瓦',
+  德瓦卢瓦: '伊尼亚德瓦卢瓦',
+  伊甸: '伊甸阿斯莫德',
+  阿斯莫德: '伊甸阿斯莫德',
+  佐藤健: '佐藤健',
+  佐藤幸子: '佐藤幸子',
+  凰天羽: '凰天羽',
+  天羽: '凰天羽',
+  加藤: '加藤鹰',
+  加藤鹰: '加藤鹰',
+  天宫院: '天宫院抚子',
+  抚子: '天宫院抚子',
+  小鸟游: '小鸟游雏子',
+  雏子: '小鸟游雏子',
+  早坂: '早坂蕾娜',
+  蕾娜: '早坂蕾娜',
+  星野: '星野光',
+  星野光: '星野光',
+  月下: '月下香',
+  月下香: '月下香',
+  月城: '月城遥',
+  月城遥: '月城遥',
+  望月: '望月静',
+  望月静: '望月静',
+  李小云: '李小云',
+  李强: '李强',
+  桃乃: '桃乃爱',
+  桃乃爱: '桃乃爱',
+  樱井: '樱井结衣',
+  结衣: '樱井结衣',
+  樱岛: '樱岛麻衣',
+  麻衣: '樱岛麻衣',
+  橘美玲: '橘美玲',
+  潘多拉: '潘多拉小姐',
+  犬饲: '犬饲真子',
+  真子: '犬饲真子',
+  猫宫: '猫宫宁宁',
+  宁宁: '猫宫宁宁',
+  白川: '白川千夏',
+  千夏: '白川千夏',
+  白石: '白石响子',
+  响子: '白石响子',
+  神崎: '神崎凛',
+  神崎凛: '神崎凛',
+  索亚: '索亚伊万诺娃',
+  伊万诺娃: '索亚伊万诺娃',
+  索菲亚: '索菲亚',
+  绫濑川: '绫濑川',
+  维多利亚: '维多利亚戈德温',
+  戈德温: '维多利亚戈德温',
+  维纳斯: '维纳斯',
+  美咲: '美咲绫',
+  美咲绫: '美咲绫',
+  艾丽卡: '艾丽卡施耐德',
+  施耐德: '艾丽卡施耐德',
+  艾米丽: '艾米丽威廉姆斯',
+  威廉姆斯: '艾米丽威廉姆斯',
+  莉莉安: '莉莉安',
+  莎拉: '莎拉斯通',
+  斯通: '莎拉斯通',
+  蓝原: '蓝原结衣',
+  蝶: '蝶',
+  角楯: '角楯花凛',
+  花凛: '角楯花凛',
+  赤城: '赤城朱音',
+  朱音: '赤城朱音',
+  赵婷婷: '赵婷婷',
+  辣妹子: '辣妹子阳菜',
+  阳菜: '辣妹子阳菜',
+  铃木: '铃木惠美',
+  惠美: '铃木惠美',
+  铃音: '铃音',
+  灵音: '铃音',
+  阿米莉亚: '阿米莉亚安斯华斯',
+  安斯华斯: '阿米莉亚安斯华斯',
+  雪: '雪',
+  零: '零',
+  露娜: '露娜拉克缇丝',
+  拉克缇丝: '露娜拉克缇丝',
+  风: '风',
+  风音: '风音',
+  黑塔: '黑塔小姐',
+  上杉: '上杉亚衣',
+  亚衣: '上杉亚衣',
+  安琪: '安琪',
+  // 沐芯兰 BOSS 别名
+  茉莉: '沐芯兰_1',
+  沐芯兰: '沐芯兰_1',
+  '茉莉(?)': '沐芯兰_1',
+  祸星茉莉: '沐芯兰_2',
+  '꧁༺茉莉༻꧂': '沐芯兰_2',
+  '沐芯兰（真身）': '沐芯兰_3',
+  // 新增人物别名
+  芙宁: '伊甸芙宁',
+  伊甸芙宁: '伊甸芙宁',
+  // 克莉丝汀 BOSS 别名
+  克莉丝汀: '克莉丝汀_1',
+  书记: '克莉丝汀_1',
+  '克莉丝汀(?)': '克莉丝汀_1',
+  女王克莉丝汀: '克莉丝汀_2',
+  处刑人克莉丝汀: '克莉丝汀_2',
+  艾格妮丝: '艾格妮丝',
+  鼠族公主: '艾格妮丝',
+  蔷薇: '艾格妮丝',
+  暴食: '艾格妮丝',
+  山田花子: '山田花子',
+  山田花子伪装: '山田花子_伪装',
+  花子伪装: '山田花子_伪装',
+  西园寺辉夜: '山田花子',
+  西园寺辉夜解放: '山田花子_解放',
+  '西园寺辉夜（解放形态）': '山田花子_解放',
+  庄方宜: '庄方宜',
+  渊主: '庄方宜',
+  龙君: '庄方宜',
+  龙宫之主: '庄方宜',
+  络新妇: '络新妇',
+  蛛娘: '络新妇',
+  Jorogumo: '络新妇',
+  Jorōgumo: '络新妇',
+  // 米莉别名
+  米莉: '米莉',
+  啦啦队: '米莉',
+  // 芙莲别名
+  芙莲: '芙莲',
+  精灵老师: '芙莲',
+  森林的腐蚀者: '芙莲',
+  // 伽拉娜别名
+  伽拉娜: '伽拉娜',
+  雕塑部长: '伽拉娜',
+  肉体重塑者: '伽拉娜',
+  // 露美别名
+  露美: '露美',
+  摄影部长: '露美',
+  闪光灯下的偷窥狂: '露美',
+  // 墨柒别名（本名：墨染）
+  墨柒: '墨柒',
+  墨染: '墨柒',
+  书法部长: '墨柒',
+  // 缪斯别名
+  缪斯: '缪斯',
+  声乐部长: '缪斯',
+  声学魔女: '缪斯',
+  // 响木天音别名
+  响木天音: '响木天音',
+  塞拉斯芙妮亚奥尔特: '响木天音',
+  塞拉斯芙妮亚: '响木天音',
+  // 维斯伊尔别名
+  维斯伊尔: '维斯伊尔',
+  艺术社社长: '维斯伊尔',
+  冰之绘画圣女: '维斯伊尔',
+  // 薇丝佩菈别名
+  薇丝佩菈: '薇丝佩菈',
+  Vespera: '薇丝佩菈',
+  色欲: '薇丝佩菈',
+  鬼族: '薇丝佩菈',
+  // 黑崎晴雯别名
+  黑崎晴雯: '黑崎晴雯',
+  晴雯: '黑崎晴雯',
+  黑崎: '黑崎晴雯',
+  龙魔女: '黑崎晴雯',
+  贪婪: '黑崎晴雯',
+  梅朵: '梅朵',
+  广播社社长: '梅朵',
+  竞技场解说员: '梅朵',
+  柳烟霞: '柳烟霞',
+  柳仙子: '柳烟霞',
+  玉台仙苑首席: '柳烟霞',
+  夏洛特: '夏洛特',
+  夏洛特·德·瓦伦蒂娜: '夏洛特',
+  瓦莱里乌斯大小姐: '夏洛特',
+  莉莉丝: '莉莉丝',
+  魅魔公主: '莉莉丝',
+  基赫纳首席: '莉莉丝',
+  莉莉娜: '莉莉娜',
+  魅魔妹妹: '莉莉娜',
+  分叉长舌: '莉莉娜',
+  安洁莉卡: '安洁莉卡',
+  苦修队长: '安洁莉卡',
+  修道院审戒者: '安洁莉卡',
+  云溪: '云溪',
+  仙苑外门弟子: '云溪',
+  净化触碰: '云溪',
+  青鸾: '青鸾',
+  仙苑女侠: '青鸾',
+  玄霜: '玄霜',
+  冰系师妹: '玄霜',
+  白袜萝莉: '玄霜',
+  菲奥娜: '菲奥娜',
+  教科书手技: '菲奥娜',
+  皇家见习生: '菲奥娜',
+  玛德琳: '玛德琳',
+  足技专家: '玛德琳',
+  波旁贵族: '玛德琳',
+  伊莎贝拉: '伊莎贝拉',
+  银发贵族: '伊莎贝拉',
+  哈布斯堡之花: '伊莎贝拉',
+  阿黛尔: '阿黛尔',
+  施泰因继承人: '阿黛尔',
+  军式审讯官: '阿黛尔',
+  梅菲丝: '梅菲丝',
+  小型淫魔: '梅菲丝',
+  反转魅魔: '梅菲丝',
+  赛莲: '赛莲',
+  蛇魔保姆: '赛莲',
+  翠尾压制者: '赛莲',
+  贝尔芬格: '贝尔芬格',
+  梦魔双身: '贝尔芬格',
+  梦境入侵者: '贝尔芬格',
+  玛利亚: '玛利亚',
+  见习修女: '玛利亚',
+  净化仪式: '玛利亚',
+  特蕾莎: '特蕾莎',
+  苦修修女: '特蕾莎',
+  苦乐共鸣: '特蕾莎',
+  贝阿特丽切: '贝阿特丽切',
+  修道院审判官: '贝阿特丽切',
+  鬼童子: '夜叉娘',
+  天狗娘: '天狗',
+  椿: '鬼巫女椿_一阶段',
+  鬼巫女椿: '鬼巫女椿_一阶段',
+  鬼樱: '鬼樱',
+  黑暗史莱姆娘: '黑暗史莱姆',
+  黑暗史莱姆: '黑暗史莱姆',
+  阿曼达: '阿曼达_一阶段',
+  Amanda: '阿曼达_一阶段',
+  希思: '希思_一阶段',
+  Heath: '希思_一阶段',
+  无常: '无常_小黑',
+  黑无常: '无常_小黑',
+  白无常: '无常_小白',
+  黑白无常: '无常_小黑',
+  无常姐妹: '无常_小黑',
+  八尺夫人: '八尺夫人_慈母',
+  八尺大人: '八尺夫人_慈母',
+  克洛伊: '克洛伊_魔化面',
+  Chloe: '克洛伊_魔化面',
+  玉藻前: '玉藻前_一阶段',
+  玉藻: '玉藻前_一阶段',
+  Tamamo: '玉藻前_一阶段',
+  万魔之母: '万魔之母_一阶段',
+  万魔母: '万魔之母_一阶段',
   兰熙: '句星兰熙',
   园艺社社长: '句星兰熙',
   神秘转学生: '伊莉雅',
@@ -2829,8 +2643,6 @@ Object.assign(NAME_ALIASES, {
   凪沙: '真白凪沙',
   真白暴走: '真白凪沙_暴走',
   碧波湾导游: '梅尔',
-  龙君: '庄方宜',
-  龙宫之主: '庄方宜',
   章鱼娘: '墨绛',
   宫廷乐师: '墨绛',
   龙鳗娘: '深海龙鳗娘',
@@ -2842,4 +2654,107 @@ Object.assign(NAME_ALIASES, {
   太阳部落族长: '迦南',
   最高祭司: '迦南_教母',
   教母迦南: '迦南_教母',
-});
+};
+
+/**
+ * 规范化对手名称：去除中间点等特殊字符
+ * 例如："雪莉·克里姆希尔德" -> "雪莉克里姆希尔德"
+ * @param name 原始名称
+ * @returns 规范化后的名称
+ */
+export function normalizeEnemyName(name: string): string {
+  // 去除中间点（·、・、‧等变体）
+  return name.replace(/[·・‧]/g, '');
+}
+
+/**
+ * 根据对手名称获取静态基础数据（支持包含匹配）
+ * @param enemyName 对手名称（可以是全名、部分名称或包含多个角色的复合名称）
+ * @returns 敌人静态基础数据，如果不存在则返回null
+ */
+export function getEnemyBaseDataByName(enemyName: string): EnemyBaseData | null {
+  const name = matchEnemyName(enemyName);
+  return name === null ? null : ENEMY_DATABASE[name];
+}
+
+export function resolveEnemyName(enemyName: string): string {
+  return matchEnemyName(enemyName) ?? enemyName;
+}
+
+/** 检查是否存在指定名称或别名。 */
+export function hasEnemyData(enemyName: string): boolean {
+  return getEnemyBaseDataByName(enemyName) !== null;
+}
+
+function exorcismEnemyData(params: {
+  level: number;
+  sexPower: number;
+  charm: number;
+  luck: number;
+  evasion: number;
+  crit: number;
+  endurance: number;
+  maxPleasure: number;
+  baseEndurance?: number;
+}): EnemyBaseData {
+  return {
+    对手魅力: params.charm,
+    对手幸运: params.luck,
+    对手闪避率: params.evasion,
+    对手暴击率: params.crit,
+    对手等级: params.level,
+    对手耐力: params.endurance,
+    对手最大耐力: params.endurance,
+    对手快感: 0,
+    对手最大快感: params.maxPleasure,
+    对手高潮次数: 0,
+    对手性斗力: params.sexPower,
+    对手忍耐力: params.baseEndurance ?? params.level * 10,
+  };
+}
+
+function dlcEnemyData(params: {
+  level: number;
+  sexPower: number;
+  charm: number;
+  luck: number;
+  evasion: number;
+  crit: number;
+  endurance: number;
+  maxPleasure: number;
+  baseEndurance?: number;
+}): EnemyBaseData {
+  return {
+    对手等级: params.level,
+    对手魅力: params.charm,
+    对手幸运: params.luck,
+    对手闪避率: params.evasion,
+    对手暴击率: params.crit,
+    对手耐力: params.endurance,
+    对手最大耐力: params.endurance,
+    对手快感: 0,
+    对手最大快感: params.maxPleasure,
+    对手高潮次数: 0,
+    对手性斗力: params.sexPower,
+    对手忍耐力: params.baseEndurance ?? params.level * 10,
+  };
+}
+
+const fullNames = Object.keys(ENEMY_DATABASE).sort((a, b) => b.length - a.length);
+const aliases = Object.entries(NAME_ALIASES)
+  .filter(([, name]) => Object.hasOwn(ENEMY_DATABASE, name))
+  .sort(([a], [b]) => b.length - a.length);
+const matches = new Map<string, string | null>(aliases);
+for (const name of fullNames) matches.set(name, name);
+
+function matchEnemyName(input: string): string | null {
+  const cached = matches.get(input);
+  if (cached !== undefined) return cached;
+  const normalized = normalizeEnemyName(input);
+  const match = matches.get(normalized)
+    ?? fullNames.find(name => normalized.includes(name))
+    ?? aliases.find(([alias]) => normalized.includes(alias))?.[1]
+    ?? null;
+  matches.set(input, match);
+  return match;
+}

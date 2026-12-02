@@ -1,5 +1,6 @@
 import type { PlayerPresetSummary } from '../../shared/playerPresetStore';
 import { getAvailableArchetypes, MAGIC_GIRL_ARCHETYPE_ID, MAGIC_GIRL_DEFAULT_NAME } from '../constants';
+import { getSelectedIdentity } from '../data/identityDatabase';
 import { Gender, INITIAL_CHARACTER_DATA, type CharacterData } from '../types';
 import { applyIdentityStartingAttributes } from './identityStartingAttributes';
 import { hasInitializedUserProfile } from './userProfile';
@@ -26,50 +27,54 @@ export interface AdmissionIdentityChoice {
   characterName?: string;
 }
 
+function createIdentitySlots(gender: AdmissionGender) {
+  const identities = getAvailableArchetypes({ name: '', gender });
+  const display = [...identities];
+  if (gender === Gender.FEMALE) {
+    const featured = [MAGIC_GIRL_ARCHETYPE_ID, 'f_gyaru', 'f_chuuni', 'f_bimbo', 'f_mesugaki'];
+    const rank = new Map(featured.map((id, index) => [id, index]));
+    display.sort((a, b) => (rank.get(a.id) ?? rank.size) - (rank.get(b.id) ?? rank.size));
+  }
+  const positions = new Map(display.map(({ id }, index) => [id, index + 2]));
+  // 旧预设依登记册顺序绑定，每张卡写入自己的展示位。
+  return identities.map(({ id, name }) => ({
+    kind: 'identity' as const,
+    key: id,
+    archetypeId: id,
+    name: id === MAGIC_GIRL_ARCHETYPE_ID ? MAGIC_GIRL_DEFAULT_NAME : name,
+    ...(id === MAGIC_GIRL_ARCHETYPE_ID ? { characterName: MAGIC_GIRL_DEFAULT_NAME } : {}),
+    position: positions.get(id)!,
+  }));
+}
+
+const slotsInPresetOrder = {
+  [Gender.FEMALE]: createIdentitySlots(Gender.FEMALE),
+  [Gender.MALE]: createIdentitySlots(Gender.MALE),
+};
+
+function matchesGender(preset: PlayerPresetSummary, gender: AdmissionGender) {
+  const presetGender = preset.gender ?? INITIAL_CHARACTER_DATA.gender;
+  return presetGender === gender || presetGender === Gender.OTHER;
+}
+
 export function createAdmissionCharacterDeck(
   presets: PlayerPresetSummary[],
   gender: AdmissionGender,
 ): AdmissionCharacterCard[] {
-  const cards: AdmissionCharacterCard[] = [{ kind: 'custom', key: 'custom', position: 1 }];
-  const availablePresets = filterAdmissionPresets(presets, gender);
-  const isShizuyaPreset = (preset: PlayerPresetSummary) =>
-    preset.archetypeId === MAGIC_GIRL_ARCHETYPE_ID ||
-    (!preset.archetypeId && (preset.characterName || preset.name) === MAGIC_GIRL_DEFAULT_NAME);
-  const legacyPresets = availablePresets.filter(preset => !preset.archetypeId && !isShizuyaPreset(preset));
-  if (gender === Gender.FEMALE) {
-    cards.push({
-      kind: 'identity',
-      key: MAGIC_GIRL_ARCHETYPE_ID,
-      position: 2,
-      archetypeId: MAGIC_GIRL_ARCHETYPE_ID,
-      name: MAGIC_GIRL_DEFAULT_NAME,
-      characterName: MAGIC_GIRL_DEFAULT_NAME,
-      preset: availablePresets.find(isShizuyaPreset),
-    });
+  const byIdentity = new Map<string, PlayerPresetSummary>();
+  const legacy: PlayerPresetSummary[] = [];
+  for (const preset of presets) {
+    if (!matchesGender(preset, gender)) continue;
+    const name = preset.characterName || preset.name;
+    const id = preset.archetypeId || (name === MAGIC_GIRL_DEFAULT_NAME ? MAGIC_GIRL_ARCHETYPE_ID : null);
+    if (!id) legacy.push(preset);
+    else if (!byIdentity.has(id)) byIdentity.set(id, preset);
   }
-  getAvailableArchetypes({ name: '', gender }).forEach(archetype => {
-    if (archetype.id === MAGIC_GIRL_ARCHETYPE_ID) return;
-    cards.push({
-      kind: 'identity',
-      key: archetype.id,
-      position: cards.length + 1,
-      archetypeId: archetype.id,
-      name: archetype.name,
-      preset: availablePresets.find(preset => preset.archetypeId === archetype.id) ?? legacyPresets.shift(),
-    });
-  });
-  if (gender === Gender.FEMALE) {
-    // 先完成旧预设与身份的对应，再调整展示位置，避免换位后串用预设。
-    const featured = new Map(
-      ['custom', MAGIC_GIRL_ARCHETYPE_ID, 'f_gyaru', 'f_chuuni', 'f_bimbo', 'f_mesugaki'].map((key, index) => [
-        key,
-        index,
-      ]),
-    );
-    cards.sort((left, right) => (featured.get(left.key) ?? cards.length) - (featured.get(right.key) ?? cards.length));
-    cards.forEach((card, index) => {
-      card.position = index + 1;
-    });
+  const cards: AdmissionCharacterCard[] = [{ kind: 'custom', key: 'custom', position: 1 }];
+  let nextLegacy = 0;
+  for (const slot of slotsInPresetOrder[gender]) {
+    const preset = byIdentity.get(slot.key) ?? (slot.key === MAGIC_GIRL_ARCHETYPE_ID ? undefined : legacy[nextLegacy++]);
+    cards[slot.position - 1] = { ...slot, preset };
   }
   return cards;
 }
@@ -87,14 +92,23 @@ export function getAdmissionCharacterPage(cards: AdmissionCharacterCard[], reque
 }
 
 export function filterAdmissionPresets(presets: PlayerPresetSummary[], gender: AdmissionGender) {
-  return presets.filter(preset => {
-    const presetGender = preset.gender ?? INITIAL_CHARACTER_DATA.gender;
-    return presetGender === gender || presetGender === Gender.OTHER;
-  });
+  return presets.filter(preset => matchesGender(preset, gender));
 }
 
 export function cloneAdmissionCharacter(data: CharacterData): CharacterData {
-  return JSON.parse(JSON.stringify(data)) as CharacterData;
+  return {
+    ...data,
+    attributes: {
+      ...data.attributes,
+      角色基础: { ...data.attributes.角色基础 },
+      核心状态: { ...data.attributes.核心状态 },
+      基础属性: { ...data.attributes.基础属性 },
+    },
+    configFeatures: { ...data.configFeatures },
+    userProfile: data.userProfile && { ...data.userProfile },
+    initialActiveSkills: [...data.initialActiveSkills],
+    initialPassiveSkills: [...data.initialPassiveSkills],
+  };
 }
 
 export function createCustomAdmissionCharacter(gender: AdmissionGender): CharacterData {
@@ -113,9 +127,7 @@ export function createAdmissionIdentityCharacter(
   source?: CharacterData,
 ): CharacterData {
   const data = source ? cloneAdmissionCharacter(source) : createCustomAdmissionCharacter(choice.gender);
-  const identity = getAvailableArchetypes({ name: data.name, gender: choice.gender }).find(
-    archetype => archetype.id === choice.archetypeId,
-  );
+  const identity = getSelectedIdentity(choice);
   const profile =
     source && hasInitializedUserProfile(source, choice.archetypeId) ? source.userProfile : identity?.userProfile;
   return applyIdentityStartingAttributes(

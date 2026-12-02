@@ -1,7 +1,7 @@
 import { resolveFullbodyPortraitProfile } from '../../战斗界面P5R/portrait-registry';
-import malePortrait from '../assets/character-cards/男主.png?url';
-import amanePortrait from '../assets/character-cards/响木天音.png?url';
-import morikaPortrait from '../assets/character-cards/森莉花.png?url';
+import malePortrait from '../assets/character-cards/男主.webp?url';
+import amanePortrait from '../assets/character-cards/响木天音.webp?url';
+import morikaPortrait from '../assets/character-cards/森莉花.webp?url';
 
 const localPortraits = new Map([
   ['男主', malePortrait],
