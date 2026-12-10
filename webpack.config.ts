@@ -5,10 +5,15 @@ import _ from 'lodash';
 import MiniCssExtractPlugin from 'mini-css-extract-plugin';
 import { ChildProcess, exec, spawn } from 'node:child_process';
 import fs from 'node:fs';
+<<<<<<< HEAD
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import postcss from 'postcss';
+=======
+import { createRequire } from 'node:module';
+import path from 'node:path';
+>>>>>>> 544308b25e237580023b0a95e4421e500023d304
 import RemarkHTML from 'remark-html';
 import { Server } from 'socket.io';
 import TerserPlugin from 'terser-webpack-plugin';
@@ -31,6 +36,7 @@ interface Entry {
   html?: string;
 }
 
+<<<<<<< HEAD
 const ignored_source_segments = new Set(['node_modules', 'dist', 'build', '.vite', 'coverage', '_backups']);
 
 function is_ignored_source_path(file: string) {
@@ -42,6 +48,8 @@ function is_ignored_source_path(file: string) {
     );
 }
 
+=======
+>>>>>>> 544308b25e237580023b0a95e4421e500023d304
 function parse_entry(script_file: string) {
   const html = path.join(path.dirname(script_file), 'index.html');
   if (fs.existsSync(html)) {
@@ -61,11 +69,21 @@ function common_path(lhs: string, rhs: string) {
   return lhs_parts.join(path.sep);
 }
 
+<<<<<<< HEAD
 function glob_script_files(respectNoCi = true) {
   const results: string[] = [];
 
   fs.globSync(`src/**/index.{ts,tsx,js,jsx}`)
     .filter(file => !is_ignored_source_path(file))
+=======
+function glob_script_files() {
+  const results: string[] = [];
+
+  fs.globSync(`{示例,src}/**/index.{ts,tsx,js,jsx}`)
+    .filter(
+      file => process.env.CI !== 'true' || !fs.readFileSync(path.join(import.meta.dirname, file)).includes('@no-ci'),
+    )
+>>>>>>> 544308b25e237580023b0a95e4421e500023d304
     .forEach(file => {
       const file_dirname = path.dirname(file);
       for (const [index, result] of results.entries()) {
@@ -82,6 +100,7 @@ function glob_script_files(respectNoCi = true) {
       results.push(file);
     });
 
+<<<<<<< HEAD
   if (!respectNoCi || process.env.CI !== 'true') {
     return results;
   }
@@ -92,6 +111,14 @@ const all_entries: Entry[] = glob_script_files(false).map(parse_entry);
 const config: Config = {
   port: 6621,
   entries: glob_script_files(true).map(parse_entry),
+=======
+  return results;
+}
+
+const config: Config = {
+  port: 6621,
+  entries: glob_script_files().map(parse_entry),
+>>>>>>> 544308b25e237580023b0a95e4421e500023d304
 };
 
 let io: Server;
@@ -197,6 +224,7 @@ function tavern_sync(compiler: webpack.Compiler) {
   });
 }
 
+<<<<<<< HEAD
 function entryName(entry: Entry) {
   return path
     .relative(import.meta.dirname, entry.script)
@@ -521,6 +549,21 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
           '**/*备份*/**',
           '**/*backup*/**',
         ],
+=======
+function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Configuration {
+  const should_obfuscate = fs
+    .readFileSync(path.join(import.meta.dirname, entry.script), 'utf-8')
+    .includes('@obfuscate');
+  const script_filepath = path.parse(entry.script);
+
+  return (_env, argv) => ({
+    experiments: {
+      outputModule: true,
+    },
+    devtool: argv.mode === 'production' ? 'source-map' : 'eval-source-map',
+    watchOptions: {
+      ignored: ['**/dist', '**/node_modules'],
+>>>>>>> 544308b25e237580023b0a95e4421e500023d304
       },
       entry: path.join(import.meta.dirname, entry.script),
       target: 'browserslist',
@@ -542,12 +585,19 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
           'dist',
           path.relative(import.meta.dirname, script_filepath.dir).replace(/^[^\\/]+[\\/]/, ''),
         ),
+<<<<<<< HEAD
         chunkFilename: should_allow_async_chunks
           ? 'chunks/[name].[contenthash:8].js'
           : `${script_filepath.name}.[contenthash].chunk.js`,
         asyncChunks: true,
         clean: true,
         publicPath: should_allow_async_chunks ? 'auto' : '',
+=======
+      chunkFilename: `${script_filepath.name}.[contenthash].chunk.js`,
+      asyncChunks: true,
+      clean: true,
+      publicPath: '',
+>>>>>>> 544308b25e237580023b0a95e4421e500023d304
         library: {
           type: 'module',
         },
@@ -562,6 +612,7 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
           {
             oneOf: [
               {
+<<<<<<< HEAD
                 test: /json-data-worker\.ts$/,
                 resourceQuery: /asset-url/,
                 type: 'asset/resource',
@@ -590,6 +641,8 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
                 exclude: /node_modules/,
               },
               {
+=======
+>>>>>>> 544308b25e237580023b0a95e4421e500023d304
                 test: /\.tsx?$/,
                 loader: 'ts-loader',
                 options: {
@@ -673,7 +726,10 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
               {
                 test: /\.html$/,
                 use: 'html-loader',
+<<<<<<< HEAD
                 resourceQuery: { not: [/vue/] },
+=======
+>>>>>>> 544308b25e237580023b0a95e4421e500023d304
                 exclude: /node_modules/,
               },
               {
@@ -703,7 +759,11 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
                 loader: 'yaml-loader',
               },
             ].concat(
+<<<<<<< HEAD
               entry.html === undefined && !extract
+=======
+            entry.html === undefined
+>>>>>>> 544308b25e237580023b0a95e4421e500023d304
                 ? ([
                     {
                       test: /\.vue\.s(a|c)ss$/,
@@ -775,8 +835,13 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
         ],
         alias: {},
       },
+<<<<<<< HEAD
       plugins: (entry.html === undefined || embeddedFrame
         ? [new MiniCssExtractPlugin(extract ? narrativeCssOptions : {})]
+=======
+    plugins: (entry.html === undefined
+      ? [new MiniCssExtractPlugin()]
+>>>>>>> 544308b25e237580023b0a95e4421e500023d304
         : [
             new HtmlWebpackPlugin({
               template: path.join(import.meta.dirname, entry.html),
@@ -794,6 +859,7 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
           ]
       )
         .concat(
+<<<<<<< HEAD
           ...(dedicated || process.env.CI === 'true'
             ? []
             : [{ apply: watch_tavern_helper }, { apply: schema_dump }, { apply: tavern_sync }]),
@@ -801,6 +867,14 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
           new VueLoaderPlugin(),
           unpluginAutoImport({
             dts: !dedicated && process.env.CI !== 'true',
+=======
+        { apply: watch_tavern_helper },
+        { apply: schema_dump },
+        { apply: tavern_sync },
+        new VueLoaderPlugin(),
+        unpluginAutoImport({
+          dts: true,
+>>>>>>> 544308b25e237580023b0a95e4421e500023d304
             dtsMode: 'overwrite',
             imports: [
               'vue',
@@ -810,18 +884,30 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
               { from: 'klona', imports: ['klona'] },
               { from: 'vue-final-modal', imports: ['useModal'] },
               { from: 'zod', imports: ['z'] },
+<<<<<<< HEAD
             ],
           }),
           unpluginVueComponents({
             dts: !dedicated && process.env.CI !== 'true',
+=======
+            { from: 'type-fest', imports: [['*', 'TypeFest']], type: true },
+          ],
+        }),
+        unpluginVueComponents({
+          dts: true,
+>>>>>>> 544308b25e237580023b0a95e4421e500023d304
             syncMode: 'overwrite',
             // globs: ['src/panel/component/*.vue'],
             resolvers: [VueUseComponentsResolver(), VueUseDirectiveResolver()],
           }),
+<<<<<<< HEAD
           ...(isV199 && (!dedicated || env.narrative === 'main') ? [v199Release(dedicated, target_dir)] : []),
           ...(should_allow_async_chunks || embeddedFrame
             ? []
             : [new webpack.optimize.LimitChunkCountPlugin({ maxChunks: 1 })]),
+=======
+        new webpack.optimize.LimitChunkCountPlugin({ maxChunks: 1 }),
+>>>>>>> 544308b25e237580023b0a95e4421e500023d304
           new webpack.DefinePlugin({
             __VUE_OPTIONS_API__: false,
             __VUE_PROD_DEVTOOLS__: process.env.CI !== 'true',
@@ -843,10 +929,13 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
             : [],
         ),
       optimization: {
+<<<<<<< HEAD
         ...(should_preserve_tavern_replacement_tokens ? { mangleExports: false } : {}),
         ...(should_allow_async_chunks
           ? { moduleIds: 'deterministic', chunkIds: isV199 ? 'deterministic' : 'named', mangleExports: 'deterministic' }
           : {}),
+=======
+>>>>>>> 544308b25e237580023b0a95e4421e500023d304
         minimize: true,
         minimizer: [
           argv.mode === 'production'
@@ -862,6 +951,7 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
                 },
               }),
         ],
+<<<<<<< HEAD
         splitChunks: (should_allow_async_chunks
           ? {
               chunks: 'async',
@@ -899,6 +989,9 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
               },
             }
           : {
+=======
+      splitChunks: {
+>>>>>>> 544308b25e237580023b0a95e4421e500023d304
               chunks: 'async',
               minSize: 20000,
               minChunks: 1,
@@ -917,6 +1010,7 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
                   reuseExistingChunk: true,
                 },
               },
+<<<<<<< HEAD
             }) as NonNullable<webpack.Configuration['optimization']>['splitChunks'],
       },
       externals: ({ context, request }, callback) => {
@@ -926,6 +1020,12 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
           if (request?.startsWith('three/addons/') || (request === 'gsap' && context?.endsWith('map'))) return callback();
         }
         if (!context || !request || ((isV199 || embeddedFrame) && request === 'klona')) {
+=======
+      },
+    },
+    externals: ({ context, request }, callback) => {
+      if (!context || !request) {
+>>>>>>> 544308b25e237580023b0a95e4421e500023d304
           return callback();
         }
 
@@ -960,6 +1060,7 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
           yaml: 'YAML',
           zod: 'z',
         };
+<<<<<<< HEAD
         const htmlEntryModule = {
           vue: 'https://testingcf.jsdelivr.net/npm/vue/+esm',
           'vue-router': 'https://testingcf.jsdelivr.net/npm/vue-router/+esm',
@@ -967,12 +1068,15 @@ function parse_configuration(entry: Entry): (_env: any, argv: any) => webpack.Co
         if (entry.html !== undefined && request in htmlEntryModule) {
           return callback(null, 'module-import ' + htmlEntryModule[request as keyof typeof htmlEntryModule]);
         }
+=======
+>>>>>>> 544308b25e237580023b0a95e4421e500023d304
         if (request in global) {
           return callback(null, 'var ' + global[request as keyof typeof global]);
         }
         const cdn = {
           sass: 'https://jspm.dev/sass',
         };
+<<<<<<< HEAD
         return callback(
           null,
           'module-import ' + (cdn[request as keyof typeof cdn] ?? `https://testingcf.jsdelivr.net/npm/${request}/+esm`),
@@ -1008,3 +1112,22 @@ function selectActiveEntries() {
 }
 
 export default selectActiveEntries().map(entry => (env: unknown, argv: unknown) => parse_configuration(entry)(env, argv));
+=======
+      const package_json = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'package.json'), 'utf-8')) as {
+        dependencies?: Record<string, string>;
+        devDependencies?: Record<string, string>;
+      };
+      const package_versions = { ...package_json.devDependencies, ...package_json.dependencies };
+      const version = package_versions[request]?.replace(/^[~^]/, '');
+      const versioned_request = /^[.\d]+$/.test(version) ? `${request}@${version}` : request;
+      return callback(
+        null,
+        'module-import ' +
+          (cdn[request as keyof typeof cdn] ?? `https://testingcf.jsdelivr.net/npm/${versioned_request}/+esm`),
+      );
+    },
+  });
+}
+
+export default config.entries.map(parse_configuration);
+>>>>>>> 544308b25e237580023b0a95e4421e500023d304
