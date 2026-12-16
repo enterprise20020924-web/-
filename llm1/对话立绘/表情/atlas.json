@@ -1,0 +1,1135 @@
+{
+  "moods": [
+    "happy",
+    "angry",
+    "surprised",
+    "sad",
+    "shy",
+    "smug"
+  ],
+  "portraits": [
+    {
+      "id": 0,
+      "master": "上杉亚衣4K.png",
+      "name": "上杉亚衣",
+      "body": "上杉亚衣4K.png",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        981,
+        336,
+        343,
+        324
+      ],
+      "sheet": "00.webp"
+    },
+    {
+      "id": 1,
+      "master": "伊妮娅·德·瓦卢瓦4K.png",
+      "name": "伊尼亚·德·瓦卢瓦",
+      "body": "01-base.webp",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        1062,
+        422,
+        309,
+        297
+      ],
+      "sheet": "01.webp"
+    },
+    {
+      "id": 2,
+      "master": "伊甸·阿斯莫德4K.png",
+      "name": "伊甸·阿斯莫德",
+      "body": "02-base.webp",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        850,
+        248,
+        433,
+        377
+      ],
+      "sheet": "02.webp"
+    },
+    {
+      "id": 3,
+      "master": "伊甸芙宁4K.png",
+      "name": "伊甸·芙宁",
+      "body": "伊甸芙宁4K.png",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        820,
+        433,
+        502,
+        427
+      ],
+      "sheet": "03.webp"
+    },
+    {
+      "id": 4,
+      "master": "伊甸阿斯莫德常服4K.png",
+      "name": "伊甸·阿斯莫德",
+      "body": "伊甸阿斯莫德常服4K.png",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        854,
+        655,
+        533,
+        409
+      ],
+      "sheet": "04.webp"
+    },
+    {
+      "id": 5,
+      "master": "伊甸阿斯莫德魅魔4K.png",
+      "name": "伊甸·阿斯莫德",
+      "body": "05-base.webp",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        1006,
+        645,
+        373,
+        318
+      ],
+      "sheet": "05.webp"
+    },
+    {
+      "id": 6,
+      "master": "响木天音卫冕者4K.png",
+      "name": "响木天音",
+      "body": "响木天音.png",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        821,
+        284,
+        387,
+        363
+      ],
+      "sheet": "06.webp"
+    },
+    {
+      "id": 7,
+      "master": "响木天音学生会制服4K.png",
+      "name": "响木天音",
+      "body": "响木天音学生会制服4K.png",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        889,
+        239,
+        333,
+        305
+      ],
+      "sheet": "07.webp"
+    },
+    {
+      "id": 9,
+      "master": "墨柒4K.png",
+      "name": "墨柒",
+      "body": "09-base.webp",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        838,
+        289,
+        388,
+        345
+      ],
+      "sheet": "09.webp"
+    },
+    {
+      "id": 10,
+      "master": "如月诗乃4K.png",
+      "name": "如月诗乃",
+      "body": "10-base.webp",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        832,
+        218,
+        368,
+        358
+      ],
+      "sheet": "10.webp"
+    },
+    {
+      "id": 11,
+      "master": "娜塔莎斯迈尔2K.png",
+      "name": "娜塔莎·斯迈尔",
+      "body": "11-base.webp",
+      "size": [
+        1440,
+        2560
+      ],
+      "frame": [
+        579,
+        201,
+        318,
+        290
+      ],
+      "sheet": "11.webp"
+    },
+    {
+      "id": 12,
+      "master": "小鸟游雏子2K.png",
+      "name": "小鸟游雏子",
+      "body": "12-base.webp",
+      "size": [
+        1440,
+        2560
+      ],
+      "frame": [
+        552,
+        354,
+        320,
+        299
+      ],
+      "sheet": "12.webp"
+    },
+    {
+      "id": 13,
+      "master": "布伦希尔德4K.png",
+      "name": "布伦希尔德",
+      "body": "13-base.webp",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        891,
+        509,
+        395,
+        345
+      ],
+      "sheet": "13.webp"
+    },
+    {
+      "id": 14,
+      "master": "希安4K.png",
+      "name": "希安",
+      "body": "14-base.webp",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        840,
+        290,
+        435,
+        409
+      ],
+      "sheet": "14.webp"
+    },
+    {
+      "id": 15,
+      "master": "新版爱丽丝4k.png",
+      "name": "爱丽丝",
+      "body": "新版爱丽丝4k.png",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        774,
+        242,
+        416,
+        369
+      ],
+      "sheet": "15.webp"
+    },
+    {
+      "id": 16,
+      "master": "日向葵4K.png",
+      "name": "日向葵",
+      "body": "16-base.webp",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        461,
+        433,
+        420,
+        408
+      ],
+      "sheet": "16.webp"
+    },
+    {
+      "id": 17,
+      "master": "早坂蕾娜2K.png",
+      "name": "早坂蕾娜",
+      "body": "17-base.webp",
+      "size": [
+        1440,
+        2560
+      ],
+      "frame": [
+        570,
+        154,
+        288,
+        248
+      ],
+      "sheet": "17.webp"
+    },
+    {
+      "id": 18,
+      "master": "星野光2K.png",
+      "name": "星野光",
+      "body": "18-base.webp",
+      "size": [
+        1440,
+        2560
+      ],
+      "frame": [
+        586,
+        239,
+        287,
+        265
+      ],
+      "sheet": "18.webp"
+    },
+    {
+      "id": 19,
+      "master": "月下香2K.png",
+      "name": "月下香",
+      "body": "19-base.webp",
+      "size": [
+        1440,
+        2560
+      ],
+      "frame": [
+        585,
+        181,
+        257,
+        229
+      ],
+      "sheet": "19.webp"
+    },
+    {
+      "id": 20,
+      "master": "森莉花4K.png",
+      "name": "森莉花",
+      "body": "20-base.webp",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        889,
+        459,
+        360,
+        323
+      ],
+      "sheet": "20.webp"
+    },
+    {
+      "id": 21,
+      "master": "樱井结衣2K.png",
+      "name": "樱井结衣",
+      "body": "21-base.webp",
+      "size": [
+        1440,
+        2560
+      ],
+      "frame": [
+        544,
+        303,
+        332,
+        308
+      ],
+      "sheet": "21.webp"
+    },
+    {
+      "id": 22,
+      "master": "橘美玲4K.png",
+      "name": "橘美玲",
+      "body": null,
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": null,
+      "sheet": "22.webp"
+    },
+    {
+      "id": 23,
+      "master": "白川千夏4K.png",
+      "name": "白川千夏",
+      "body": "白川千夏4K.png",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        800,
+        281,
+        425,
+        405
+      ],
+      "sheet": "23.webp"
+    },
+    {
+      "id": 24,
+      "master": "神崎凛4K.png",
+      "name": "神崎凛",
+      "body": "神崎凛4K.png",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        884,
+        381,
+        341,
+        316
+      ],
+      "sheet": "24.webp"
+    },
+    {
+      "id": 25,
+      "master": "米莉2K.png",
+      "name": "米莉",
+      "body": "25-base.webp",
+      "size": [
+        1440,
+        2560
+      ],
+      "frame": [
+        591,
+        408,
+        272,
+        251
+      ],
+      "sheet": "25.webp"
+    },
+    {
+      "id": 26,
+      "master": "维多利亚4K.png",
+      "name": "维多利亚",
+      "body": "26-base.webp",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        840,
+        242,
+        370,
+        342
+      ],
+      "sheet": "26.webp"
+    },
+    {
+      "id": 27,
+      "master": "维多利亚·戈德温4K.png",
+      "name": "维多利亚",
+      "body": "维多利亚·戈德温4K.png",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        840,
+        242,
+        370,
+        342
+      ],
+      "sheet": "27.webp"
+    },
+    {
+      "id": 28,
+      "master": "维斯伊尔2K.png",
+      "name": "维斯伊尔",
+      "body": null,
+      "size": [
+        1440,
+        2560
+      ],
+      "frame": null,
+      "sheet": "28.webp"
+    },
+    {
+      "id": 29,
+      "master": "美玲4K.png",
+      "name": "橘美玲",
+      "body": null,
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": null,
+      "sheet": "29.webp"
+    },
+    {
+      "id": 30,
+      "master": "艾丽卡施耐德2K.png",
+      "name": "艾丽卡·施耐德",
+      "body": null,
+      "size": [
+        1440,
+        2560
+      ],
+      "frame": null,
+      "sheet": "30.webp"
+    },
+    {
+      "id": 31,
+      "master": "艾琳海德4K.png",
+      "name": "艾琳·海德",
+      "body": "31-base.webp",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        854,
+        184,
+        304,
+        304
+      ],
+      "sheet": "31.webp"
+    },
+    {
+      "id": 32,
+      "master": "芙莲4K.png",
+      "name": "芙莲",
+      "body": "32-base.webp",
+      "size": [
+        1792,
+        3840
+      ],
+      "frame": [
+        687,
+        377,
+        358,
+        345
+      ],
+      "sheet": "32.webp"
+    },
+    {
+      "id": 33,
+      "master": "花凛2K.png",
+      "name": "角楯花凛",
+      "body": "33-base.webp",
+      "size": [
+        1440,
+        2560
+      ],
+      "frame": [
+        514,
+        207,
+        223,
+        223
+      ],
+      "sheet": "33.webp"
+    },
+    {
+      "id": 34,
+      "master": "苍蓝星4K.png",
+      "name": "响木天音",
+      "body": "34-base.webp",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        847,
+        204,
+        297,
+        284
+      ],
+      "sheet": "34.webp"
+    },
+    {
+      "id": 35,
+      "master": "莉莉娜4K.png",
+      "name": "莉莉娜·阿斯塔罗特",
+      "body": null,
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": null,
+      "sheet": "35.webp"
+    },
+    {
+      "id": 36,
+      "master": "莉莉安2K.png",
+      "name": "莉莉安",
+      "body": "36-base.webp",
+      "size": [
+        1440,
+        2560
+      ],
+      "frame": [
+        578,
+        166,
+        251,
+        238
+      ],
+      "sheet": "36.webp"
+    },
+    {
+      "id": 37,
+      "master": "莎拉·斯通4K.png",
+      "name": "莎拉·斯通",
+      "body": "37-base.webp",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        679,
+        191,
+        378,
+        379
+      ],
+      "sheet": "37.webp"
+    },
+    {
+      "id": 38,
+      "master": "菲奥娜2K.png",
+      "name": "菲奥娜",
+      "body": "38-base.webp",
+      "size": [
+        1440,
+        2560
+      ],
+      "frame": [
+        607,
+        304,
+        232,
+        216
+      ],
+      "sheet": "38.webp"
+    },
+    {
+      "id": 39,
+      "master": "蓝原结衣2K.png",
+      "name": "蓝原结衣",
+      "body": "39-base.webp",
+      "size": [
+        1440,
+        2560
+      ],
+      "frame": [
+        583,
+        186,
+        292,
+        263
+      ],
+      "sheet": "39.webp"
+    },
+    {
+      "id": 40,
+      "master": "赵婷婷2K.png",
+      "name": "赵婷婷",
+      "body": null,
+      "size": [
+        1440,
+        2560
+      ],
+      "frame": null,
+      "sheet": "40.webp"
+    },
+    {
+      "id": 41,
+      "master": "迦南4k.png",
+      "name": "迦南",
+      "body": "41-base.webp",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        1084,
+        287,
+        417,
+        396
+      ],
+      "sheet": "41.webp"
+    },
+    {
+      "id": 42,
+      "master": "阿洛娜4K.png",
+      "name": "阿洛娜",
+      "body": "阿洛娜4K.png",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        990,
+        690,
+        283,
+        417
+      ],
+      "sheet": "42.webp"
+    },
+    {
+      "id": 43,
+      "master": "阿黛尔2K.png",
+      "name": "阿黛尔·冯·施泰因",
+      "body": "43-base.webp",
+      "size": [
+        1440,
+        2560
+      ],
+      "frame": [
+        574,
+        281,
+        279,
+        260
+      ],
+      "sheet": "43.webp"
+    },
+    {
+      "id": 44,
+      "master": "露美2K.png",
+      "name": "露美",
+      "body": "44-base.webp",
+      "size": [
+        1440,
+        2560
+      ],
+      "frame": [
+        572,
+        219,
+        275,
+        263
+      ],
+      "sheet": "44.webp"
+    },
+    {
+      "id": 45,
+      "master": "风4K.png",
+      "name": "风",
+      "body": "45-base.webp",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        1014,
+        250,
+        351,
+        334
+      ],
+      "sheet": "45.webp"
+    },
+    {
+      "id": 46,
+      "master": "伊甸恋4K.png",
+      "name": "伊甸恋",
+      "body": "46-base.webp",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        903,
+        350,
+        359,
+        339
+      ],
+      "sheet": "46.webp"
+    },
+    {
+      "id": 47,
+      "master": "伊甸恋学生时代4K.png",
+      "name": "伊甸恋（学生时代）",
+      "body": "47-base.webp",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        903,
+        212,
+        306,
+        291
+      ],
+      "sheet": "47.webp"
+    },
+    {
+      "id": 48,
+      "master": "卡莉4K.png",
+      "name": "卡莉",
+      "body": "48-base.webp",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        818,
+        249,
+        313,
+        306
+      ],
+      "sheet": "48.webp"
+    },
+    {
+      "id": 49,
+      "master": "天王寺响4K.png",
+      "name": "天王寺响",
+      "body": "49-base.webp",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        928,
+        284,
+        328,
+        302
+      ],
+      "sheet": "49.webp"
+    },
+    {
+      "id": 50,
+      "master": "天王寺悠4K.png",
+      "name": "天王寺悠",
+      "body": "50-base.webp",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        865,
+        201,
+        341,
+        324
+      ],
+      "sheet": "50.webp"
+    },
+    {
+      "id": 51,
+      "master": "天王寺悠新4K.png",
+      "name": "天王寺悠（新版）",
+      "body": "51-base.webp",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        890,
+        185,
+        365,
+        360
+      ],
+      "sheet": "51.webp"
+    },
+    {
+      "id": 52,
+      "master": "天王寺朋香4K.png",
+      "name": "天王寺朋香",
+      "body": "52-base.webp",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        913,
+        248,
+        348,
+        310
+      ],
+      "sheet": "52.webp"
+    },
+    {
+      "id": 53,
+      "master": "威玛希娜4K.png",
+      "name": "威玛希娜",
+      "body": "威玛西娜4K.png",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        895,
+        249,
+        227,
+        279
+      ],
+      "sheet": "53.webp"
+    },
+    {
+      "id": 54,
+      "master": "小夜月静夜4K.png",
+      "name": "小夜月静夜",
+      "body": "小夜月静夜4K.png",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        908,
+        280,
+        400,
+        369
+      ],
+      "sheet": "54.webp"
+    },
+    {
+      "id": 55,
+      "master": "左翔羽4K.png",
+      "name": "左翔羽",
+      "body": "左翔羽4K.png",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        863,
+        335,
+        393,
+        351
+      ],
+      "sheet": "55.webp"
+    },
+    {
+      "id": 56,
+      "master": "康娜4K.png",
+      "name": "康娜",
+      "body": "56-base.webp",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        988,
+        336,
+        203,
+        304
+      ],
+      "sheet": "56.webp"
+    },
+    {
+      "id": 57,
+      "master": "极其猫4K.png",
+      "name": "极其猫",
+      "body": null,
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": null,
+      "sheet": "57.webp"
+    },
+    {
+      "id": 58,
+      "master": "格里芬·斯通4K.png",
+      "name": "格里芬·斯通",
+      "body": "58-base.webp",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        814,
+        164,
+        339,
+        334
+      ],
+      "sheet": "58.webp"
+    },
+    {
+      "id": 59,
+      "master": "欧鲸鲸4K.png",
+      "name": "欧鲸鲸",
+      "body": "欧鲸鲸4K.png",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        845,
+        333,
+        384,
+        348
+      ],
+      "sheet": "59.webp"
+    },
+    {
+      "id": 60,
+      "master": "江口虎子4K.png",
+      "name": "江口虎子",
+      "body": null,
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": null,
+      "sheet": "60.webp"
+    },
+    {
+      "id": 61,
+      "master": "清水未央4K.png",
+      "name": "清水未央",
+      "body": null,
+      "size": [
+        1792,
+        3840
+      ],
+      "frame": null,
+      "sheet": "61.webp"
+    },
+    {
+      "id": 62,
+      "master": "白川千春4K.png",
+      "name": "白川千春",
+      "body": "白川千春4K.png",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        816,
+        371,
+        406,
+        364
+      ],
+      "sheet": "62.webp"
+    },
+    {
+      "id": 63,
+      "master": "艾莲2K.png",
+      "name": "艾莲",
+      "body": "63-base.webp",
+      "size": [
+        1440,
+        2560
+      ],
+      "frame": [
+        692,
+        211,
+        224,
+        211
+      ],
+      "sheet": "63.webp"
+    },
+    {
+      "id": 64,
+      "master": "莉音4K.png",
+      "name": "莉音",
+      "body": "64-base.webp",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        946,
+        243,
+        336,
+        306
+      ],
+      "sheet": "64.webp"
+    },
+    {
+      "id": 65,
+      "master": "蕾米莉亚4K.png",
+      "name": "蕾米莉亚双人图 · 前景",
+      "body": "蕾米莉亚4K.png",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        597,
+        989,
+        315,
+        294
+      ],
+      "sheet": "65.webp"
+    },
+    {
+      "id": 66,
+      "master": "阿塔妮丝4K.png",
+      "name": "阿塔妮丝",
+      "body": "66-base.webp",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        866,
+        672,
+        292,
+        281
+      ],
+      "sheet": "66.webp"
+    },
+    {
+      "id": 68,
+      "master": "魔装影姬.png",
+      "name": "魔装影姬",
+      "body": null,
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": null,
+      "sheet": "68.webp"
+    },
+    {
+      "id": 69,
+      "master": "黑法老奈亚拉托提普4K.png",
+      "name": "黑法老奈亚拉托提普",
+      "body": "69-base.webp",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        750,
+        109,
+        372,
+        347
+      ],
+      "sheet": "69.webp"
+    },
+    {
+      "id": 70,
+      "master": "蕾米莉亚4K.png",
+      "name": "蕾米莉亚双人图 · 后景",
+      "body": "蕾米莉亚4K.png",
+      "size": [
+        2160,
+        3840
+      ],
+      "frame": [
+        1319,
+        509,
+        296,
+        280
+      ],
+      "sheet": "70.webp"
+    }
+  ]
+}
