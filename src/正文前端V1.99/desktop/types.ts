@@ -9,6 +9,7 @@ export type PortraitPreviewSide = 'user' | 'npc';
 export interface PortraitPreview {
   src: string;
   label: string;
+  line?: import('../types/narrative').DialogueSegment | null;
 }
 
 export interface CharacterDetailStatItem {

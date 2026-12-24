@@ -24,6 +24,10 @@ function resolvePortraitAssetBaseUrl() {
 const fullbodyPortraitAssetBaseUrl = resolvePortraitAssetBaseUrl();
 
 export function resolveFullbodyAssetUrl(fileName: string) {
+  // Match the admission portrait. The legacy unversioned PNG is a different illustration.
+  if (fileName === '小夜月静夜.png') {
+    return 'https://raw.githubusercontent.com/enterprise20020924-web/-/b986c8449c92926f4c2e1829b8024d7481e3f27f/llm1/全身立绘/小夜月静夜4K.png';
+  }
   try {
     return new URL(fileName, fullbodyPortraitAssetBaseUrl).href;
   } catch {
@@ -41,13 +45,18 @@ const FULLBODY_PORTRAIT_META: Array<
     affiliation: '学生会',
   },
   { fileName: '小夜月静夜.png', names: ['小夜月静夜', '小夜月', '静夜'] },
+  {
+    fileName: '小夜月静夜_魔装影姬.png',
+    displayName: '魔装影姬塞蕾娜克西娅',
+    names: ['魔装影姬塞蕾娜克西娅', '小夜月静夜_魔装影姬', '塞蕾娜克西娅'],
+  },
   { fileName: '上杉亚衣4K.png', names: ['上杉亚衣', '上杉', '亚衣'], affiliation: '独立' },
   { fileName: '中岛诗织.png', names: ['中岛诗织', '中岛', '诗织'], affiliation: '研究会' },
   { fileName: '九条凛音.png', names: ['九条凛音', '九条', '凛音'], affiliation: '独立' },
   { fileName: '云溪.png', names: ['云溪'], affiliation: '玉台仙苑 (世界排名第一)' },
   { fileName: '伊丽莎白夜羽.png', names: ['伊丽莎白夜羽', '伊丽莎白', '夜羽'], affiliation: '地下联盟' },
   { fileName: '伊尼亚德瓦卢瓦.png', names: ['伊尼亚德瓦卢瓦', '伊尼亚', '德瓦卢瓦'], affiliation: '独立' },
-  { fileName: '伊甸芙宁.png', names: ['伊甸芙宁', '伊甸', '芙宁'] },
+  { fileName: '伊甸芙宁4K.png', names: ['伊甸芙宁', '伊甸', '芙宁'] },
   { fileName: '伊莎贝拉.png', names: ['伊莎贝拉'], affiliation: '瓦莱里乌斯皇家学院 (世界排名第三)' },
   { fileName: '伽拉娜.png', names: ['伽拉娜'], affiliation: '艺术社 雕塑部' },
   { fileName: '佐藤幸子.png', names: ['佐藤幸子', '佐藤', '幸子'], affiliation: '独立' },
@@ -66,6 +75,7 @@ const FULLBODY_PORTRAIT_META: Array<
     affiliation: '瓦莱里乌斯皇家学院 (世界排名第三) → 天海学园交换生(转学后)',
   },
   { fileName: '天宫院抚子.png', names: ['天宫院抚子', '天宫院', '抚子'], affiliation: '独立' },
+  { fileName: '威玛西娜4K.png', displayName: '威玛西娜', names: ['威玛西娜', '威玛希娜', '白獒'] },
   { fileName: '女主.png', names: ['女主'] },
   { fileName: '如月诗乃.png', names: ['如月诗乃', '如月', '诗乃'], affiliation: '学生服务中心' },
   { fileName: '娜塔莎斯迈尔.png', names: ['娜塔莎斯迈尔', '娜塔莎', '斯迈尔'], affiliation: '独立' },
@@ -100,7 +110,7 @@ const FULLBODY_PORTRAIT_META: Array<
   { fileName: '樱岛麻衣.png', names: ['樱岛麻衣', '樱岛', '麻衣'], affiliation: '地下联盟' },
   { fileName: '沐芯兰.png', names: ['沐芯兰', '茉莉'], affiliation: '独立' },
   { fileName: '潘多拉小姐.png', names: ['潘多拉小姐', '潘多拉'], affiliation: '地下联盟' },
-  { fileName: '爱丽丝.png', names: ['爱丽丝', '爱丽丝温特'], affiliation: '学生会' },
+  { fileName: '新版爱丽丝4k.png', names: ['爱丽丝', '爱丽丝温特'], affiliation: '学生会' },
   { fileName: '特蕾莎.png', names: ['特蕾莎'], affiliation: '聖·塞拉芬娜修道院 (教会附属)' },
   { fileName: '犬饲真子.png', names: ['犬饲真子', '犬饲', '真子'], affiliation: '独立' },
   { fileName: '猫宫宁宁.png', names: ['猫宫宁宁', '猫宫', '宁宁'], affiliation: '独立' },
@@ -116,7 +126,7 @@ const FULLBODY_PORTRAIT_META: Array<
   { fileName: '索亚伊万诺娃.png', names: ['索亚伊万诺娃', '索亚', '伊万诺娃'], affiliation: '独立' },
   { fileName: '索菲亚.png', names: ['索菲亚'], affiliation: '教师' },
   { fileName: '绫濑川.png', names: ['绫濑川'], affiliation: '教师' },
-  { fileName: '维多利亚戈德温.png', names: ['维多利亚戈德温', '维多利亚', '戈德温'], affiliation: '女权协会 调教部长' },
+  { fileName: '维多利亚·戈德温4K.png', names: ['维多利亚戈德温', '维多利亚', '戈德温'], affiliation: '女权协会 调教部长' },
   { fileName: '维斯伊尔.png', names: ['维斯伊尔'] },
   { fileName: '缪斯.png', names: ['缪斯'], affiliation: '艺术社 声乐部' },
   { fileName: '美咲绫.png', names: ['美咲绫'], affiliation: '独立' },
@@ -153,7 +163,7 @@ const FULLBODY_PORTRAIT_META: Array<
   { fileName: '零.png', names: ['零'], affiliation: '独立' },
   { fileName: '露娜拉克缇丝.png', names: ['露娜拉克缇丝', '露娜', '拉克缇丝'], affiliation: '地下联盟' },
   { fileName: '露美.png', names: ['露美'], affiliation: '艺术社 摄影部' },
-  { fileName: '青鸢.png', names: ['青鸢'], affiliation: '玉台仙苑 (世界排名第一)' },
+  { fileName: '青鸢.png', names: ['青鸢', '青鸾'], affiliation: '玉台仙苑 (世界排名第一)' },
   { fileName: '风.png', names: ['风'], affiliation: '雌堕会 核心成员' },
   { fileName: '风音.png', names: ['风音'], affiliation: '独立' },
   { fileName: '鬼巫女椿.png', names: ['鬼巫女椿'] },

@@ -1,12 +1,18 @@
 <template>
   <div class="cg-page">
-    <SkylinkModuleHeader
-      code="10"
-      label="MEMORY ARCHIVE"
-      title="记忆档案馆"
-      description="把学园里的特别瞬间，逐一珍藏。"
-      icon="fas fa-layer-group"
-    />
+    <svg v-if="isDocked" class="shittim-frame-defs" width="0" height="0" aria-hidden="true">
+      <defs>
+        <path :id="frameUid + '-corner'" d="M2 16V6l4-4h10M5 15V8l3-3h7" fill="none" stroke="currentColor" stroke-width="1.1" vector-effect="non-scaling-stroke" />
+        <g :id="frameUid + '-lock'" fill="none" stroke="currentColor" stroke-linejoin="round">
+          <path d="M8.5 11V8a5.5 5.5 0 0 1 11 0v3" stroke-width="1.6" />
+          <path d="M6 11h16v10l-3 3H6Z" fill="#385781" stroke-width="1.2" />
+          <path d="M14 15v5" stroke-width="2" stroke-linecap="round" /><circle cx="14" cy="15.5" r="1.6" fill="#d6faff" />
+        </g>
+      </defs>
+    </svg>
+    <SkylinkModuleHeader title="记忆档案馆">
+      已收藏 {{ getTotalUnlockedCount }} / {{ getTotalCGCount }}
+    </SkylinkModuleHeader>
     <div class="category-tabs">
       <button
         v-for="category in categories"
@@ -45,19 +51,106 @@
         </div>
       </div>
       <template v-if="currentCategory === 'all'">
-        <div class="section-header main-header">
-          <i class="fas fa-images"></i>
-          <span>全部CG</span>
-          <span class="count-badge">{{ getTotalUnlockedCount }} / {{ getTotalCGCount }}</span>
+        <TerminalSearch v-model="query" hint="按角色名查找" :count="filteredCharactersWithCGs.length" />
+        <div class="cg-filter-toolbar">
+          <label class="unlock-filter-checkbox">
+            <input type="checkbox" v-model="showOnlyUnlocked" />
+            <span class="checkbox-custom"></span>
+            <span class="checkbox-label">仅显示已解锁</span>
+          </label>
+          <div v-if="getTotalUnlockedCount > 0" class="cg-reset-controls">
+            <button
+              v-if="!confirmResetVisible"
+              type="button"
+              class="cg-reset-btn"
+              @click="confirmResetVisible = true"
+            >
+              <svg class="cg-reset-plate" viewBox="0 0 112 28" preserveAspectRatio="none" aria-hidden="true">
+                <polygon
+                  points="7,1 111,1 105,27 1,27"
+                  fill="var(--cg-reset-fill)"
+                  stroke="var(--cg-reset-stroke)"
+                  stroke-width="1.2"
+                  vector-effect="non-scaling-stroke"
+                />
+              </svg>
+              <svg class="cg-reset-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path
+                  d="M2.5 4.2h11M5.8 4.2V2.9c0-.5.4-.9.9-.9h2.6c.5 0 .9.4.9.9v1.3M4.2 4.2l.7 9.1c.1.6.5 1 1.1 1h4c.6 0 1-.4 1.1-1l.7-9.1M6.8 6.8v4.6M9.2 6.8v4.6"
+                  stroke="currentColor"
+                  stroke-width="1.35"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <span class="cg-reset-label">清空图鉴</span>
+            </button>
+            <div v-else class="cg-reset-confirm-bar">
+              <svg class="cg-reset-plate" viewBox="0 0 280 34" preserveAspectRatio="none" aria-hidden="true">
+                <polygon
+                  points="8,1 279,1 272,33 1,33"
+                  fill="var(--cg-reset-bar-fill)"
+                  stroke="var(--cg-reset-stroke)"
+                  stroke-width="1.2"
+                  vector-effect="non-scaling-stroke"
+                />
+              </svg>
+              <svg class="cg-reset-alert-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path
+                  d="M8 2.1 14.2 13a.8.8 0 0 1-.7 1.2H2.5a.8.8 0 0 1-.7-1.2L8 2.1Z"
+                  stroke="currentColor"
+                  stroke-width="1.35"
+                  stroke-linejoin="round"
+                />
+                <path d="M8 6.1v3.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+                <circle cx="8" cy="11.6" r="0.85" fill="currentColor" />
+              </svg>
+              <span class="cg-reset-confirm-text">清空本角色卡全部 CG 记录？</span>
+              <button
+                type="button"
+                class="cg-reset-confirm-btn"
+                :disabled="resettingCGs"
+                @click="handleConfirmResetAllCGs"
+              >
+                <svg class="cg-reset-plate" viewBox="0 0 76 24" preserveAspectRatio="none" aria-hidden="true">
+                  <polygon
+                    points="5,1 75,1 71,23 1,23"
+                    fill="var(--cg-reset-danger-fill)"
+                    stroke="var(--cg-reset-danger-stroke)"
+                    stroke-width="1.1"
+                    vector-effect="non-scaling-stroke"
+                  />
+                </svg>
+                <span class="cg-reset-label">{{ resettingCGs ? '清空中...' : '确认清空' }}</span>
+              </button>
+              <button
+                type="button"
+                class="cg-reset-cancel-btn"
+                :disabled="resettingCGs"
+                @click="confirmResetVisible = false"
+              >
+                <svg class="cg-reset-plate" viewBox="0 0 56 24" preserveAspectRatio="none" aria-hidden="true">
+                  <polygon
+                    points="5,1 55,1 51,23 1,23"
+                    fill="var(--cg-reset-cancel-fill)"
+                    stroke="var(--cg-reset-cancel-stroke)"
+                    stroke-width="1.1"
+                    vector-effect="non-scaling-stroke"
+                  />
+                </svg>
+                <span class="cg-reset-label">取消</span>
+              </button>
+            </div>
+          </div>
         </div>
-        <label class="unlock-filter-checkbox">
-          <input type="checkbox" v-model="showOnlyUnlocked" />
-          <span class="checkbox-custom"></span>
-          <span class="checkbox-label">仅显示已解锁</span>
-        </label>
 
+        <p v-if="!filteredCharactersWithCGs.length" class="album-empty">
+          {{ query ? '没有匹配的角色' : '还没有收藏的画面' }}
+        </p>
         <div v-for="char in filteredCharactersWithCGs" :key="char" class="character-section">
-          <div class="character-section-header" @click="toggleCharacterCollapse(char)">
+          <div class="character-section-header" role="button" tabindex="0" :aria-expanded="!isCharacterCollapsed(char)"
+            @keydown.enter.prevent="toggleCharacterCollapse(char)" @keydown.space.prevent="toggleCharacterCollapse(char)"
+            @click="toggleCharacterCollapse(char)">
             <div class="char-avatar-small">
               <img :src="getAvatarUrl(char)" :alt="char" @error="handleImageError($event)" class="avatar-img" />
             </div>
@@ -65,32 +158,38 @@
             <span class="count-badge">{{ getCharacterUnlockCount(char) }} / {{ getCharacterCGCount(char) }}</span>
             <i class="fas collapse-icon" :class="isCharacterCollapsed(char) ? 'fa-chevron-down' : 'fa-chevron-up'"></i>
           </div>
-          <div class="cg-grid" v-show="!isCharacterCollapsed(char)">
+          <div v-if="!isCharacterCollapsed(char)" class="cg-grid">
             <div
               v-for="cg in getCharacterCGs(char)"
-              :key="cg.id + '-' + cg.imageIndex"
+              :key="getCGSlotKey(cg.genderKey, cg.resultKey, cg.id, cg.imageIndex)"
               class="cg-item"
               :class="{
-                locked: !isCGImageUnlocked(cg.characterName, cg.id, cg.imageIndex),
-                unlocked: isCGImageUnlocked(cg.characterName, cg.id, cg.imageIndex),
+                locked: !isCGImageUnlocked(cg),
+                unlocked: isCGImageUnlocked(cg),
               }"
               @click="handleCGImageClick(cg)"
             >
               <div class="cg-thumbnail">
                 <img
-                  v-if="isCGImageUnlocked(cg.characterName, cg.id, cg.imageIndex)"
+                  v-if="isCGImageUnlocked(cg)"
                   :src="getCGImageUrl(cg)"
                   :alt="cg.name"
                   @error="handleCGImageError($event)"
                   class="cg-img"
                 />
                 <div v-else class="locked-overlay">
-                  <i class="fas fa-lock"></i>
+                  <svg v-if="isDocked" class="shittim-photo-lock" viewBox="0 0 28 28" aria-hidden="true"><use :href="'#' + frameUid + '-lock'" /></svg>
+                  <i v-else class="fas fa-lock"></i>
                 </div>
+                <template v-if="isDocked">
+                  <svg v-for="corner in frameCorners" :key="corner" class="shittim-photo-corner" :class="corner" viewBox="0 0 18 18" aria-hidden="true">
+                    <use :href="'#' + frameUid + '-corner'" />
+                  </svg>
+                </template>
               </div>
               <div class="cg-info">
                 <span class="cg-name">{{
-                  isCGImageUnlocked(cg.characterName, cg.id, cg.imageIndex) ? cg.name : '???'
+                  isCGImageUnlocked(cg) ? cg.name : '???'
                 }}</span>
               </div>
             </div>
@@ -103,39 +202,131 @@
           <span>{{ getCategoryLabel(currentCategory) }}</span>
           <span class="count-badge">{{ getFilteredUnlockedCount }} / {{ getCategoryTotalCount }}</span>
         </div>
-        <label class="unlock-filter-checkbox">
-          <input type="checkbox" v-model="showOnlyUnlocked" />
-          <span class="checkbox-custom"></span>
-          <span class="checkbox-label">仅显示已解锁</span>
-        </label>
+        <div class="cg-filter-toolbar">
+          <label class="unlock-filter-checkbox">
+            <input type="checkbox" v-model="showOnlyUnlocked" />
+            <span class="checkbox-custom"></span>
+            <span class="checkbox-label">仅显示已解锁</span>
+          </label>
+          <div v-if="getTotalUnlockedCount > 0" class="cg-reset-controls">
+            <button
+              v-if="!confirmResetVisible"
+              type="button"
+              class="cg-reset-btn"
+              @click="confirmResetVisible = true"
+            >
+              <svg class="cg-reset-plate" viewBox="0 0 112 28" preserveAspectRatio="none" aria-hidden="true">
+                <polygon
+                  points="7,1 111,1 105,27 1,27"
+                  fill="var(--cg-reset-fill)"
+                  stroke="var(--cg-reset-stroke)"
+                  stroke-width="1.2"
+                  vector-effect="non-scaling-stroke"
+                />
+              </svg>
+              <svg class="cg-reset-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path
+                  d="M2.5 4.2h11M5.8 4.2V2.9c0-.5.4-.9.9-.9h2.6c.5 0 .9.4.9.9v1.3M4.2 4.2l.7 9.1c.1.6.5 1 1.1 1h4c.6 0 1-.4 1.1-1l.7-9.1M6.8 6.8v4.6M9.2 6.8v4.6"
+                  stroke="currentColor"
+                  stroke-width="1.35"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <span class="cg-reset-label">清空图鉴</span>
+            </button>
+            <div v-else class="cg-reset-confirm-bar">
+              <svg class="cg-reset-plate" viewBox="0 0 280 34" preserveAspectRatio="none" aria-hidden="true">
+                <polygon
+                  points="8,1 279,1 272,33 1,33"
+                  fill="var(--cg-reset-bar-fill)"
+                  stroke="var(--cg-reset-stroke)"
+                  stroke-width="1.2"
+                  vector-effect="non-scaling-stroke"
+                />
+              </svg>
+              <svg class="cg-reset-alert-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path
+                  d="M8 2.1 14.2 13a.8.8 0 0 1-.7 1.2H2.5a.8.8 0 0 1-.7-1.2L8 2.1Z"
+                  stroke="currentColor"
+                  stroke-width="1.35"
+                  stroke-linejoin="round"
+                />
+                <path d="M8 6.1v3.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+                <circle cx="8" cy="11.6" r="0.85" fill="currentColor" />
+              </svg>
+              <span class="cg-reset-confirm-text">清空本角色卡全部 CG 记录？</span>
+              <button
+                type="button"
+                class="cg-reset-confirm-btn"
+                :disabled="resettingCGs"
+                @click="handleConfirmResetAllCGs"
+              >
+                <svg class="cg-reset-plate" viewBox="0 0 76 24" preserveAspectRatio="none" aria-hidden="true">
+                  <polygon
+                    points="5,1 75,1 71,23 1,23"
+                    fill="var(--cg-reset-danger-fill)"
+                    stroke="var(--cg-reset-danger-stroke)"
+                    stroke-width="1.1"
+                    vector-effect="non-scaling-stroke"
+                  />
+                </svg>
+                <span class="cg-reset-label">{{ resettingCGs ? '清空中...' : '确认清空' }}</span>
+              </button>
+              <button
+                type="button"
+                class="cg-reset-cancel-btn"
+                :disabled="resettingCGs"
+                @click="confirmResetVisible = false"
+              >
+                <svg class="cg-reset-plate" viewBox="0 0 56 24" preserveAspectRatio="none" aria-hidden="true">
+                  <polygon
+                    points="5,1 55,1 51,23 1,23"
+                    fill="var(--cg-reset-cancel-fill)"
+                    stroke="var(--cg-reset-cancel-stroke)"
+                    stroke-width="1.1"
+                    vector-effect="non-scaling-stroke"
+                  />
+                </svg>
+                <span class="cg-reset-label">取消</span>
+              </button>
+            </div>
+          </div>
+        </div>
 
         <div class="section" v-if="filteredCGImages.length > 0">
           <div class="cg-grid">
             <div
               v-for="cg in filteredCGImages"
-              :key="cg.id + '-' + cg.imageIndex"
+              :key="getCGSlotKey(cg.genderKey, cg.resultKey, cg.id, cg.imageIndex)"
               class="cg-item"
               :class="{
-                locked: !isCGImageUnlocked(cg.characterName, cg.id, cg.imageIndex),
-                unlocked: isCGImageUnlocked(cg.characterName, cg.id, cg.imageIndex),
+                locked: !isCGImageUnlocked(cg),
+                unlocked: isCGImageUnlocked(cg),
               }"
               @click="handleCGImageClick(cg)"
             >
               <div class="cg-thumbnail">
                 <img
-                  v-if="isCGImageUnlocked(cg.characterName, cg.id, cg.imageIndex)"
+                  v-if="isCGImageUnlocked(cg)"
                   :src="getCGImageUrl(cg)"
                   :alt="cg.name"
                   @error="handleCGImageError($event)"
                   class="cg-img"
                 />
                 <div v-else class="locked-overlay">
-                  <i class="fas fa-lock"></i>
+                  <svg v-if="isDocked" class="shittim-photo-lock" viewBox="0 0 28 28" aria-hidden="true"><use :href="'#' + frameUid + '-lock'" /></svg>
+                  <i v-else class="fas fa-lock"></i>
                 </div>
+                <template v-if="isDocked">
+                  <svg v-for="corner in frameCorners" :key="corner" class="shittim-photo-corner" :class="corner" viewBox="0 0 18 18" aria-hidden="true">
+                    <use :href="'#' + frameUid + '-corner'" />
+                  </svg>
+                </template>
               </div>
               <div class="cg-info">
                 <span class="cg-name">{{
-                  isCGImageUnlocked(cg.characterName, cg.id, cg.imageIndex) ? cg.name : '???'
+                  isCGImageUnlocked(cg) ? cg.name : '???'
                 }}</span>
               </div>
             </div>
@@ -191,22 +382,33 @@
 </template>
 
 <script setup lang="ts">
+import { useShittimDockedContext } from '../shittim-ui/shittimContext';
 import SkylinkModuleHeader from '../../../shared/SkylinkModuleHeader.vue';
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import TerminalSearch from '../TerminalSearch.vue';
+import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue';
 import {
+  clearAllCGUnlockRecords,
   getAllUnlockedCGKeysByCharacter,
   getCGCharacterName,
-  getCGImageKey,
+  getCGSlotKey,
+  isCGSlotUnlocked,
   unlockCharacterCGKey,
+  type CGGenderKey,
+  type CGResultKey,
 } from '../../../shared/cgUnlockStore';
 import { CG_CONFIGS, type CGEvent } from '../../../战斗界面/data/cgConfig';
 import { getNormalAvatarUrl } from '../../phone/backstreetAvatarSettings';
 
+const { isDocked, triggerPulse } = useShittimDockedContext();
+const frameUid = 'shittim-frame-' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
+const frameCorners = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
 const unlockedCGsByCharacter = ref<Record<string, Set<string>>>({});
 
 const collapsedCharacters = ref<Set<string>>(new Set());
 
 const showOnlyUnlocked = ref(false);
+const confirmResetVisible = ref(false);
+const resettingCGs = ref(false);
 
 function isCharacterCollapsed(characterName: string): boolean {
   return collapsedCharacters.value.has(characterName);
@@ -229,6 +431,7 @@ const categories = [
 ];
 
 const currentCategory = ref('all');
+watch(currentCategory, () => triggerPulse('cyan'));
 const selectedCharacter = ref<string | null>(null);
 const modalCG = ref<FlattenedCGImage | null>(null);
 
@@ -281,21 +484,18 @@ const availableCharacters = computed(() => {
   return Array.from(chars).sort();
 });
 
+const query = ref('');
 const filteredCharactersWithCGs = computed(() => {
-  if (!showOnlyUnlocked.value) {
-    return availableCharacters.value;
-  }
-  return availableCharacters.value.filter(char => {
-    return allCGImages.value.some(
-      cg => cg.characterName === char && isCGImageUnlocked(cg.characterName, cg.id, cg.imageIndex),
-    );
-  });
+  const name = query.value.trim().toLowerCase();
+  return availableCharacters.value.filter(char => char.toLowerCase().includes(name) && (
+    !showOnlyUnlocked.value || allCGImages.value.some(cg => cg.characterName === char && isCGImageUnlocked(cg))
+  ));
 });
 
 function getCharacterCGs(characterName: string): FlattenedCGImage[] {
   let cgs = allCGImages.value.filter(cg => cg.characterName === characterName);
   if (showOnlyUnlocked.value) {
-    cgs = cgs.filter(cg => isCGImageUnlocked(cg.characterName, cg.id, cg.imageIndex));
+    cgs = cgs.filter(cg => isCGImageUnlocked(cg));
   }
   return cgs;
 }
@@ -322,7 +522,7 @@ const getCategoryTotalCount = computed(() => {
 const getTotalCGCount = computed(() => allCGImages.value.length);
 
 const getTotalUnlockedCount = computed(() => {
-  return allCGImages.value.filter(cg => isCGImageUnlocked(cg.characterName, cg.id, cg.imageIndex)).length;
+  return allCGImages.value.filter(cg => isCGImageUnlocked(cg)).length;
 });
 
 const filteredCGImages = computed(() => {
@@ -338,14 +538,14 @@ const filteredCGImages = computed(() => {
   }
 
   if (showOnlyUnlocked.value) {
-    result = result.filter(cg => isCGImageUnlocked(cg.characterName, cg.id, cg.imageIndex));
+    result = result.filter(cg => isCGImageUnlocked(cg));
   }
 
   return result;
 });
 
 const getFilteredUnlockedCount = computed(() => {
-  return filteredCGImages.value.filter(cg => isCGImageUnlocked(cg.characterName, cg.id, cg.imageIndex)).length;
+  return filteredCGImages.value.filter(cg => isCGImageUnlocked(cg)).length;
 });
 
 const detailCGList = computed<FlattenedCGImage[]>(() => {
@@ -356,12 +556,19 @@ const detailCGList = computed<FlattenedCGImage[]>(() => {
       ? allCGImages.value.filter(cg => cg.characterName === modalCG.value?.characterName)
       : filteredCGImages.value;
 
-  return sourceList.filter(cg => isCGImageUnlocked(cg.characterName, cg.id, cg.imageIndex));
+  return sourceList.filter(cg => isCGImageUnlocked(cg));
 });
 
 const detailCGIndex = computed(() => {
   if (!modalCG.value) return -1;
-  return detailCGList.value.findIndex(cg => cg.id === modalCG.value?.id && cg.imageIndex === modalCG.value?.imageIndex);
+  return detailCGList.value.findIndex(
+    cg =>
+      cg.characterName === modalCG.value?.characterName &&
+      cg.genderKey === modalCG.value?.genderKey &&
+      cg.resultKey === modalCG.value?.resultKey &&
+      cg.id === modalCG.value?.id &&
+      cg.imageIndex === modalCG.value?.imageIndex,
+  );
 });
 
 const canShowPreviousCG = computed(() => detailCGIndex.value > 0);
@@ -375,27 +582,49 @@ async function loadUnlockedCGs() {
   console.info('[CG页面] 加载已解锁CG数量:', getTotalUnlockedCount.value);
 }
 
-async function unlockCGImage(characterName: string, cgId: string, imageIndex: number) {
-  const key = getCGImageKey(cgId, imageIndex);
-  const currentKeys = new Set(unlockedCGsByCharacter.value[characterName] ?? []);
+async function handleConfirmResetAllCGs() {
+  if (resettingCGs.value) return;
+  resettingCGs.value = true;
+  try {
+    await clearAllCGUnlockRecords();
+    unlockedCGsByCharacter.value = {};
+    modalCG.value = null;
+    confirmResetVisible.value = false;
+    triggerPulse('cyan');
+    if (typeof toastr !== 'undefined') {
+      toastr.success('已清空全部 CG 解锁记录');
+    }
+  } finally {
+    resettingCGs.value = false;
+  }
+}
+
+async function unlockCGImage(cg: FlattenedCGImage) {
+  const key = getCGSlotKey(cg.genderKey, cg.resultKey, cg.id, cg.imageIndex);
+  const currentKeys = new Set(unlockedCGsByCharacter.value[cg.characterName] ?? []);
 
   if (!currentKeys.has(key)) {
     currentKeys.add(key);
     unlockedCGsByCharacter.value = {
       ...unlockedCGsByCharacter.value,
-      [characterName]: currentKeys,
+      [cg.characterName]: currentKeys,
     };
   }
 
-  const unlockedNew = await unlockCharacterCGKey(characterName, key);
+  const unlockedNew = await unlockCharacterCGKey(cg.characterName, key);
   if (unlockedNew) {
-    console.info('[CG页面] 解锁CG图片:', characterName, key);
+    console.info('[CG页面] 解锁CG图片:', cg.characterName, key);
   }
 }
 
-function isCGImageUnlocked(characterName: string, cgId: string, imageIndex: number): boolean {
-  const key = getCGImageKey(cgId, imageIndex);
-  return unlockedCGsByCharacter.value[characterName]?.has(key) ?? false;
+function isCGImageUnlocked(cg: FlattenedCGImage): boolean {
+  return isCGSlotUnlocked(
+    unlockedCGsByCharacter.value[cg.characterName],
+    cg.genderKey,
+    cg.resultKey,
+    cg.id,
+    cg.imageIndex,
+  );
 }
 
 function getCategoryCount(category: string): number {
@@ -412,9 +641,7 @@ function getCategoryLabel(category: string): string {
 }
 
 function getCharacterUnlockCount(characterName: string): number {
-  return allCGImages.value.filter(
-    cg => cg.characterName === characterName && isCGImageUnlocked(cg.characterName, cg.id, cg.imageIndex),
-  ).length;
+  return allCGImages.value.filter(cg => cg.characterName === characterName && isCGImageUnlocked(cg)).length;
 }
 
 function getAvatarUrl(name: string): string {
@@ -467,7 +694,7 @@ function handleModalImageError(event: Event) {
 }
 
 function handleCGImageClick(cg: FlattenedCGImage) {
-  if (!isCGImageUnlocked(cg.characterName, cg.id, cg.imageIndex)) {
+  if (!isCGImageUnlocked(cg)) {
     if (typeof toastr !== 'undefined') {
       toastr.info('该 CG 尚未解锁，请先在战斗中触发对应事件。');
     }
@@ -491,7 +718,13 @@ function closeModal() {
   modalCG.value = null;
 }
 
-async function unlockCGImagesByLookup(cgId: string, imageIndex?: number, characterName?: string) {
+async function unlockCGImagesByLookup(
+  cgId: string,
+  imageIndex?: number,
+  characterName?: string,
+  genderKey?: CGGenderKey,
+  resultKey?: CGResultKey,
+) {
   const targetCharacterName = characterName ? (getCGCharacterName(characterName) ?? characterName) : undefined;
   const eventCGs = allCGImages.value.filter(cg => {
     if (cg.id !== cgId) {
@@ -503,11 +736,17 @@ async function unlockCGImagesByLookup(cgId: string, imageIndex?: number, charact
     if (targetCharacterName && cg.characterName !== targetCharacterName) {
       return false;
     }
+    if (genderKey && cg.genderKey !== genderKey) {
+      return false;
+    }
+    if (resultKey && cg.resultKey !== resultKey) {
+      return false;
+    }
     return true;
   });
 
   for (const cg of eventCGs) {
-    await unlockCGImage(cg.characterName, cg.id, cg.imageIndex);
+    await unlockCGImage(cg);
   }
 }
 
@@ -515,9 +754,11 @@ async function handleCGUnlockEvent(event: CustomEvent) {
   const cgId = event.detail?.cgId;
   const imageIndex = event.detail?.imageIndex;
   const characterName = event.detail?.characterName;
+  const genderKey = event.detail?.genderKey as CGGenderKey | undefined;
+  const resultKey = event.detail?.resultKey as CGResultKey | undefined;
 
   if (cgId !== undefined) {
-    await unlockCGImagesByLookup(cgId, imageIndex, characterName);
+    await unlockCGImagesByLookup(cgId, imageIndex, characterName, genderKey, resultKey);
   }
 }
 
@@ -545,8 +786,13 @@ onMounted(() => {
   window.addEventListener('cg-unlock-records-updated', handleCGUnlockRecordsUpdated);
 
   const globalAny = window as any;
-  globalAny.__cgUnlockImage = (cgId: string, imageIndex?: number, characterName?: string) =>
-    unlockCGImagesByLookup(cgId, imageIndex, characterName);
+  globalAny.__cgUnlockImage = (
+    cgId: string,
+    imageIndex?: number,
+    characterName?: string,
+    genderKey?: CGGenderKey,
+    resultKey?: CGResultKey,
+  ) => unlockCGImagesByLookup(cgId, imageIndex, characterName, genderKey, resultKey);
 });
 
 onUnmounted(() => {
@@ -557,6 +803,15 @@ onUnmounted(() => {
 
 <style scoped lang="scss">
 .cg-page {
+  --cg-reset-fill: rgba(244, 50, 82, 0.09);
+  --cg-reset-hover-fill: rgba(244, 50, 82, 0.18);
+  --cg-reset-bar-fill: rgba(244, 50, 82, 0.1);
+  --cg-reset-stroke: rgba(244, 50, 82, 0.45);
+  --cg-reset-ink: #c71f3f;
+  --cg-reset-danger-fill: #e12647;
+  --cg-reset-danger-stroke: #ff6982;
+  --cg-reset-cancel-fill: rgba(22, 56, 232, 0.08);
+  --cg-reset-cancel-stroke: rgba(128, 150, 180, 0.42);
   padding: 12px 16px;
   overflow-y: auto;
   flex: 1;
@@ -815,11 +1070,20 @@ onUnmounted(() => {
   }
 }
 
+.cg-filter-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
 .unlock-filter-checkbox {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 16px;
+  margin-bottom: 0;
   cursor: pointer;
   user-select: none;
 
@@ -844,8 +1108,7 @@ onUnmounted(() => {
       width: 10px;
       height: 6px;
       border: 2px solid transparent;
-      border-top: none;
-      border-right: none;
+      border-width: 0 0 2px 2px;
       transform: rotate(-45deg) translateY(-1px);
       opacity: 0;
       transition: opacity 0.2s ease;
@@ -1168,6 +1431,113 @@ onUnmounted(() => {
     background: linear-gradient(135deg, rgba(236, 72, 153, 0.28), rgba(168, 85, 247, 0.28));
     border-color: rgba(236, 72, 153, 0.32);
   }
+}
+
+.cg-reset-controls {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.cg-reset-plate {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.cg-reset-label {
+  position: relative;
+  z-index: 1;
+}
+
+.cg-reset-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 13px;
+  border: 0;
+  background: transparent;
+  color: var(--cg-reset-ink);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.18s ease, transform 0.16s ease;
+
+  &:hover {
+    --cg-reset-fill: var(--cg-reset-hover-fill);
+    transform: translateY(-1px);
+  }
+}
+
+.cg-reset-icon,
+.cg-reset-alert-icon {
+  position: relative;
+  z-index: 1;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.cg-reset-confirm-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 12px;
+  color: var(--sk-ink);
+  font-size: 12px;
+}
+
+.cg-reset-alert-icon {
+  color: var(--cg-reset-ink);
+}
+
+.cg-reset-confirm-text {
+  position: relative;
+  z-index: 1;
+  font-weight: 600;
+}
+
+.cg-reset-confirm-btn,
+.cg-reset-cancel-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 11px;
+  border: 0;
+  background: transparent;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.16s ease;
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.cg-reset-confirm-btn {
+  color: #ffffff;
+}
+
+.cg-reset-cancel-btn {
+  color: var(--sk-ink);
+}
+
+:global(.theme-midnight .cg-page) {
+  --cg-reset-fill: rgba(244, 50, 82, 0.18);
+  --cg-reset-hover-fill: rgba(244, 50, 82, 0.3);
+  --cg-reset-bar-fill: rgba(244, 50, 82, 0.22);
+  --cg-reset-stroke: rgba(255, 108, 134, 0.56);
+  --cg-reset-ink: #ff9cb0;
+  --cg-reset-cancel-fill: rgba(255, 255, 255, 0.1);
+  --cg-reset-cancel-stroke: rgba(152, 200, 255, 0.38);
 }
 
 @media (max-width: 640px) {

@@ -1,232 +1,504 @@
-/* 保留性斗开场的蓝色与缓动；地图册正面展开，背景平稳淡出。 */
 .amami-map-entrance {
-  --atlas-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --atlas-open-duration: 700ms;
-  --atlas-open-delay: 220ms;
   position: absolute;
   inset: 0;
   z-index: 30;
+  container: amami-entrance / size;
   isolation: isolate;
   overflow: hidden;
-  container: campus-atlas / inline-size;
+  outline: none;
   color: #fff;
-  font-family: 'Bahnschrift', 'Microsoft YaHei', sans-serif;
+  font:
+    14px/1.4 'Microsoft YaHei UI',
+    'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
+  user-select: none;
 }
-.amami-map-entrance.is-warm {
-  --atlas-open-duration: 430ms;
-  --atlas-open-delay: 100ms;
-}
-.amami-atlas-backdrop {
-  position: absolute;
-  inset: -1px;
-  background: radial-gradient(ellipse at 50% 42%, #0c4770 0, #082e53 44%, #041a37 100%);
-}
-.amami-atlas-backdrop::after {
-  content: '';
-  position: absolute;
-  inset: 24px;
-  border-top: 1px solid #c2ddea12;
-  border-bottom: 1px solid #c2ddea12;
+.amami-map-entrance.is-tearing {
   pointer-events: none;
 }
-.amami-atlas-center {
+.amami-map-entrance.is-3d {
+  background: transparent;
+}
+.amami-map-entrance .chart-name {
+  position:absolute;
+  left:0; bottom:7%;
+  width:clamp(240px,44cqw,665px);
+  aspect-ratio:540/203;
+  pointer-events:none;
+  transition:translate .22s ease-in,opacity .22s ease-in;
+}
+.amami-map-entrance.is-tearing .chart-name {
+  translate:-66% 30%;
+  opacity:0;
+}
+.chart-name > svg { position:absolute;inset:0;width:100%;height:100%; }
+.chart-name strong {
+  position:absolute; left:7%; bottom:27%;
+  font:1000 clamp(35px,6.36cqw,96px)/1.05 var(--font-body);
+  letter-spacing:.016em;
+  color:white;
+  transform:rotate(-9deg) skew(-16deg);
+  text-shadow:.045em .06em #071453,.07em .085em #1851ff;
+}
+.amami-map-entrance.is-3d .corner-actions button {
+  background:#082271;
+  border:none;
+  box-shadow:inset 0 -3px #71fcff;
+  color:white;
+  clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%);
+}
+.amami-map-entrance.is-3d .corner-actions button:hover {background:#57ffff;color:#061451;}
+@media (prefers-reduced-motion:no-preference) {
+  .chart-fin { animation: atlas-fin .36s var(--ease) backwards; }
+  .chart-plane { animation: atlas-takeoff 1.32s var(--ease) both; }
+  .chart-name strong { animation: atlas-title .43s .05s var(--ease) backwards; }
+  @keyframes atlas-fin { from { transform:translateX(-82%); } }
+  @keyframes atlas-title { from { opacity:0;translate:-23% 22%; } }
+  @keyframes atlas-takeoff {
+    from { opacity:0; transform:translate(-331px,144px); }
+    32% { opacity:1; transform:translate(0,0); }
+    69% { transform:translate(15px,-4px); opacity:1; }
+    95%,to { transform:translate(216px,-85px); opacity:0; }
+  }
+}
+.amami-map-entrance-3d {
   position: absolute;
   inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 64px 20px;
-  animation: amami-atlas-arrive 320ms var(--atlas-ease) both;
-}
-.amami-atlas-object {
-  position: relative;
-  flex-shrink: 0;
-  width: clamp(230px, 32cqi, 390px);
-  max-width: 84%;
-  aspect-ratio: 480 / 340;
-  filter: drop-shadow(0 18px 16px #00132966);
-}
-.amami-atlas-pages {
-  display: block;
   width: 100%;
   height: 100%;
-  overflow: visible;
-  transform-origin: 50% 50%;
-  animation: amami-atlas-unfold var(--atlas-open-duration) var(--atlas-open-delay) var(--atlas-ease) both;
+  pointer-events: none;
 }
-.amami-atlas-cover-position {
+.amami-map-entrance .surge,
+.amami-map-entrance .shutter,
+.amami-map-entrance .sights {
   position: absolute;
-  top: 4%;
-  left: 50%;
-  width: 42%;
-  height: 88%;
-  transform: translateX(-50%);
+  inset: 0;
 }
-.amami-atlas-cover {
-  display: block;
+.amami-map-entrance .surge.cyan {
+  background: #62f0ff;
+}
+.amami-map-entrance .surge.ice {
+  background: #effdff;
+}
+.amami-map-entrance .sea {
+  background:
+    linear-gradient(90deg, #d3f7ff13 1px, transparent 1px) center / 48px 48px,
+    linear-gradient(#d3f7ff13 1px, transparent 1px) center / 48px 48px,
+    linear-gradient(
+      116deg,
+      transparent 13%,
+      #c7f8ff10 13% 19%,
+      transparent 19% 77%,
+      #b4faff10 77% 85%,
+      transparent 85%
+    ),
+    linear-gradient(153deg, transparent 50%, #c8f7ff0b 50% 54%, transparent 54%),
+    linear-gradient(118deg, #092c74, #0f5eb5 58%, #1ca4e8);
+}
+.amami-map-entrance .shutter.left {
+  clip-path: polygon(0 0, 63% 0, 37% 100%, 0 100%);
+  --side: -15px;
+  transform: translateX(calc(0% - var(--split)));
+}
+.amami-map-entrance .shutter.right {
+  clip-path: polygon(62.9% 0, 100% 0, 100% 100%, 36.9% 100%);
+  --side: 15px;
+  transform: translateX(var(--split));
+}
+.amami-map-entrance .shutter i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: calc(100cqh + 26cqi);
+  transform: translate(-50%, -50%) rotate(atan2(26cqi, 100cqh));
+  background: #fff;
+  box-shadow:
+    0 0 0 3px #6ef0ff,
+    0 0 20px 5px #33ccff;
+  opacity: var(--edge-light, 0);
+}
+.amami-map-entrance .shutter b {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 16px;
+  height: calc(100cqh + 26cqi);
+  transform: translate(calc(-50% + var(--side)), -50%) rotate(atan2(26cqi, 100cqh));
+  background: repeating-linear-gradient(0deg, transparent 0 9px, #c1faff 9px 10px);
+  mask-image: repeating-linear-gradient(0deg, #fff 0 44px, transparent 44px 132px);
+  opacity: var(--edge-light, 0);
+}
+.amami-map-entrance .strike {
+  position: absolute;
+  left: -35%;
+  top: 50%;
+  width: 170%;
+  height: 8px;
+  background: linear-gradient(0deg, #38d7ff, #9cffff 28%, white 42% 72%, #7cfcff);
+  clip-path: polygon(0 50%, 31% 20%, 66% 0, 100% 50%, 68% 75%, 35% 100%);
+  opacity: var(--blade-light);
+  transform: rotate(-26deg) scaleX(var(--flash));
+}
+.amami-map-entrance .chart {
+  position: absolute;
+  inset: 0;
+  opacity: var(--ink);
+  transform: scale(var(--chart-scale));
+}
+.amami-map-entrance .survey {
+  position: absolute;
+  width: 106%;
+  height: 106%;
+  top: -3%;
+  left: -3%;
+}
+.amami-map-entrance .buildings {
+  stroke: #dcfcff;
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  fill: #a0f9ff0a;
+}
+.amami-map-entrance .buildings path:nth-child(3n + 1) {
+  stroke: #a4f6ff;
+}
+.amami-map-entrance .buildings path:nth-child(3n) {
+  stroke: white;
+}
+.amami-map-entrance .sights {
   width: 100%;
   height: 100%;
-  overflow: visible;
-  transform-origin: 50% 50%;
-  animation: amami-atlas-cover-open var(--atlas-open-duration) var(--atlas-open-delay) ease-out both;
+  opacity: var(--dial-light);
 }
-.amami-atlas-map {
-  animation: amami-atlas-ink 420ms calc(var(--atlas-open-delay) + var(--atlas-open-duration) * 0.5) ease-out both;
+.amami-map-entrance .etched {
+  stroke: #ebfcff;
+  stroke-width: 1.2;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: var(--draw);
 }
-.amami-atlas-center h3 {
-  margin: 12px 0 14px;
-  color: #fff;
-  font-size: clamp(25px, 2.8cqi, 36px);
-  line-height: 1.2;
-  font-weight: 700;
-  letter-spacing: 0.2em;
-  padding-left: 0.2em;
+.amami-map-entrance .facet {
+  fill: #cefbff;
 }
-.amami-atlas-status {
+.amami-map-entrance .rails {
+  stroke-width: 0.85;
+  opacity: 0.14;
+}
+.amami-map-entrance .horizon {
+  stroke-width: 0.85;
+  opacity: 0.73;
+}
+.amami-map-entrance .compass {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(728px, 77cqi, 96cqh);
+  aspect-ratio: 1;
+  opacity: var(--dial-light);
+  transform: translate(-50%, -50%) scale(var(--dial-scale));
+}
+.amami-map-entrance .outerRing {
+  stroke-width: 1.35;
+  stroke-dashoffset: var(--draw);
+}
+.amami-map-entrance .shock {
+  transform-origin: 320px 320px;
+  transform: scale(var(--shock-scale));
+}
+.amami-map-entrance .splinters {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.amami-map-entrance .splinters i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: 5px;
+  background: #ebfcff;
+  clip-path: polygon(0 100%, 20% 0, 100% 0, 74% 100%);
+  transform: translate(var(--x), var(--y)) rotate(-26deg) scaleX(var(--stretch));
+}
+.amami-map-entrance .splinters i:nth-child(even) {
+  background: #6ef0ff;
+  height: 8px;
+}
+.amami-map-entrance .titleArt {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+.amami-map-entrance .titleArt::before {
+  content: '';
+  position: absolute;
+  inset: -12% -7%;
+  background: radial-gradient(ellipse, #106ab1b8, #116bb04a 48%, transparent 73%);
+  opacity: var(--title-light);
+}
+.amami-map-entrance .academy {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
-  min-height: 34px;
-  color: #a4becf;
-  font-size: clamp(12px, 1.1cqi, 15px);
-  line-height: 1.5;
+  gap: 15px;
+  color: #f0feff;
+  font-size: clamp(18px, 1.8cqi, 23px);
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  text-indent: 0.24em;
+  text-shadow: 0 2px 0 #0c559d;
+  opacity: var(--academy-light);
+  transform: translateY(var(--academy-y));
 }
-.amami-atlas-status > i {
+.amami-map-entrance .academy i {
+  width: 55px;
+  height: 1px;
+  background: #fff;
+  position: relative;
+}
+.amami-map-entrance .academy i::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  right: 0;
   width: 5px;
   height: 5px;
-  border-radius: 50%;
-  background: #87e7fa;
-  animation: amami-atlas-wait 950ms ease-in-out infinite alternate;
+  background: #fff;
+  transform: rotate(45deg);
 }
-.amami-map-entrance .amami-atlas-return,
-.amami-atlas-status button {
+.amami-map-entrance .academy i:last-child {
+  transform: rotate(180deg);
+}
+.amami-map-entrance .word {
+  position: relative;
+  margin: 4px 0 -9px;
+  width: 4.90323em;
+  height: 1.29032em;
+  font-size: min(124px, 11cqi, 17cqh);
+  font-weight: 1000;
+  line-height: 1.20968;
+  letter-spacing: 0.035em;
+  text-indent: 0.035em;
+  white-space: nowrap;
+  transform: rotate(-4deg) skewX(-6deg);
+}
+.amami-map-entrance .word span {
+  position: absolute;
+  inset: 0;
+}
+.amami-map-entrance .letter-slice,
+.amami-map-entrance .wordFace {
+  color: white;
+  -webkit-text-stroke: 2px white;
+  paint-order: stroke fill;
+  text-shadow:
+    1px 2px #0a539a,
+    2px 4px #0a539a,
+    3px 6px #0a539a,
+    4px 8px #0a539a,
+    5px 9px #53c1ed;
+}
+.amami-map-entrance .wordFace,
+.amami-map-entrance .word[data-assembled] .letter-slice {
+  visibility: hidden;
+}
+.amami-map-entrance .word[data-assembled] .wordFace {
+  visibility: visible;
+}
+.amami-map-entrance .echo-far,
+.amami-map-entrance .echo-near {
+  color: transparent;
+  -webkit-text-stroke: 1px white;
+}
+.amami-map-entrance .sheen {
+  z-index: 1;
+  color: transparent;
+  background: linear-gradient(
+      112deg,
+      transparent 25%,
+      #aeedff 40%,
+      #f2ffff 49%,
+      white 53%,
+      #c2f4ff 56%,
+      transparent 70%
+    )
+    no-repeat;
+  background-size: 1.4516em 100%;
+  background-clip: text;
+  opacity: var(--sheen-light);
+  background-position: calc(-1.4516em + 6.35484em * var(--sweep)) center;
+}
+.amami-map-entrance button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  min-height: 44px;
+  padding: 0 15px 0 18px;
   gap: 7px;
-  min-height: 40px;
-  padding: 8px 13px;
-  border: 1px solid #7ccce466;
-  border-radius: 3px;
-  color: #e6faff;
-  background: #052b55;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.4;
-  cursor: pointer;
+
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  border: 1px solid #c3f7ff;
+  border-left: 3px solid #7eedff;
+  background: linear-gradient(110deg, #1169ae, #0b5c9f);
+  color: #fff !important;
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: 0.12em;
 }
-.amami-atlas-return {
+.amami-map-entrance .corner-actions svg,
+.amami-map-entrance .corner-action svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.amami-map-entrance .corner-actions button:hover,
+.amami-map-entrance .corner-actions button:focus-visible,
+.amami-map-entrance .corner-action:hover,
+.amami-map-entrance .corner-action:focus-visible {
+  background: #127dd1;
+}
+.amami-map-entrance .surge {
+  --slope: 24.38cqi;
+  --radius: calc((50cqh + var(--slope) + 4px) * var(--band));
+  --left: calc(50% + var(--slope));
+  --right: calc(50% - var(--slope));
+  clip-path: polygon(
+    0 calc(var(--left) - var(--radius)),
+    100% calc(var(--right) - var(--radius)),
+    100% calc(var(--right) + var(--radius)),
+    0 calc(var(--left) + var(--radius))
+  );
+}
+.amami-map-entrance .meridians {
+  stroke: #cbf8ff;
+  stroke-width: 0.8;
+  opacity: 0.22;
+}
+.amami-map-entrance .letter-slice,
+.amami-map-entrance .echo-near,
+.amami-map-entrance .echo-far {
+  transform: translate(var(--x), var(--y));
+}
+.amami-map-entrance .titleArt::after {
+  content: '';
   position: absolute;
-  top: 22px;
-  right: 24px;
+  top: calc(100% + 9px);
+  left: 32%;
+  width: 36%;
+  height: 4px;
+  border-top: 1px solid #e6fcff;
+  background: repeating-linear-gradient(90deg, #c4f5ff 0 1px, transparent 1px 6px);
+  opacity: var(--title-light);
 }
-.amami-atlas-return .amami-map-icon {
-  width: 16px;
-  height: 16px;
+.amami-map-entrance .corner-actions,
+.amami-map-entrance .corner-action {
+  position: absolute;
+  top: max(env(safe-area-inset-top), min(36px, 5cqh));
+  right: max(env(safe-area-inset-right), min(38px, 3cqi));
+  z-index: 2;
 }
-.amami-atlas-return:hover,
-.amami-atlas-status button:hover {
-  border-color: #a2eafa;
-  background: #096297;
+.amami-map-entrance .corner-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
-.amami-atlas-return:focus-visible,
-.amami-atlas-status button:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 3px;
+.amami-map-entrance.is-3d .corner-actions button {
+  min-height: 36px;
+  padding: 0 13px 0 15px;
+  font-size: 13px;
+  background: linear-gradient(110deg, rgba(8, 34, 86, 0.88), rgba(6, 26, 68, 0.92));
+  border-color: rgba(142, 233, 255, 0.85);
+  box-shadow: 0 6px 20px rgba(2, 10, 32, 0.42);
 }
-.amami-map-entrance.is-revealing .amami-atlas-center {
-  animation: amami-atlas-release 360ms ease-out both;
+.amami-map-entrance.is-3d .corner-actions button:hover,
+.amami-map-entrance.is-3d .corner-actions button:focus-visible {
+  background: linear-gradient(110deg, rgba(16, 66, 140, 0.94), rgba(10, 48, 112, 0.96));
 }
-.amami-map-entrance.is-revealing .amami-atlas-backdrop {
-  animation: amami-atlas-fade 460ms 30ms ease-in-out both;
+.amami-map-entrance .status {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  white-space: nowrap;
+  font-size: 19px;
+  color: white;
+  text-shadow: 0 1px 3px #0c4f9b;
+  z-index: 2;
 }
-.amami-map-entrance.is-reduced .amami-atlas-center,
-.amami-map-entrance.is-reduced .amami-atlas-pages,
-.amami-map-entrance.is-reduced .amami-atlas-map {
-  animation: none;
+.amami-map-entrance .status.is-3d-status {
+  inset: auto auto max(26px, 5cqh) 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px;
+  font-size: 14px;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  border: 1px solid rgba(142, 233, 255, 0.72);
+  border-left: 3px solid #5ff0ff;
+  background: rgba(4, 20, 58, 0.86);
+  box-shadow: 0 8px 26px rgba(2, 10, 32, 0.48);
 }
-.amami-map-entrance.is-reduced .amami-atlas-cover-position {
-  display: none;
+.amami-map-entrance .status.is-3d-status .spinner {
+  width: 18px;
+  height: 18px;
 }
-.amami-map-entrance.is-reduced .amami-atlas-status > i {
-  animation: none;
+.amami-map-entrance .status.is-3d-status button {
+  min-height: 30px;
+  padding: 0 12px;
+  font-size: 13px;
 }
-.amami-map-entrance.is-reduced.is-revealing {
-  animation: amami-atlas-fade 150ms ease-out both;
+.amami-map-entrance .spinner {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid #ffffff73;
+  border-top-color: #fff;
+  animation: amami-survey-spin 0.8s linear infinite;
 }
-.amami-map-entrance.is-reduced.is-revealing .amami-atlas-backdrop {
-  animation: none;
-}
-@container campus-atlas (max-width: 520px) {
-  .amami-atlas-return {
-    top: 16px;
-    right: 16px;
-  }
-  .amami-atlas-center h3 {
-    margin-top: 4px;
-  }
-}
-@keyframes amami-atlas-arrive {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
+@keyframes amami-survey-spin {
   to {
-    opacity: 1;
-    transform: translateY(0);
+    transform: rotate(360deg);
   }
 }
-@keyframes amami-atlas-unfold {
-  0% {
-    opacity: 0;
-    transform: scaleX(0.46);
+@container amami-entrance (max-width: 700px) {
+  .amami-map-entrance .compass {
+    width: min(656px, 86cqi, 82cqh);
   }
-  22% {
-    opacity: 1;
+  .amami-map-entrance .word {
+    font-size: clamp(48px, 13cqi, 108px);
+    max-width: 94cqi;
   }
-  100% {
-    opacity: 1;
-    transform: scaleX(1);
+  .amami-map-entrance .academy {
+    font-size: clamp(15px, 2.4cqi, 21px);
+    gap: 2cqi;
   }
-}
-@keyframes amami-atlas-cover-open {
-  0% {
-    opacity: 1;
-    transform: scaleX(1);
+  .amami-map-entrance .academy i {
+    width: 9cqi;
   }
-  45% {
-    opacity: 0;
-    transform: scaleX(0.15);
+  .amami-map-entrance .corner-actions,
+  .amami-map-entrance .corner-action {
+    top: max(12px, env(safe-area-inset-top));
+    right: max(12px, env(safe-area-inset-right));
   }
-  100% {
-    opacity: 0;
-    transform: scaleX(0.15);
+  .amami-map-entrance .sights path {
+    vector-effect: non-scaling-stroke;
   }
 }
-@keyframes amami-atlas-ink {
-  from {
-    opacity: 0;
+@container amami-entrance (max-width: 420px) {
+  .amami-map-entrance .word {
+    width: min(4.8em, 94cqi);
   }
-  to {
-    opacity: 1;
-  }
-}
-@keyframes amami-atlas-wait {
-  to {
-    opacity: 0.25;
-  }
-}
-@keyframes amami-atlas-release {
-  to {
-    opacity: 0;
-    transform: scale(1.025);
-  }
-}
-@keyframes amami-atlas-fade {
-  to {
-    opacity: 0;
+  .amami-map-entrance .academy i {
+    width: 7cqi;
   }
 }

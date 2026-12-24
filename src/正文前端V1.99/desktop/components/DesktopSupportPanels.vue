@@ -6,59 +6,9 @@
     :aria-hidden="backgroundInert ? 'true' : undefined"
     aria-labelledby="bp-parallel-events-title"
   >
-    <div class="bp-ba-frame-corner top-left"></div>
-    <div class="bp-ba-frame-corner top-right"></div>
-    <div class="bp-ba-frame-corner bottom-left"></div>
-    <div class="bp-ba-frame-corner bottom-right"></div>
-    <div class="bp-ba-frame-cross cross-top-left"></div>
-    <div class="bp-ba-frame-cross cross-top-right"></div>
-    <div class="bp-ba-frame-cross cross-bottom-left"></div>
-    <div class="bp-ba-frame-cross cross-bottom-right"></div>
+    <EventBar :open="!isParallelEventsCollapsed" :count="parallelEvents.length" @click="emit('toggle-parallel')" />
 
-    <button
-      type="button"
-      class="bp-parallel-events-header"
-      :aria-expanded="String(!isParallelEventsCollapsed)"
-      aria-controls="bp-parallel-events-list"
-      @click="emit('toggle-parallel')"
-    >
-      <span class="bp-parallel-events-icon" aria-hidden="true"><span></span><span></span><span></span></span>
-      <span class="bp-parallel-events-heading">
-        <span class="bp-parallel-events-kicker">PARALLEL LOG <span class="bp-kicker-dots">........</span></span>
-        <span id="bp-parallel-events-title" class="bp-parallel-events-title">并行事件</span>
-      </span>
-      <span class="bp-parallel-events-count">{{ parallelEvents.length }}</span>
-      <span class="bp-parallel-events-toggle" aria-hidden="true"></span>
-    </button>
-
-    <div v-show="!isParallelEventsCollapsed" id="bp-parallel-events-list" class="bp-parallel-events-list">
-      <article
-        v-for="(event, index) in parallelEvents"
-        :key="`${event.character}-${index}-${event.description}`"
-        class="bp-parallel-event-card"
-      >
-        <header class="bp-parallel-event-identity">
-          <span class="bp-parallel-event-avatar" aria-hidden="true">
-            <img
-              v-if="resolveParallelEventAvatarUrl(event.character) !== null"
-              class="bp-parallel-event-avatar-image"
-              :src="resolveParallelEventAvatarUrl(event.character) ?? ''"
-              alt=""
-              decoding="async"
-              loading="lazy"
-              @error="emit('parallel-avatar-error', $event)"
-            />
-            <span class="bp-parallel-event-avatar-mark">{{ event.character.slice(0, 1) }}</span>
-          </span>
-          <span class="bp-parallel-event-persona">
-            <span class="bp-parallel-event-name">{{ event.character }}</span>
-            <span class="bp-parallel-event-affiliation">{{ resolveParallelEventAffiliation(event.character) }}</span>
-          </span>
-        </header>
-        <p class="bp-parallel-event-description">{{ event.description }}</p>
-        <span class="bp-parallel-event-index">SYNC {{ String(index + 1).padStart(2, '0') }}</span>
-      </article>
-    </div>
+    <EventFeed v-if="!isParallelEventsCollapsed" :rows="eventRows" />
   </section>
 
   <StandaloneSupportPanel
@@ -73,7 +23,6 @@
       aria-labelledby="bp-choice-options-title"
     >
       <header class="bp-choice-options-header">
-        <span class="bp-choice-options-kicker">SELECT ROUTE <span class="bp-kicker-dots">........</span></span>
         <h3 id="bp-choice-options-title" class="bp-choice-options-title">行动选项</h3>
       </header>
       <div class="bp-choice-options-grid">
@@ -87,19 +36,12 @@
             { 'is-selected': selectedChoiceOptionKey === entry.key },
           ]"
           :aria-label="`选择 ${entry.option.label}：${entry.option.text}`"
+          :aria-pressed="selectedChoiceOptionKey === entry.key"
           @click="emit('select-choice', entry)"
         >
-          <img
-            class="bp-choice-option-frame"
-            :src="choiceFrameUrls[entry.displayIndex % 2]"
-            alt=""
-            decoding="async"
-            loading="lazy"
-          />
-          <span class="bp-choice-option-copy">
-            <span class="bp-choice-option-label">{{ entry.option.label }}</span>
-            <span class="bp-choice-option-text">{{ entry.option.text }}</span>
-          </span>
+          <RouteArt :index="entry.displayIndex" />
+          <b class="route-letter">{{ entry.option.label }}</b>
+          <strong>{{ entry.option.text }}</strong>
         </button>
       </div>
     </section>
@@ -111,33 +53,32 @@
       :aria-hidden="backgroundInert ? 'true' : undefined"
       aria-label="选项 E 发起性斗"
     >
-      <button
-        type="button"
-        :class="[
-          'bp-choice-sex-battle-button',
-          { 'is-selected': selectedChoiceOptionKey === sexBattleChoiceEntry.key },
-        ]"
+      <ChallengeRoute
+        class="bp-choice-sex-battle-button"
+        :chosen="selectedChoiceOptionKey === sexBattleChoiceEntry.key"
+        :pending="launchingSexBattle"
+        :text="sexBattleChoiceEntry.option.text"
+        @pointerenter="prewarmBattleEntrance"
+        @focus="prewarmBattleEntrance"
         @click="emit('select-sex-battle', sexBattleChoiceEntry)"
-      >
-        <span class="bp-choice-sex-battle-kicker">OPTION E <span class="bp-kicker-dots">........</span></span>
-        <span class="bp-choice-sex-battle-title">发起性斗</span>
-        <span class="bp-choice-sex-battle-text">{{ sexBattleChoiceEntry.option.text }}</span>
-      </button>
+      />
     </section>
   </StandaloneSupportPanel>
   <StandaloneSupportPanel v-if="jsonPatchPanel !== null" kind="variables">
     <section
-      v-if="jsonPatchPanel !== null"
       :class="['bp-jsonpatch-panel', { 'is-collapsed': isJsonPatchPanelCollapsed }]"
       :inert="backgroundInert"
       :aria-hidden="backgroundInert ? 'true' : undefined"
       aria-labelledby="bp-jsonpatch-panel-title"
     >
       <header class="bp-jsonpatch-panel-header">
-        <span class="bp-jsonpatch-panel-kicker">VARIABLE PATCH <span class="bp-kicker-dots">........</span></span>
+        <svg class="bp-change-wave" viewBox="0 0 40 34" fill="none" aria-hidden="true">
+          <path d="m3 10 18-8 16 8-18 8Z" fill="currentColor" />
+          <path d="m3 17 16 8 18-8M3 24l16 8 18-8" stroke="currentColor" stroke-width="3" />
+        </svg>
         <h3 id="bp-jsonpatch-panel-title" class="bp-jsonpatch-panel-title">变量更新</h3>
         <span class="bp-jsonpatch-panel-count">
-          {{ jsonPatchPanel.operations.length > 0 ? `${jsonPatchPanel.operations.length} OPS` : 'RAW' }}
+          {{ jsonPatchPanel.operations.length > 0 ? `${jsonPatchPanel.operations.length} 条` : '原文' }}
         </span>
         <button
           type="button"
@@ -146,6 +87,9 @@
           aria-controls="bp-jsonpatch-panel-body"
           @click="emit('toggle-jsonpatch')"
         >
+          <svg class="bp-change-tab" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M9 0H100L91 32H0Z" fill="var(--delta-tag)" />
+          </svg>
           <span>{{ isJsonPatchPanelCollapsed ? '展开' : '收起' }}</span>
           <span class="bp-jsonpatch-collapse-icon" aria-hidden="true"></span>
         </button>
@@ -156,6 +100,9 @@
           :disabled="jsonPatchAudit.status === 'checking'"
           @click="emit('audit-jsonpatch')"
         >
+          <svg class="bp-change-tab" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M9 0H100L91 32H0Z" fill="var(--delta-paper)" stroke="var(--delta-key)" />
+          </svg>
           {{ jsonPatchAudit.status === 'checking' ? '校对中' : '校对变量' }}
         </button>
       </header>
@@ -164,7 +111,7 @@
           v-if="jsonPatchAudit.status !== 'idle'"
           :class="['bp-jsonpatch-audit-summary', `is-${jsonPatchAudit.status}`]"
         >
-          <span class="bp-jsonpatch-audit-summary-label">PATH CHECK</span>
+          <span class="bp-jsonpatch-audit-summary-label">校对</span>
           <span class="bp-jsonpatch-audit-summary-text">{{ jsonPatchAudit.summary }}</span>
         </div>
         <div v-if="jsonPatchPanel.operations.length > 0" class="bp-jsonpatch-operation-list">
@@ -173,6 +120,12 @@
             :key="`${operation.index}-${operation.op}-${operation.path}`"
             :class="['bp-jsonpatch-operation-card', `is-${operation.tone}`]"
           >
+            <svg class="bp-delta-sheet" viewBox="0 0 500 82" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0 0H500V68L484 82H0Z" fill="var(--delta-paper)" />
+              <path d="M0 0H76L54 82H0Z" fill="var(--delta-tag)" />
+              <path d="M0 0H76L54 82H0Z" fill="#48efff" opacity=".12" />
+              <path d="M0 76V82H55L56 76ZM476 82H484L500 68V62Z" fill="var(--delta-accent)" />
+            </svg>
             <span :class="['bp-jsonpatch-operation-op', `is-${operation.tone}`]">{{ operation.opLabel }}</span>
             <span class="bp-jsonpatch-operation-body">
               <span class="bp-jsonpatch-operation-route">{{ operation.pathTrail }}</span>
@@ -207,21 +160,25 @@
 </template>
 
 <script setup lang="ts">
-import { inject } from 'vue';
+import { computed, inject } from 'vue';
+import { prewarmBattleEntrance } from '../../map/shared-three-loader';
 import type { ChoiceOptionEntry, JsonPatchAuditView, JsonPatchPanelView } from '../panel-runtime';
 import type { ContentRendererContext, ParallelEvent } from '../../types/content-renderer';
-import { resolveFullbodyAssetUrl } from '../../portrait-registry';
+import RouteArt from '../../stage/RouteArt.vue';
+import EventBar from '../../stage/EventBar.vue';
+import EventFeed from '../../stage/EventFeed.vue';
+import ChallengeRoute from '../../stage/ChallengeRoute.vue';
 import StandaloneSupportPanel from '../../modules/StandaloneSupportPanel.vue';
 
-const choiceFrameUrls = ['阿洛娜选项.png', '普拉娜选项.png'].map(resolveFullbodyAssetUrl);
 const context = inject<ContentRendererContext>('content_renderer_context')!;
 
-defineProps<{
+const props = defineProps<{
   backgroundInert: boolean;
   parallelEvents: ParallelEvent[];
   isParallelEventsCollapsed: boolean;
   choiceOptions: ChoiceOptionEntry[];
   sexBattleChoiceEntry: ChoiceOptionEntry | null;
+  launchingSexBattle?: boolean;
   selectedChoiceOptionKey: string | null;
   jsonPatchPanel: JsonPatchPanelView | null;
   jsonPatchAudit: JsonPatchAuditView;
@@ -230,13 +187,20 @@ defineProps<{
   resolveParallelEventAffiliation: (characterName: string) => string;
 }>();
 
+const eventRows = computed(() =>
+  props.parallelEvents.map(event => ({
+    ...event,
+    avatarUrl: props.resolveParallelEventAvatarUrl(event.character),
+    affiliation: props.resolveParallelEventAffiliation(event.character),
+  })),
+);
+
 const emit = defineEmits<{
   'toggle-parallel': [];
   'select-choice': [entry: ChoiceOptionEntry];
   'select-sex-battle': [entry: ChoiceOptionEntry];
   'toggle-jsonpatch': [];
   'audit-jsonpatch': [];
-  'parallel-avatar-error': [event: Event];
 }>();
 
 function getChoiceOptionVariant(index: number) {

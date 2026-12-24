@@ -1,4 +1,4 @@
-import { campusLocations } from './campus-map-data';
+import { campusLocationById } from './campus-map-data';
 import type { CampusCharacterHabit, CampusCharacterVisit, CampusEncounterRegion } from './campus-character-encounters';
 
 export type CampusSchedulePeriod = 'home' | 'daytime' | 'afterSchool';
@@ -149,7 +149,7 @@ export function getScheduledCampusVisit(
   if (!schedule || (period === 'daytime' && !schedule.fixed)) return daytimeVisit;
   // Fixed residents stay at their confirmed home even during the daytime slot.
   const stop = schedule.fixed || period === 'home' ? schedule.home : schedule.afterSchool;
-  const location = typeof stop === 'number' ? campusLocations.find(location => location.id === stop) : undefined;
+  const location = typeof stop === 'number' ? campusLocationById.get(stop) : undefined;
   if (typeof stop === 'number' && !location) return daytimeVisit;
   return {
     region: location

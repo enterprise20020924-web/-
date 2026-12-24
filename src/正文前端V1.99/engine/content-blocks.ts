@@ -1,37 +1,57 @@
 import { stripDialogueMapBlocks } from './dialogue-map';
 import { cleanTextKeepingTucao } from './tucao-cameo';
 import type { ChoiceOption, ParallelEvent } from '../types/content-renderer';
+const COT_TAG_NAMES = 'thinking|think|think_nya|redacted_reasoning|fox_think|fox_thinking';
 const COT_BLOCK_PATTERNS = [
   /<konatan_planning~(?:\s+[^>]*)?>[\s\S]*?<\/konatan_planning~>/gi,
-  /<(thinking|think|redacted_reasoning|fox_think|fox_thinking)\b[^>]*>[\s\S]*?<\/\1>/gi,
+  new RegExp(`<(${COT_TAG_NAMES})\\b[^>]*>[\\s\\S]*?<\\/\\1>`, 'gi'),
   /<think\b[^>]*>[\s\S]*?<\/redacted_reasoning>/gi,
   /<redacted_reasoning\b[^>]*>[\s\S]*?<\/think>/gi,
 ];
-const COT_OPEN_TAG_PATTERN = /<(?:thinking|think|redacted_reasoning|fox_think|fox_thinking)\b[^>]*>/i;
-const COT_CLOSE_TAG_PATTERN = /<\/(?:thinking|think|redacted_reasoning|fox_think|fox_thinking)>/i;
+const COT_COMMENT_CLOSE_PATTERN = new RegExp(`<!--\\s*<\\/(?:${COT_TAG_NAMES})>\\s*-->`, 'gi');
+const COT_OPEN_TAG_PATTERN = new RegExp(`<(?:${COT_TAG_NAMES})\\b[^>]*>`, 'i');
+const COT_CLOSE_TAG_PATTERN = new RegExp(`<\\/(?:${COT_TAG_NAMES})>`, 'gi');
 const CONTENT_OPEN_TAG_PATTERN = /<(?:content|maintext)\b[^>]*>/i;
 
+function getHtmlCommentRanges(message: string) {
+  const ranges: Array<{ start: number; end: number }> = [];
+  const pattern = /<!--[\s\S]*?-->/g;
+  let match = pattern.exec(message);
+  while (match !== null) {
+    ranges.push({ start: match.index, end: match.index + match[0].length });
+    match = pattern.exec(message);
+  }
+  return ranges;
+}
+
 function findOrphanedLeadingCotBlock(message: string) {
-  const closeMatch = COT_CLOSE_TAG_PATTERN.exec(message);
-  if (closeMatch === null) {
-    return null;
-  }
-
-  const head = message.slice(0, closeMatch.index);
-  if (head.trim().length === 0 || COT_OPEN_TAG_PATTERN.test(head)) {
-    return null;
-  }
-
+  const commentRanges = getHtmlCommentRanges(message);
   const contentMatch = CONTENT_OPEN_TAG_PATTERN.exec(message);
-  if (contentMatch !== null && contentMatch.index < closeMatch.index) {
-    return null;
+  COT_CLOSE_TAG_PATTERN.lastIndex = 0;
+
+  let closeMatch = COT_CLOSE_TAG_PATTERN.exec(message);
+  while (closeMatch !== null) {
+    // 跳过包裹在完整 HTML 注释内的防截断尾标（如 <!--</think>-->），避免把注释拦腰截断留下孤立的 -->。
+    if (!isOffsetInsideRanges(closeMatch.index, commentRanges)) {
+      if (contentMatch !== null && contentMatch.index < closeMatch.index) {
+        return null;
+      }
+
+      const head = message.slice(0, closeMatch.index);
+      if (head.trim().length === 0 || COT_OPEN_TAG_PATTERN.test(head)) {
+        return null;
+      }
+
+      return {
+        start: 0,
+        end: closeMatch.index + closeMatch[0].length,
+        content: head,
+      };
+    }
+    closeMatch = COT_CLOSE_TAG_PATTERN.exec(message);
   }
 
-  return {
-    start: 0,
-    end: closeMatch.index + closeMatch[0].length,
-    content: head,
-  };
+  return null;
 }
 
 export function stripCotBlocksForStructure(message: string) {
@@ -49,12 +69,14 @@ export function stripCotBlocksForStructure(message: string) {
       pattern.lastIndex = 0;
       result = result.replace(pattern, '');
     }
+    COT_COMMENT_CLOSE_PATTERN.lastIndex = 0;
+    result = result.replace(COT_COMMENT_CLOSE_PATTERN, '');
   }
 
   return result;
 }
 
-function getCotBlockRanges(message: string) {
+export function getCotBlockRanges(message: string) {
   const ranges: Array<{ start: number; end: number }> = [];
   const orphanedLeadingCotBlock = findOrphanedLeadingCotBlock(message);
   if (orphanedLeadingCotBlock !== null) {
@@ -178,50 +200,128 @@ export function removeDialogueMapOutsideCot(message: string) {
     removalRanges.push(bareMapRange);
   }
 
-  return removalRanges
-    .sort((left, right) => right.start - left.start)
-    .reduce((result, range) => `${result.slice(0, range.start)}${result.slice(range.end)}`, message)
+  const kept: string[] = [];
+  let cursor = 0;
+  for (const { start, end } of removalRanges.sort((a, b) => a.start - b.start)) {
+    if (cursor < start) kept.push(message.slice(cursor, start));
+    // 重叠标记各自消费完整长度，合并区间时累加两者的长度。
+    cursor = Math.max(start, cursor) + end - start;
+  }
+  kept.push(message.slice(cursor));
+  return kept
+    .join('')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
 
-export function hasClosedContentTag(message: string) {
-  const source = stripCotBlocksForStructure(message);
-  const openMatch = source.match(/<(content|maintext)\b[^>]*>/i);
-  if (openMatch === null || openMatch.index === undefined) {
-    return false;
+function getInlineCodeRanges(text: string) {
+  const ranges: Array<{ start: number; end: number }> = [];
+  const fencedPattern = /```[\s\S]*?```/g;
+  let match = fencedPattern.exec(text);
+  while (match !== null) {
+    ranges.push({ start: match.index, end: match.index + match[0].length });
+    match = fencedPattern.exec(text);
   }
 
-  const tagName = openMatch[1];
-  const contentStart = openMatch.index + openMatch[0].length;
-  return new RegExp(`</${tagName}>`, 'i').test(source.slice(contentStart));
+  const fencedCount = ranges.length;
+  let fence = 0;
+  const inlinePattern = /`[^`\r\n]+`/g;
+  match = inlinePattern.exec(text);
+  while (match !== null) {
+    while (fence < fencedCount && ranges[fence].end <= match.index) fence++;
+    if (fence === fencedCount || match.index < ranges[fence].start) {
+      ranges.push({ start: match.index, end: match.index + match[0].length });
+    }
+    match = inlinePattern.exec(text);
+  }
+
+  return ranges;
+}
+
+function getIgnoredStructureRanges(text: string) {
+  return [...getHtmlCommentRanges(text), ...getInlineCodeRanges(text)];
+}
+
+type BlockRange = { tag: string; open: number; start: number; end: number; closeEnd: number };
+
+function indexStructure(source: string) {
+  const tagPattern =
+    /<(\/?)(content|maintext|choice|options|option|w2p|(?:option|choice|w2p)_analysis)(?:\s+[^<>]*)?>/gi;
+  const tags: Array<{ tag: string; closing: boolean; offset: number; end: number }> = [];
+  for (const match of source.matchAll(tagPattern)) {
+    const closing = Boolean(match[1]);
+    if (closing ? !/^<\/[^\s>]+\s*>$/.test(match[0]) : /\/\s*>$/.test(match[0])) continue;
+    tags.push({ tag: match[2].toLowerCase(), closing, offset: match.index, end: match.index + match[0].length });
+  }
+  const hasCode = source.includes('`') || source.includes('<!--');
+
+  function pair(start: number, end: number) {
+    const ignored = hasCode
+      ? getIgnoredStructureRanges(source.slice(start, end)).sort((a, b) => a.start - b.start)
+      : [];
+    const stacks = new Map<string, Array<(typeof tags)[number]>>();
+    const blocks: BlockRange[] = [];
+    let range = 0;
+    let openContent = -1;
+    for (const token of tags) {
+      if (token.offset < start) continue;
+      if (token.end > end) break;
+      const offset = token.offset - start;
+      while (range < ignored.length && ignored[range].end <= offset) range++;
+      if (range < ignored.length && ignored[range].start <= offset) continue;
+      if (token.closing) {
+        const opener = stacks.get(token.tag)?.pop();
+        if (opener)
+          blocks.push({
+            tag: token.tag,
+            open: opener.offset,
+            start: opener.end,
+            end: token.offset,
+            closeEnd: token.end,
+          });
+      } else {
+        let stack = stacks.get(token.tag);
+        if (!stack) stacks.set(token.tag, (stack = []));
+        stack.push(token);
+        if (token.tag === 'content' || token.tag === 'maintext') openContent = token.end;
+      }
+    }
+    return { blocks, openContent };
+  }
+
+  const whole = pair(0, source.length);
+  const closed = whole.blocks.filter(block => block.tag === 'content' || block.tag === 'maintext').at(-1);
+  const content =
+    closed ?? (whole.openContent < 0 ? null : { start: whole.openContent, end: source.length, closeEnd: null });
+  function within(start: number, end: number) {
+    if (start === 0 && end === source.length) return whole.blocks;
+    // 子串的起止会影响未配对的反引号与注释，沿用各投影自身的代码范围。
+    if (hasCode) return pair(start, end).blocks;
+    return whole.blocks.filter(block => block.open >= start && block.closeEnd <= end);
+  }
+  return { source, content, within };
+}
+
+let lastStructure: ReturnType<typeof indexStructure> | undefined;
+function getStructure(source: string) {
+  if (lastStructure?.source !== source) lastStructure = indexStructure(source);
+  return lastStructure;
+}
+
+export function hasClosedContentTag(message: string) {
+  return getStructure(stripCotBlocksForStructure(message)).content?.closeEnd != null;
 }
 
 export function extractContent(message: string) {
-  const source = stripCotBlocksForStructure(message);
-  const openMatch = source.match(/<(content|maintext)\b[^>]*>/i);
-  if (openMatch === null || openMatch.index === undefined) {
-    return null;
-  }
-
-  const tagName = openMatch[1];
-  const contentStart = openMatch.index + openMatch[0].length;
-  const tail = source.slice(contentStart);
-  const closePattern = new RegExp(`</${tagName}>`, 'i');
-  const closeMatch = tail.match(closePattern);
-
-  if (closeMatch === null || closeMatch.index === undefined) {
-    return tail;
-  }
-
-  return tail.slice(0, closeMatch.index);
+  const { source, content } = getStructure(stripCotBlocksForStructure(message));
+  return content === null ? null : source.slice(content.start, content.end);
 }
 
 const GENERATED_PARAGRAPH_LABEL_PATTERN = /(^|\n(?:[ \t]*\n)+)[ \t]*P\d{1,4}\s*[:：][ \t]*(?:\r?\n)?/gim;
 
 export function stripGeneratedParagraphLabels(text: string) {
-  const matches = [...text.matchAll(GENERATED_PARAGRAPH_LABEL_PATTERN)];
-  if (matches.length < 2) {
+  const matches = text.matchAll(GENERATED_PARAGRAPH_LABEL_PATTERN);
+  if (matches.next().done || matches.next().done) {
     return text;
   }
 
@@ -261,6 +361,7 @@ const HIDDEN_CONTENT_BLOCK_TAGS = new Set([
   'style',
   'sum',
   'think',
+  'think_nya',
   'thinking',
   'updatevariable',
   'w2p',
@@ -329,7 +430,7 @@ export function extractThinkingContent(message: string) {
   const blocks: string[] = [];
   const seen = new Set<string>();
   const patterns = [
-    /<(thinking|think|redacted_reasoning|fox_think|fox_thinking)\b[^>]*>([\s\S]*?)<\/\1>/gi,
+    new RegExp(`<(${COT_TAG_NAMES})\\b[^>]*>([\\s\\S]*?)<\\/\\1>`, 'gi'),
     /<konatan_planning~(?:\s+[^>]*)?>([\s\S]*?)<\/konatan_planning~>/gi,
     /<think\b[^>]*>([\s\S]*?)<\/redacted_reasoning>/gi,
     /<redacted_reasoning\b[^>]*>([\s\S]*?)<\/think>/gi,
@@ -433,27 +534,25 @@ function normalizeChoiceOptionLabel(label: string | undefined, index: number) {
 }
 
 function parseChoiceOptions(content: string): ChoiceOption[] {
-  const cleanedContent = cleanChoiceOptionText(
-    content
-      .replace(/<option_analysis\b[^>]*>[\s\S]*?<\/option_analysis>/gi, '')
-      .replace(/<choice_analysis\b[^>]*>[\s\S]*?<\/choice_analysis>/gi, '')
-      .replace(/<w2p_analysis\b[^>]*>[\s\S]*?<\/w2p_analysis>/gi, ''),
+  const body = content.replace(/<((?:option|choice|w2p)_analysis)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '');
+  const items = Array.from(body.matchAll(/<option\b[^>]*>([\s\S]*?)<\/option\s*>/gi), match =>
+    cleanChoiceOptionText(match[1]),
   );
+  const taggedItems = items.length > 0;
+  const lines = taggedItems ? items : cleanChoiceOptionText(body).split('\n');
 
   const options: ChoiceOption[] = [];
   let activeOption: ChoiceOption | null = null;
 
-  for (const rawLine of cleanedContent.split('\n')) {
+  for (const rawLine of lines) {
     const line = rawLine.trim();
     if (line.length === 0) {
       continue;
     }
 
-    const bracketMatch = line.match(
-      /^\[?\s*([A-Za-z]|(?:[1-9]|1\d|2[0-6]))\s*(?:[.。:：、)|]|[-–—]\s*)\s*(.+?)\s*\]?$/,
-    );
-    const plainMatch = line.match(/^(?:[-*]\s*)?([A-Za-z]|(?:[1-9]|1\d|2[0-6]))\s*[.。:：、)]\s*(.+)$/);
-    const match = bracketMatch ?? plainMatch;
+    const match =
+      line.match(/^\[?\s*([A-Za-z]|(?:[1-9]|1\d|2[0-6]))\s*(?:[.。:：、)|]|[-–—]\s*)\s*(.+?)\s*\]?$/s) ??
+      line.match(/^(?:[-*]\s*)?([A-Za-z]|(?:[1-9]|1\d|2[0-6]))\s*[.。:：、)]\s*(.+)$/s);
 
     if (match !== null) {
       activeOption = {
@@ -466,7 +565,7 @@ function parseChoiceOptions(content: string): ChoiceOption[] {
       continue;
     }
 
-    if (activeOption !== null) {
+    if (!taggedItems && activeOption !== null) {
       activeOption.text = `${activeOption.text}\n${line}`.trim();
       continue;
     }
@@ -480,25 +579,45 @@ function parseChoiceOptions(content: string): ChoiceOption[] {
   return options.filter(option => option.text.length > 0);
 }
 
-function getChoiceBlockText(message: string) {
-  const source = stripCotBlocksForStructure(stripDialogueMapBlocks(message));
-  const choiceBlocks = Array.from(source.matchAll(/<choice\b[^>]*>([\s\S]*?)<\/choice>/gi));
-  const optionBlocks = Array.from(source.matchAll(/<option\b[^>]*>([\s\S]*?)<\/option>/gi));
-  const w2pBlocks = Array.from(source.matchAll(/<w2p\b[^>]*>([\s\S]*?)<\/w2p>/gi));
-  const preferredBlocks = choiceBlocks.length > 0 ? choiceBlocks : optionBlocks.length > 0 ? optionBlocks : w2pBlocks;
-  return preferredBlocks.at(-1)?.[1]?.trim() ?? null;
+function projectChoiceBlocks(message: string) {
+  const structure = getStructure(stripCotBlocksForStructure(stripDialogueMapBlocks(message)));
+  const { source, content, within } = structure;
+  const regions: BlockRange[][] = [];
+  if (content?.closeEnd != null) regions.push(within(content.closeEnd, source.length));
+  regions.push(content ? within(content.start, content.end) : within(0, source.length));
+  for (const blocks of regions) {
+    const choice =
+      blocks.filter(block => block.tag === 'choice' || block.tag === 'options').at(-1) ??
+      blocks.filter(block => block.tag === 'option').at(-1) ??
+      blocks.filter(block => block.tag === 'w2p').at(-1);
+    if (choice) return { message, structure, regions, choice };
+  }
+  return { message, structure, regions, choice: null };
+}
+
+let lastChoices: ReturnType<typeof projectChoiceBlocks> | undefined;
+function getChoices(message: string) {
+  if (lastChoices?.message !== message) lastChoices = projectChoiceBlocks(message);
+  return lastChoices;
 }
 
 export function extractChoiceOptions(message: string): ChoiceOption[] {
-  return parseChoiceOptions(getChoiceBlockText(message) ?? '');
+  const { structure, choice } = getChoices(message);
+  return parseChoiceOptions(choice ? structure.source.slice(choice.start, choice.end).trim() : '');
 }
 
 export function extractChoiceAnalysis(message: string): string {
-  const source = getChoiceBlockText(message) ?? stripCotBlocksForStructure(stripDialogueMapBlocks(message));
-  return [...source.matchAll(/<((?:option|choice|w2p)_analysis)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi)]
-    .map(match => cleanThinkingBlockText(match[2]))
-    .filter(text => text.length > 0)
-    .join('\n\n');
+  const { structure, regions, choice } = getChoices(message);
+  const groups = choice ? [structure.within(choice.start, choice.end), ...regions] : regions;
+  for (const blocks of groups) {
+    const analysis = blocks
+      .filter(block => block.tag.endsWith('_analysis'))
+      .map(block => cleanThinkingBlockText(structure.source.slice(block.start, block.end)))
+      .filter(Boolean)
+      .join('\n\n');
+    if (analysis) return analysis;
+  }
+  return '';
 }
 
 export function extractJsonPatchBlocks(message: string) {

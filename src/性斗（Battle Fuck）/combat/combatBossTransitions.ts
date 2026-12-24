@@ -35,15 +35,6 @@ export type BossPhaseSideEffectAction =
       surrenderDisabled: boolean;
     }
   | {
-      kind: 'castSealEffect';
-      selectors: string[];
-      delayMs: number;
-    }
-  | {
-      kind: 'removeSealEffect';
-      selectors: string[];
-    }
-  | {
       kind: 'applyEnemyBuff';
       buffName: string;
       bonus: Record<string, number>;
@@ -222,7 +213,6 @@ export function createMuxinlanPhaseSideEffectActions(params: {
   talentContext: TalentSystem.TalentEffectContext;
 }): BossPhaseSideEffectAction[] {
   const actions: BossPhaseSideEffectAction[] = [];
-  const sealedSelectors = ['.menu-card:has(svg[data-icon="package"])', '[data-action="surrender-menu"]'];
 
   if (params.nextPhase === 2) {
     actions.push(
@@ -230,11 +220,6 @@ export function createMuxinlanPhaseSideEffectActions(params: {
         kind: 'setBossControlsDisabled',
         itemsDisabled: true,
         surrenderDisabled: true,
-      },
-      {
-        kind: 'castSealEffect',
-        selectors: sealedSelectors,
-        delayMs: 500,
       },
       {
         kind: 'log',
@@ -249,10 +234,6 @@ export function createMuxinlanPhaseSideEffectActions(params: {
         kind: 'setBossControlsDisabled',
         itemsDisabled: false,
         surrenderDisabled: false,
-      },
-      {
-        kind: 'removeSealEffect',
-        selectors: sealedSelectors,
       },
       {
         kind: 'log',

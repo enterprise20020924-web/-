@@ -1,28 +1,35 @@
 <template>
   <div class="map-page">
-    <SkylinkModuleHeader
-      code="08"
-      label="CAMPUS NAVIGATION"
-      title="学园导航系统"
-      description="切换楼层，定位你的下一个目的地。"
-      icon="fas fa-location-crosshairs"
-    />
+    <SkylinkModuleHeader title="学园导航">
+      {{ formatFloor(currentFloor) }} · {{ currentFloorLocations.length }} 处地点
+    </SkylinkModuleHeader>
+    <div class="locator">
+      <TerminalSearch v-model="query" hint="查找地点或所属势力" @keydown.enter.prevent="pickFirstMatch" />
+      <div v-if="query.trim()" class="location-matches">
+        <button v-for="place in locationMatches" :key="place.坐标" type="button" @click="locate(place)">
+          <i :class="getLocationIcon(place)"></i>
+          <span>{{ place.伪装 || place.真实 }}</span>
+          <small>{{ place.坐标 }}</small>
+        </button>
+        <p v-if="!locationMatches.length">没有找到这个地点</p>
+      </div>
+    </div>
     <!-- 地图控制栏 -->
     <div class="map-controls">
       <div class="control-item">
-        <label>楼层:</label>
-        <select v-model="currentFloor" class="floor-select">
+        <label>楼层</label>
+        <select v-model="currentFloor" aria-label="选择楼层" class="floor-select" @change="visitFloor">
           <option v-for="floor in availableFloors" :key="floor" :value="floor">
             {{ formatFloor(floor) }}
           </option>
         </select>
       </div>
       <div class="control-item">
-        <button class="zoom-btn" :disabled="zoomLevel <= 0.5" @click="zoomOut">
+        <button class="zoom-btn" aria-label="缩小地图" :disabled="zoomLevel <= 0.5" @click="zoomOut">
           <i class="fas fa-search-minus"></i>
         </button>
         <span class="zoom-level">{{ Math.round(zoomLevel * 100) }}%</span>
-        <button class="zoom-btn" :disabled="zoomLevel >= 2" @click="zoomIn">
+        <button class="zoom-btn" aria-label="放大地图" :disabled="zoomLevel >= 2" @click="zoomIn">
           <i class="fas fa-search-plus"></i>
         </button>
       </div>
@@ -38,6 +45,16 @@
       @pointerup="finishMapDrag"
       @pointercancel="finishMapDrag"
     >
+      <div v-if="isDocked" class="shittim-map-instruments" aria-hidden="true">
+        <svg viewBox="0 0 58 58" fill="none">
+          <path d="M8 5h30l15 15v30H20L5 35V8Z" fill="var(--sh-nav-light)" stroke="var(--lg-sub-rim)" vector-effect="non-scaling-stroke" />
+          <circle cx="29" cy="29" r="16" stroke="#2284b5" stroke-dasharray="18 3 2 3" />
+          <circle cx="29" cy="29" r="12" stroke="#79bccc" stroke-width=".65" />
+          <path d="M29 9v7m0 26v7M9 29h7m26 0h7" stroke="#328da7" />
+          <path d="m34 16-2.2 15.8L24 42l2.2-15.8Z" fill="#23c5e6" stroke="#1674a1" stroke-width=".85" />
+          <path d="m34 16-5 13-2.8-2.8Z" fill="white" /><circle cx="29" cy="29" r="2" fill="#fff1a7" />
+        </svg>
+      </div>
       <div class="map-zoom-space" :style="mapZoomSpaceStyle">
         <div class="map-grid" :style="{ transform: `scale(${zoomLevel})`, transformOrigin: 'top left' }">
           <!-- 绘制地图网格 -->
@@ -46,11 +63,20 @@
               v-for="cell in row"
               :key="`cell-${cell.x}-${cell.y}`"
               class="map-cell"
-              :class="getCellClass(cell)"
+              :class="[getCellClass(cell), { 'is-found': cell.location && selectedLocation === cell.location }]"
+              :role="cell.location ? 'button' : undefined"
+              :tabindex="cell.location ? 0 : undefined"
               :data-x="cell.x"
               :data-y="cell.y"
               @click="selectLocation(cell.x, cell.y)"
+              @keydown.enter.prevent="selectLocation(cell.x, cell.y)"
+              @keydown.space.prevent="selectLocation(cell.x, cell.y)"
             >
+              <svg v-if="isDocked && cell.isPlayerPosition" class="shittim-map-beacon" viewBox="0 0 56 56" fill="none" aria-hidden="true">
+                <circle class="shittim-beacon-wave" cx="28" cy="28" r="21" stroke="#9affff" vector-effect="non-scaling-stroke" />
+                <circle cx="28" cy="28" r="15" stroke="white" stroke-dasharray="7 3" />
+                <path d="M28 5v6m0 34v6M5 28h6m34 0h6" stroke="white" stroke-width="1.3" />
+              </svg>
               <!-- 显示地点 -->
               <div
                 v-if="cell.location && !cell.isEmpty"
@@ -74,9 +100,10 @@
 
     <!-- 地点详情面板 -->
     <div v-if="selectedLocation" class="location-detail">
+      <ShittimGlassPlate v-if="isDocked" show-halo />
       <div class="detail-header">
         <h3>{{ selectedLocation.伪装 || selectedLocation.真实 }}</h3>
-        <button class="close-detail" @click="selectedLocation = null">
+        <button class="close-detail" aria-label="关闭地点详情" @click="selectedLocation = null">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -105,17 +132,22 @@
     </div>
 
     <!-- 当前位置标记 -->
-    <div v-if="currentLocation" class="current-location">
+    <button v-if="currentLocation" type="button" class="current-location" :disabled="!playerPoint" @click="recenter">
       <i class="fas fa-map-marker-alt"></i>
-      <span>当前位置: {{ currentLocation.地点名称 || '未知' }} {{ currentLocation.坐标 || '' }}</span>
-    </div>
+      <span>{{ currentLocation.地点名称 || '当前位置' }} {{ currentLocation.坐标 || '' }}</span>
+      <strong v-if="playerPoint">定位</strong>
+    </button>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useShittimDockedContext } from '../shittim-ui/shittimContext';
+import ShittimGlassPlate from '../shittim-ui/ShittimGlassPlate.vue';
 import SkylinkModuleHeader from '../../../shared/SkylinkModuleHeader.vue';
-import { computed, onMounted, ref } from 'vue';
+import TerminalSearch from '../TerminalSearch.vue';
+import { computed, nextTick, onMounted, ref, shallowRef } from 'vue';
 
+const { isDocked } = useShittimDockedContext();
 const props = defineProps<{
   characterData: any;
 }>();
@@ -485,7 +517,8 @@ const CELL_SIZE = 80;
 const MAP_DRAG_THRESHOLD = 4;
 const currentFloor = ref(1);
 const zoomLevel = ref(0.8);
-const selectedLocation = ref<any>(null);
+type LocationItem = (typeof mapLocations)[number];
+const selectedLocation = shallowRef<LocationItem | null>(null);
 const mapContainerRef = ref<HTMLElement | null>(null);
 const isDraggingMap = ref(false);
 const suppressNextMapClick = ref(false);
@@ -512,6 +545,60 @@ const mapZoomSpaceStyle = computed(() => ({
 const currentLocation = computed(() => {
   return props.characterData.位置系统 || null;
 });
+const query = ref('');
+const locationMatches = computed(() => {
+  const q = query.value.trim().toLowerCase();
+  return mapLocations.filter(place =>
+    [place.伪装, place.真实, place.坐标, place.所属势力].some(text => text?.toLowerCase().includes(q)),
+  );
+});
+const playerPoint = computed(() => {
+  const here = currentLocation.value;
+  if (!here) return null;
+  const position = parseCoordinate(here.坐标 || '');
+  if (position || !here.地点名称) return position;
+  const named = mapLocations.filter(place => place.真实 === here.地点名称 || place.伪装 === here.地点名称);
+  return named.length === 1 ? parseCoordinate(named[0].坐标) : null;
+});
+
+async function centerAt(x: number, y: number) {
+  await nextTick();
+  const pane = mapContainerRef.value!;
+  const grid = pane.querySelector<HTMLElement>('.map-zoom-space')!;
+  const step = CELL_SIZE * zoomLevel.value;
+  pane.scrollLeft = grid.offsetLeft + (x - minX + .5) * step - pane.clientWidth / 2;
+  pane.scrollTop = grid.offsetTop + (maxY - y + .5) * step - pane.clientHeight * (selectedLocation.value ? .28 : .5);
+}
+
+function locate(place: LocationItem) {
+  const position = parseCoordinate(place.坐标);
+  if (!position) return;
+  query.value = '';
+  currentFloor.value = position.floor;
+  selectedLocation.value = place;
+  void centerAt(position.x, position.y);
+}
+function pickFirstMatch(event: KeyboardEvent) {
+  if (event.isComposing || !query.value.trim() || !locationMatches.value.length) return;
+  locate(locationMatches.value[0]);
+}
+function visitFloor() {
+  selectedLocation.value = null;
+  query.value = '';
+  const points = currentFloorLocations.value.map(place => parseCoordinate(place.坐标)!);
+  if (!points.length) return;
+  const xs = points.map(point => point.x);
+  const ys = points.map(point => point.y);
+  void centerAt((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2);
+}
+function recenter() {
+  const here = playerPoint.value;
+  if (!here) return visitFloor();
+  selectedLocation.value = null;
+  query.value = '';
+  currentFloor.value = here.floor;
+  void centerAt(here.x, here.y);
+}
 
 // 可用楼层列表
 const availableFloors = computed(() => {
@@ -582,7 +669,7 @@ const gridRows = computed(() => {
   // 检查玩家当前位置
   let playerCoord: { x: number; y: number } | null = null;
   if (currentLocation.value) {
-    const currentCoord = parseCoordinate(currentLocation.value.坐标 || '');
+    const currentCoord = playerPoint.value;
     if (currentCoord && currentCoord.floor === currentFloor.value) {
       playerCoord = { x: currentCoord.x, y: currentCoord.y };
       const key = `${currentCoord.x},${currentCoord.y}`;
@@ -631,6 +718,7 @@ function getCellClass(cell: any): string {
   // 检查是否是当前玩家位置
   if (cell.isPlayerPosition) {
     classes.push('current-position');
+    if (isDocked.value) classes.push('player-position');
   }
 
   // 检查是否有地点
@@ -799,18 +887,51 @@ function zoomOut() {
   }
 }
 
-// 初始化：根据玩家当前位置设置楼层
-onMounted(() => {
-  if (currentLocation.value) {
-    const parsed = parseCoordinate(currentLocation.value.坐标 || '');
-    if (parsed) {
-      currentFloor.value = parsed.floor;
-    }
-  }
-});
+onMounted(recenter);
 </script>
 
 <style scoped lang="scss">
+.locator {
+  position: relative;
+  flex: none;
+  z-index: 12;
+}
+.location-matches {
+  display: grid;
+  position: absolute;
+  inset: 100% 0 auto;
+  background: var(--sk-soft);
+  color: var(--sk-ink);
+  box-shadow: 0 9px 20px #021c5038;
+  max-height: min(216px, 35dvh);
+  overflow-y: auto;
+  border: 2px solid #15367f;
+  button {
+    width: 100%;
+    text-align: left;
+    padding: 9px;
+    border: none;
+    border-bottom: 1px solid var(--sk-line);
+    color: inherit;
+    background: var(--sk-paper);
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    cursor: pointer;
+    font: 750 13px var(--sk-body);
+    &:hover, &:focus-visible { color: #09235d; background: #75f2ff; }
+  }
+  small { margin-left: auto; font: 750 12px var(--sk-mono); }
+  p { margin: 10px; text-align: center; }
+}
+.map-container .map-row .map-cell.is-found,
+.map-container .map-row .map-cell:focus-visible {
+  outline: 3px solid #ffb923;
+  z-index: 3;
+  box-shadow: 0 3px 17px #ffc43c88;
+}
+.current-location:not(:disabled) { cursor: pointer; }
+.current-location strong { color: var(--sk-blue); }
 .map-page {
   height: 100%;
   min-height: 0;

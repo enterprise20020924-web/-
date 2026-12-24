@@ -1,12 +1,8 @@
 <template>
   <div class="relationship-page">
-    <SkylinkModuleHeader
-      code="06"
-      label="SOCIAL NETWORK"
-      title="羁绊连接图"
-      description="记录每一次相遇与关系变化。"
-      icon="fas fa-diagram-project"
-    />
+    <SkylinkModuleHeader title="羁绊名册">
+      在场 {{ presentCharacters.length }} 人 · 关系 {{ Object.keys(relationships).length }} 人
+    </SkylinkModuleHeader>
     <!-- 在场人物 -->
     <div class="section" v-if="presentCharacters.length > 0">
       <div class="section-header">
@@ -22,7 +18,7 @@
               :alt="name"
               @load="handleImageLoad($event)"
               @error="handleImageError($event, name)"
-              class="avatar-img"
+              :class="['avatar-img', { 'is-chibi': isChibiAvatarUrl(getAvatarUrl(name)) }]"
             />
           </div>
           <span class="present-name">{{ name }}</span>
@@ -40,8 +36,10 @@
         </span>
       </div>
 
-      <div class="relationship-list" v-if="Object.keys(relationships).length > 0">
-        <div class="relationship-card" v-for="(rel, name) in relationships" :key="name">
+      <TerminalSearch v-if="Object.keys(relationships).length" v-model="query" hint="按名字或关系查找" :count="Object.keys(visibleRelations).length" />
+      <div class="relationship-list" v-if="Object.keys(visibleRelations).length">
+        <div class="relationship-card" v-for="(rel, name) in visibleRelations" :key="name">
+          <ShittimGlassPlate v-if="isDocked" variant="sakura" />
           <button class="discard-btn" @click.stop="forgetRelationship(String(name))" title="遗忘">
             <i class="fas fa-times"></i>
           </button>
@@ -52,7 +50,7 @@
                 :alt="String(name)"
                 @load="handleImageLoad($event)"
                 @error="handleImageError($event, String(name))"
-                class="avatar-img"
+                :class="['avatar-img', { 'is-chibi': isChibiAvatarUrl(getAvatarUrl(String(name))) }]"
               />
             </div>
             <div class="rel-info">
@@ -72,6 +70,7 @@
                 </div>
               </div>
             </div>
+            <ShittimBondHeart v-if="isDocked" :value="rel.好感度 ?? 0" />
           </div>
 
           <!-- 关系数值 -->
@@ -79,11 +78,12 @@
             <div class="stat-item">
               <div class="stat-header">
                 <span class="stat-label">好感度</span>
-                <span class="stat-value" :class="getAffectionClass(rel.好感度)">
+                <span v-if="!isDocked" class="stat-value" :class="getAffectionClass(rel.好感度)">
                   {{ rel.好感度 || 0 }}
                 </span>
               </div>
-              <div class="stat-bar">
+              <ShittimKineticGauge v-if="isDocked" :value="rel.好感度 ?? 0" :max="100" tone="bond" aria-label="好感度" />
+              <div v-else class="stat-bar">
                 <div
                   class="stat-fill affection"
                   :class="getAffectionClass(rel.好感度)"
@@ -114,7 +114,8 @@
                 <span class="stat-label">调教进度</span>
                 <span class="stat-value training">{{ rel.调教进度 || 0 }}%</span>
               </div>
-              <div class="stat-bar">
+              <ShittimKineticGauge v-if="isDocked" :value="rel.调教进度 ?? 0" :max="100" tone="mechanism" aria-label="调教进度" />
+              <div v-else class="stat-bar">
                 <div class="stat-fill training" :style="{ width: `${rel.调教进度 || 0}%` }"></div>
               </div>
             </div>
@@ -126,7 +127,8 @@
                   {{ rel.臣服度 || 0 }}
                 </span>
               </div>
-              <div class="stat-bar">
+              <ShittimKineticGauge v-if="isDocked" :value="rel.臣服度 ?? 0" :max="100" tone="mechanism" aria-label="臣服度" />
+              <div v-else class="stat-bar">
                 <div
                   class="stat-fill submission"
                   :class="getSubmissionClass(rel.臣服度)"
@@ -143,8 +145,8 @@
         <div class="empty-icon">
           <i class="fas fa-heart-crack"></i>
         </div>
-        <p class="empty-title">暂无关系数据</p>
-        <p class="empty-desc">与学园中的人物互动来建立关系</p>
+        <p class="empty-title">{{ query ? '没有匹配的关系' : '暂无关系数据' }}</p>
+        <p class="empty-desc" v-if="!query">与学园中的人物互动来建立关系</p>
       </div>
     </div>
 
@@ -168,7 +170,8 @@
               </div>
             </div>
           </div>
-          <div class="rep-bar">
+          <ShittimKineticGauge v-if="isDocked" :value="getReputationPercentage(Number(value))" :max="100" tone="mechanism" aria-label="势力声望" />
+          <div v-else class="rep-bar">
             <div
               class="rep-fill"
               :class="getReputationClass(Number(value))"
@@ -252,7 +255,12 @@
 </template>
 
 <script setup lang="ts">
+import { useShittimDockedContext } from '../shittim-ui/shittimContext';
+import ShittimGlassPlate from '../shittim-ui/ShittimGlassPlate.vue';
+import ShittimBondHeart from '../shittim-ui/ShittimBondHeart.vue';
+import ShittimKineticGauge from '../shittim-ui/ShittimKineticGauge.vue';
 import SkylinkModuleHeader from '../../../shared/SkylinkModuleHeader.vue';
+import TerminalSearch from '../TerminalSearch.vue';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { getLatestMvuData, replaceLatestMvuData, runLatestMvuTransaction } from '../../../shared/mvuStore';
 import {
@@ -271,12 +279,14 @@ import {
   BACKSTREET_CONTACT_AVATAR_STORAGE_KEY,
   getChibiAvatarName,
   getChibiAvatarUrl,
+  isChibiAvatarUrl,
   getNormalAvatarUrl,
   loadContactAvatarModes,
   saveContactAvatarModes,
   type BackstreetAvatarMode,
 } from '../../phone/backstreetAvatarSettings';
 
+const { isDocked } = useShittimDockedContext();
 const props = defineProps<{
   characterData: any;
 }>();
@@ -296,6 +306,15 @@ const relationships = computed(() => {
   }
 
   return result;
+});
+
+const query = ref('');
+const visibleRelations = computed(() => {
+  const text = query.value.trim().toLowerCase();
+  if (!text) return relationships.value;
+  return Object.fromEntries(Object.entries(relationships.value).filter(([name, item]) =>
+    `${name} ${item.关系类型 || ''}`.toLowerCase().includes(text),
+  ));
 });
 
 const reputations = computed(() => {
@@ -641,8 +660,6 @@ async function forgetRelationship(name: string) {
       if (typeof toastr !== 'undefined') {
         toastr.success(`已遗忘与 ${name} 的关系`);
       }
-
-      window.dispatchEvent(new CustomEvent('mvu-data-updated'));
     });
   } catch (error) {
     console.error('[关系界面] 遗忘失败:', error);
@@ -912,6 +929,13 @@ watch(
       width: 100%;
       height: 100%;
       object-fit: cover;
+      object-position: top center;
+
+      &.is-chibi {
+        object-position: 50% 10%;
+        transform: scale(1.44);
+        transform-origin: 50% 10%;
+      }
     }
 
     i,
@@ -1001,6 +1025,13 @@ watch(
     width: 100%;
     height: 100%;
     object-fit: cover;
+    object-position: top center;
+
+    &.is-chibi {
+      object-position: 50% 10%;
+      transform: scale(1.44);
+      transform-origin: 50% 10%;
+    }
   }
 
   i,

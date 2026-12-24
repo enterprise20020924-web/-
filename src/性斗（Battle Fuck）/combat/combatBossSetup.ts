@@ -1,5 +1,6 @@
 import type { TimedStatusEffect } from '../shared/statusEngine';
 import type { CombatLogEntry } from './types';
+import {EDEN,HEISAKI} from './encounterRules';
 import * as BossSystem from './bossSystem';
 import { DEFAULT_COMBAT_CLIMAX_LIMIT } from '../shared/combatLimits';
 
@@ -103,7 +104,7 @@ export function createBossRuntimeSetup(params: {
         kind: 'setEnemyStatus',
         statusName: '懒惰沉睡',
         effect: {
-          加成: { 基础忍耐力成算: -70 },
+          加成: { 基础忍耐力成算: EDEN.sleepingDefense },
           剩余回合: 99,
         },
       },
@@ -113,7 +114,7 @@ export function createBossRuntimeSetup(params: {
         source: 'system',
         type: 'critical',
       },
-      { kind: 'log', message: '【懒惰效果】你的技能冷却+3，耐力消耗翻倍', source: 'system', type: 'debuff' },
+      { kind: 'log', message: `【懒惰效果】技能冷却 +${EDEN.cooldown}，耐力消耗 ×${EDEN.stamina}`, source: 'system', type: 'debuff' },
     );
   } else if (BossSystem.isElizabethBoss(params.enemyName)) {
     BossSystem.initElizabethBoss();
@@ -174,7 +175,7 @@ export function createBossRuntimeSetup(params: {
       },
       {
         kind: 'log',
-        message: '【利息翻倍】使用A/S/SS级技能后，该技能下次耐力消耗翻4倍',
+        message: `【契约加价】A、S、SS 级技能下次耐力消耗 ×${HEISAKI.price}`,
         source: 'system',
         type: 'debuff',
       },

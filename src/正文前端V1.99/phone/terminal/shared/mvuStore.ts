@@ -1,38 +1,15 @@
 import { migrateTestSkillData } from './skillSaveMigration';
 import { settleExperience } from '../../../progression/experience';
-import { creditMoney, settleMoney, type MoneyIncome } from '../../../money/ledger';
-import { hydrateMessageAmamiState } from '../../../state/persistence';
+import { creditMoney, readMoneyState, settleMoney, type MoneyIncome } from '../../../money/ledger';
+import { commitAmamiStateForMessage, hydrateMessageAmamiState } from '../../../state/persistence';
+import { runSharedLatestMvuTransaction } from '../../../state/mvu-transaction-lock';
 const LATEST_MESSAGE_OPTION: VariableOption = { type: 'message', message_id: 'latest' };
-let latestMvuTransactionTail: Promise<void> = Promise.resolve();
 
 /**
- * Serialize read-modify-write operations on the latest MVU data.
- *
- * Mvu.replaceMvuData replaces the complete data object. Running two mutations
- * concurrently therefore allows a later write based on an older snapshot to
- * overwrite the earlier mutation. Interactive mutations must use this helper.
+ * Serialize read-modify-write operations on the latest MVU data across all iframes/scripts.
  */
-export async function runLatestMvuTransaction<T>(operationName: string, operation: () => T | Promise<T>): Promise<T> {
-  const previousTransaction = latestMvuTransactionTail;
-  const transaction = previousTransaction
-    .catch(() => undefined)
-    .then(async () => {
-      const startedAt = performance.now();
-      try {
-        return await operation();
-      } finally {
-        const elapsed = Math.round(performance.now() - startedAt);
-        if (elapsed >= 250) {
-          console.info(`[性斗学园] MVU事务完成：${operationName}（${elapsed}ms）`);
-        }
-      }
-    });
-
-  latestMvuTransactionTail = transaction.then(
-    () => undefined,
-    () => undefined,
-  );
-  return transaction;
+export function runLatestMvuTransaction<T>(operationName: string, operation: () => T | Promise<T>): Promise<T> {
+  return runSharedLatestMvuTransaction(operationName, operation);
 }
 
 export const FORBIDDEN_MVU_PATHS = [
@@ -139,7 +116,8 @@ export function isForbiddenMvuPath(path: string): boolean {
 
 export function sanitizeMvuData(mvuData: Mvu.MvuData): string[] {
   hydrateMessageAmamiState(mvuData);
-  settleMoney(mvuData);
+  // 旧档先建资金账本，保留经验恢复时的判定。常规写回由经验结算一并核算收支。
+  if (!readMoneyState(mvuData)) settleMoney(mvuData);
   settleExperience(mvuData);
   migrateTestSkillData(mvuData?.stat_data);
   const statData = mvuData?.stat_data;
@@ -205,12 +183,17 @@ export async function grantMoneyWithUpdates(updates: Record<string, any>, amount
   });
 }
 
-export async function replaceLatestMvuData(mvuData: Mvu.MvuData): Promise<void> {
+export async function replaceLatestMvuData(
+  mvuData: Mvu.MvuData,
+  detail?: { source: string; contact: string },
+): Promise<void> {
   if (!(await waitForMvu())) {
     return;
   }
   sanitizeMvuData(mvuData);
-  await Mvu.replaceMvuData(mvuData, LATEST_MESSAGE_OPTION);
+  const writePayload = commitAmamiStateForMessage(mvuData, 'latest');
+  await Mvu.replaceMvuData(writePayload, LATEST_MESSAGE_OPTION);
+  window.dispatchEvent(new CustomEvent('mvu-data-updated', { detail }));
 }
 
 export async function updateLatestMvuData(

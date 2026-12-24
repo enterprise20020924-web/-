@@ -10,115 +10,69 @@ export const SECOND_USER_STORY_LEGACY_PROMPT_IDS = [
 export const SECOND_USER_STORY_SOURCE_MESSAGE_ID = 3;
 export const SECOND_USER_SHIZUYA_STORY_NOTE = '（学园里没几个人知道什亭之匣，包括神崎凛）';
 
-export const SECOND_USER_SHIZUYA_STORY_PROMPT = `就在神崎凛递出通行证、准备迈步带着<user>离开校门口的刹那——
+export const SECOND_USER_GYARU_STORY_PROMPT = `亮着丝绸干洗费与精神赔偿条款的手机屏幕悬在半空，金额栏后面跟着一长串零。<RGB><user></RGB>扫了一眼那串把把自己卖了都凑不齐的数字后索性懒得鸟她这索赔，把金属球棒往腋下一夹，双臂抱拢在胸前，凭着一米八二的身高垂眼俯视<RGB>维多利亚戈德温</RGB>头顶的金发发旋。
 
-“呀吼~视线请往这边看哦~♪”
+“哈，不赖，老娘从小到大，还真没被仗着几个臭钱就敢乱汪汪的豆芽菜这么狂过。”
 
-一道慵懒又欢快的嗓音，突兀地从旁边的行道树下传来。
-紧接着，斜倚在树干上的少女漫不经心地抬起手，打了个清脆的响指。
+旁边两名拎着社团招新花篮的女生倒抽一口凉气。<RGB><user></RGB>探出两根手指，顺手替对方弹掉落在定制制服肩头的一小片棕榈碎叶，视线顺着那截单薄锁骨滑向十厘米细高跟。
 
-啪。
+“都这么高的跟了还比我矮一个头，也不知道哪来的勇气呢。”
 
-一瞬间，整个世界被抽干了色彩。
-蔚蓝从天幕上流淌殆尽，翠绿自草坪间蒸发消失，视野所及的一切都在眨眼间褪成了黑白相片。
+“本来想直接赏你一拳长长记性的……可瞅瞅你这风一吹就倒的小身板，我这一拳下去你怕是能额外放个小长假来呢~要不干脆就揍你一顿吧，把你揍进医院了还能再多按几个0呢。”
 
-喧闹的师生们连同动作一起被死死定格在了这一秒——不远处一名女生手里的咖啡杯刚刚脱手，泼洒而出的棕褐色液体悬停在半空中，她张大嘴巴，脸上的表情还凝固在惊叫出声的前一瞬；而近在咫尺的神崎凛，也保持着向前迈出一步的姿态纹丝不动。
+“不过我看你怕我怕得要死吧，豆芽菜？”
 
-甚至连树干旁那名少女——响木天音那头本该璀璨似金的及腰长发，此刻也在黑白的世界里敛去了光泽。
+“你、你说谁是豆芽菜——？！”<RGB>维多利亚戈德温</RGB>攥着手机的指骨绷紧，手腕上的珍珠链子撞得乱响，胸口剧烈起伏着往前顶了半步。
 
-她懒洋洋地从树干上直起身子，踩着置身事外的轻快步调，不紧不慢地踱步到<user>面前：
+“天哪，那个白毛新生连女权协会的调教部长都敢拍肩膀？”围在花坛边的眼镜男生压低脑袋往同伴身后缩。
 
-“呼……紧赶慢赶，总算是用最快速度把学生会那堆烦人的公务给清掉啦。放心吧，在这个连风都停下来的领域里，我们的悄悄话不会被任何人听见——来，学妹，前辈我有件超棒的入学礼物要送给你哦~”
+“好啦好啦~两边都把拳头收一收，大清早的火气这么大，脸上可是要长痘痘的哦？”
 
-话音未落，响木天音手腕一翻，凭空“变”出了一台银色的平板电脑。
+一块烫金封皮的学生会巡查夹板横空探出，恰好隔在两人快要撞上鼻尖的视线中央。<RGB>响木天音</RGB>头顶那撮金色呆毛一晃一晃，笑眯眯地拨开前排人群站定。她收起夹板，熟稔地挽起双臂抱在胸前，偏过脑袋睨向肩膀发抖的<RGB>维多利亚戈德温</RGB>。
 
-对，用“变”这个字绝对没有夸张。因为就在刚才那一秒，她身旁凭空荡开了一圈小小的、宛如金色涟漪般的传送门，紧接着这台平板就这么水灵灵地落在了她掌心里——那架势，简直跟某位喜欢居高临下喊人“杂修”的金闪闪自大狂如出一辙。
+“差不多得了吧，<RGB>维多利亚</RGB>。你是知道我手段的，我办事可不像<RGB>神崎</RGB>委员长那样一板一眼只讲究『公平秩序』——真在我眼皮子底下闹大了，你应该也不想害得<RGB>莎拉</RGB>专门黑着一张脸，亲自来学生会总部领你回去吧？”
 
-直接把<user>的眼睛都看直了。
+“副会长倒是来得巧，我不过是在教新生懂点礼数罢了。”<RGB>维多利亚戈德温</RGB>指尖按灭手机屏幕，脸上端着的淑女笑意僵硬了一瞬。她恨恨地咬了咬牙，从跟班女生的花篮里抽出一块蕾丝手帕擦了擦刚被拍过的肩头，鼻腔里挤出一记冷气，甩开裙摆踩着细高跟大步离去。
 
-“锵锵~这孩子的名字叫『什亭之匣』。看到主屏幕上那个同名的蓝色图标了吗？”天音笑眯眯地把平板翻转过来展示给<user>看，竖起一根食指在屏幕前轻轻晃了晃，“只要点开这里，全校所有学生的『性斗』档案就都能随便翻阅了哦——嘛，虽然也有一部分属于『绝密事项』，已经被刻意归档锁起来就是啦~”
+“呼……总算消停了。走吧走吧，<RGB><user></RGB>同学，再待下去你可就要被当成大猩猩围观咯~”
 
-“要是学妹脸皮薄，不好意思当面找人发起性斗的话，也可以直接用它在线上发出决斗申请。至于其他林林总总的隐藏功能嘛……以后你慢慢摸索就知道咯。啊，对了，里面已经提前存好了我的私人联络方式，遇到什么摆不平的麻烦，随时欢迎来找前辈我撒娇哦？”
+不等四周看呆的新生回过神，<RGB>响木天音</RGB>已经自来熟地一把拽住<RGB><user></RGB>的敞怀校服袖口，拉着她拐进了右侧安静的林荫校道。路边一名正发着游泳部传单的矮个子男生冷不丁对上<RGB><user></RGB>的金瞳与鲨鱼齿，手一哆嗦，半沓彩印传单哗啦散了一地，贴着樟树干滑到了灌木丛后头。
+还真把自己当动物园猛兽防着啊。<RGB><user></RGB>翻了个白眼，迈开长腿跟上前面的金发学姐。
 
-说到这，她忽然微微倾身凑近了些，双手背在身后，笑意盈盈的眼眸里多了几分意味深长的促狭：
+樟树浓荫滤掉了大道上的喧闹。走出几十米远，<RGB>响木天音</RGB>松开手，夸张地叹了口气，双手合十朝<RGB><user></RGB>露出苦笑。
 
-“不过呢，『我把这东西交给你』这件事本身，可也是最高级别的归档机密哦？小嘴巴记得要拉好拉链——毕竟啊，以现在学生会对这所学园的掌控力，哪怕哪个男生半夜躲在被窝里对着我的照片偷偷打手冲，我这边都能在第一秒收到警报呢。所以啦，前辈我真的很希望我们能一直和睦相处下去，明白了吗~？”
+“嘛嘛，真是抱歉啦，让你入学第一天就撞见这么倒胃口的事情~其实对刚才那帮家伙，我们学生会也很头疼呢。里面不少都是家里手眼通天*的大小姐，哪怕想取缔都下不去手。”
 
-“哈啊……？！不是，前辈你上来就这么自来熟的吗！而且举例能不能稍微挑一点女高中生能听的词汇啊，你这么一说<user>根本不敢收下这玩意儿了好吧！”<user>嘴角狠狠一抽，终究还是没忍住把吐槽吼了出来。
+“看得出来，出门还自带捧花篮擦肩膀的跟班，排场够足的。”<RGB><user></RGB>把球棒换到左手，随口接了一句。
 
-“诶~有那么夸张吗？”天音无辜地耸了耸肩，不容分说地把平板塞进<user>怀里，“但你换个角度想想看嘛——要是我今天一脸严肃地掏出一沓保密协议逼你按手印，再戴上白手套、像黑手党交接脏物一样郑重其事地把平板递给你，你现在岂不是要慌得报警了？再说了，我又不是什么站在站前十字路口发纸巾的打工妹，哪可能随便抓个路过的新生就塞一台这种宝贝呀。”
+<RGB>响木天音</RGB>只能尴尬地笑笑，单手拉开随身的制服包，从一叠签批完毕的公文袋旁摸出一台银白色的轻薄平板。她捏着平板边缘在<RGB><user></RGB>胸前挂着的临时入学铭牌上轻轻一贴，机身侧面滴地闪过一星绿灯，随后便被她随手塞进了<RGB><user></RGB>掌心里。
 
-她轻巧地退后半步，拍了拍手，原本散漫随意的神情忽然收敛了几分，唇角勾起一抹似笑非笑、却又带着某种宿命意味的弧度：
+“啊，对了，顺便送你一份入学见面礼吧~这是我母亲的公司『天蚀科技』所最新研发的次世代个人终端平板——『什亭之匣』。有了这孩子，全校绝大部分学生的档案与特性你都能随时调出来看。顺带还集成了不少妙妙小功能哦，不过具体怎么玩，就交给你自己慢慢探索啦。”
 
-“——那么，容我以『苍蓝星』之名，正式欢迎你的到来吧。欢迎来到天海学园哦，我的继任者，阿斯特赖亚的二代目勇者——『魔装影姬』酱~”
+“你们这就没有那种家境比较平凡的人？”
 
-丢下这句石破天惊的话语，天音干脆利落地转过身去，随手撩了一下垂落腰际的长发。
-就在她侧过脸的那一刹那，<user>似乎在她的眼底窥见了一双截然不同的眼睛——那是燃烧着金色焰光的竖窄蛇瞳。尽管在这片时间暂停的世界里无法看到任何色彩，但<user>依然能无比笃定地作出如此断定。
+“你觉得自己平凡？”被呛了一句后，<RGB><user></RGB>还是选择闭上了嘴。
 
-还没等<user>从大脑宕机的震惊中回过神，天音已经背对着这边懒懒地挥了挥手，哼着莫名悲恸的小曲走远了：
+玻璃屏幕亮起半秒，一个有着浅蓝短发的水手服小人剪影在角落里飞快眨了下眼，转瞬又隐回待机黑屏。
+这玩意儿里头居然还养着电子宠物？<RGB><user></RGB>新奇地拿指腹蹭了蹭微凉的金属边框，跟在<RGB>响木天音</RGB>身侧一路闲聊着穿过树影，很快走到了第七教学楼前的分岔路口。
 
-“如果都回不来~ 那么我该为了谁而存在~♪”
+台阶下正有两名男新生弯着腰，怀里高高摞着四五个粉色化妆箱与软垫教材，大气不敢出地跟在几个空手谈笑的女生屁股后面往楼里挪。往前走出两步的<RGB>响木天音</RGB>瞥见这一幕，停下高跟乐福鞋，转过身回过头来。
 
-“等一下！所以前辈，当初你和大家到底遇上了什么——”
+“哦对了，<RGB><user></RGB>同学，其实我这边……还有一个小小的私人委托想拜托你呢。”
 
-<user>下意识地伸出手想要追问，可话才刚喊到“什么”两个字，清脆的响指声便再次于耳畔炸响。
+“嗯？学姐尽管说。”<RGB><user></RGB>停住步子，目光从那两个快被化妆箱压垮脊梁的男生背影上收回来。
 
-啪！
+“你应该也对这所学园里男生的现状感到很不爽吧？既然如此，我希望你能亲手教会他们——除了窝囊的『畏缩』和『妥协』之外，其实还存在着第三条道路。”
 
-视野中的响木天音瞬间消失得无影无踪。
-下一秒，被抽离的色彩如同决堤的潮水般尽数回归——天空晴朗依旧，草地也恢复了鲜活的翠绿，不远处那杯从咖啡杯里泼出来的液体终于走完了它的轨迹，“啪”地一声砸在地面上。
+<RGB>响木天音</RGB>竖起一根食指抵在唇边，促狭地眨了眨眼。
 
-那个张着嘴巴的女生，也终于把卡在嗓子眼里的那一声悲鸣彻底喊完了：
+“只要不闹出什么真正过分的大乱子，哪怕你想在学校里拉着他们扯旗子拉帮派……我们学生会，也会默契地保持『睁一只眼闭一只眼』的立场哦~？”
 
-“——啊啊啊我操！我刚买的咖啡啊！！”
+手里拎着新平板的<RGB><user></RGB>先是一愣，随即单手把“什亭之匣”往空中抛起半寸又稳稳接住，咧开嘴露出一整排白亮尖锐的鲨鱼齿。
 
-${SECOND_USER_SHIZUYA_STORY_NOTE}`;
+“哦豁？那可真是——正合我意啊！”
 
-export const SECOND_USER_GYARU_STORY_PROMPT = `**“哈，不赖，老娘从小到大，还真没被长着几个臭钱就敢乱汪汪的豆芽菜这么狂过。”**
-
-**<user>双手抱胸，居高临下地盯着维多利亚：**
-
-**“本来想直接赏你一拳长长记性的……可瞅瞅你这风一吹就倒的小身板，我这一拳下去你怕是能额外放个小长假来呢~”**
-
-**“你、你说谁是豆芽菜——？！”**
-
-**眼看迎新大道就要在开学第一天演变成全武行现场，一道轻快又带着几分无奈的嗓音终于插了进来：**
-
-**“好啦好啦~两边都把拳头收一收，大清早的火气这么大，脸上可是要长痘痘的哦？”**
-
-**姗姗来迟的响木天音笑眯眯地拨开人群，熟稔地横插进两人那快要擦出火花的视线中央。**
-**她先是转过头，看似温和、实则带着几分警告意味地睨向气得发抖的维多利亚：**
-
-**“差不多得了吧，维多利亚。你是知道我的，我办事可不像神崎委员长那样一板一眼只讲究『公平秩序』——要是在我眼皮子底下闹大了，你应该也不想害得莎拉专门黑着一张脸，亲自来学生会总部领你回去吧？”**
-
-**听到“莎拉”和“学生会总部”这两个词，哪怕嚣张如维多利亚，表情也瞬间僵硬了一瞬，最终只能咬了咬牙，冷哼一声拂袖而去。**
-
-**“呼……总算消停了。走吧走吧，<user>同学，再待下去你可就要被当成大猩猩围观咯~”**
-
-**不等周围看呆的新生们反应过来，响木天音已经自来熟地一把拽住<user>的袖子，带着她拐进了旁边安静的林荫校道。**
-
-**确认甩开了喧闹的人群后，这位金发学姐才夸张地叹了口气，双手合十朝<user>露出一抹苦笑：**
-
-**“嘛嘛，真是抱歉啦，让你入学第一天就撞见这么倒胃口的事情~其实对刚才那帮家伙，我们学生会也很头疼呢。里面不少都是家里手眼通天的大小姐，哪怕想彻底取缔都下不去手。”**
-
-**说着，天音像是想起了什么，随手从随身的制服包里摸出一台银白色的轻薄平板，像发糖果似的塞进了<user>手里：**
-
-**“啊，对了，顺便送你一份入学见面礼吧~这是『天蚀科技』最新研发的次世代个人终端平板——『什亭之匣』。有了这孩子，全校绝大部分学生的档案与特性你都能随时调出来看。顺带还集成了不少妙妙小功能哦，不过具体怎么玩，就交给你自己慢慢探索啦。”**
-
-**两人一路聊着走到了教学楼前的分岔路口。**
-**正当准备分别时，走出两步的响木天音忽然停下脚步，转过身回过头来：**
-
-**“哦对了，<user>同学，其实我这边……还有一个小小的私人委托想拜托你呢。”**
-
-**“你应该也对这所学园里男生的现状感到很不爽吧？既然如此，我希望你能亲手教会他们——除了窝囊的『畏缩』和顺从的『妥协』之外，其实还存在着第三条道路。”**
-
-**天音竖起一根食指抵在唇边，促狭地眨了眨眼：**
-
-**“只要不闹出什么真正过分的大乱子，哪怕你想在学校里拉着他们扯旗子拉帮派……我们学生会，也会默契地保持『睁一只眼闭一只眼』的立场哦~？”**
-
-**闻言，手里还拎着那台新平板的<user>先是一愣，随即嘴角高高扬起，露出了今天踏入校门以来最痛快、也最桀骜不驯的笑容：**
-
-**“哦豁？那可真是——正合我意啊！”**`;
+<RGB>响木天音</RGB>弯起眉眼挥了挥手，转身步入通往中央权力之塔的主干道。八点整的早课预备铃声从教学楼顶层传开，不远处那个扛着一摞粉色化妆箱的瘦弱男生脚下一绊，最顶上的箱子打着旋儿直朝<RGB><user></RGB>脚边滑了过来。`;
 
 const SECOND_USER_CHUUNI_STORY_PROMPT = `“来吧，抓住我的手，我把时间暂停了慢慢讲。”
 
@@ -143,10 +97,18 @@ const SECOND_USER_CHUUNI_STORY_PROMPT = `“来吧，抓住我的手，我把时
 
 “我再打一次响指后，周围的时间就会恢复流动了。至于出去之后什么该说、什么不该说……我想，我们的侦探小姐心里应该也有本谱吧？”`;
 
-const secondUserStories = new Map([
-  ['f_magic_girl', SECOND_USER_SHIZUYA_STORY_PROMPT],
-  ['f_gyaru', SECOND_USER_GYARU_STORY_PROMPT],
-  ['f_chuuni', SECOND_USER_CHUUNI_STORY_PROMPT],
+const secondUserStories = new Map<string, () => string | Promise<string>>([
+  [
+    'f_magic_girl',
+    async () => {
+      const { default: story } = await import(
+        /* webpackChunkName: "shizuya-shittim" */ './shizuya-shittim-introduction.txt?raw'
+      );
+      return `${story.trimEnd()}\n\n${SECOND_USER_SHIZUYA_STORY_NOTE}`;
+    },
+  ],
+  ['f_gyaru', () => SECOND_USER_GYARU_STORY_PROMPT],
+  ['f_chuuni', () => SECOND_USER_CHUUNI_STORY_PROMPT],
 ]);
 
 export function usesSecondUserStoryInput(identityId: string | null | undefined) {
@@ -158,12 +120,21 @@ type StoryInputChatMessage = {
   role: string;
   is_hidden?: boolean;
   message?: string;
+  extra?: Record<string, unknown>;
 };
+
+export function isBattleLogStoryMessage(message: { extra?: Record<string, unknown> } | null | undefined) {
+  return message?.extra?.bp_battle_log_request === true;
+}
 
 export function resolveSecondUserStoryGenerationMessage(messages: readonly StoryInputChatMessage[]) {
   const visibleMessages = messages.filter(message => message.is_hidden !== true);
   const latestMessage = visibleMessages.at(-1);
-  if (latestMessage?.role === 'user' && latestMessage.message_id === SECOND_USER_STORY_SOURCE_MESSAGE_ID) {
+  if (
+    latestMessage?.role === 'user' &&
+    latestMessage.message_id === SECOND_USER_STORY_SOURCE_MESSAGE_ID &&
+    !isBattleLogStoryMessage(latestMessage)
+  ) {
     return latestMessage;
   }
 
@@ -177,18 +148,20 @@ export function resolveSecondUserStoryGenerationMessage(messages: readonly Story
   }
 
   const sourceUserMessage = visibleMessages.at(-2);
-  return sourceUserMessage?.role === 'user' && sourceUserMessage.message_id === SECOND_USER_STORY_SOURCE_MESSAGE_ID
+  return sourceUserMessage?.role === 'user' &&
+    sourceUserMessage.message_id === SECOND_USER_STORY_SOURCE_MESSAGE_ID &&
+    !isBattleLogStoryMessage(sourceUserMessage)
     ? sourceUserMessage
     : null;
 }
 
-export function buildSecondUserStoryInput(
+export async function buildSecondUserStoryInput(
   message: string,
   userRoleName: string | null | undefined,
   identityId: string | null | undefined,
 ) {
-  const story = secondUserStories.get(identityId ?? '');
-  if (story === undefined) return null;
+  const readStory = secondUserStories.get(identityId ?? '');
+  if (readStory === undefined) return null;
   const existing =
     /(<amami_opening_instruction\b[^>]*\bscene\s*=\s*["']shittim-introduction["'][^>]*>)([\s\S]*?)(<\/amami_opening_instruction\s*>)/i.exec(
       message,
@@ -203,6 +176,6 @@ export function buildSecondUserStoryInput(
     const replacement = `${existing[1]}${body}${existing[3]}`;
     return message.replace(existing[0], () => replacement);
   }
-  const body = wrapIdentityPresetRgbNames(story, identityId, userRoleName);
+  const body = wrapIdentityPresetRgbNames(await readStory(), identityId, userRoleName);
   return `${message.trimEnd()}\n\n<amami_opening_instruction scene="shittim-introduction">\n${body}\n</amami_opening_instruction>`;
 }

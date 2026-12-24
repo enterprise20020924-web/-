@@ -5,7 +5,6 @@
         <span class="amami-map-people-spark" aria-hidden="true">✦</span>
         <h4 :id="headingId">可能遇见</h4>
       </div>
-      <span>人物导览</span>
     </header>
     <span class="amami-map-sr-only" role="status">{{ followAnnouncement }}</span>
 
@@ -85,7 +84,6 @@
                 </div>
                 <button type="button" aria-label="收起人物说明" @click="closePerson"><MapIcon name="close" /></button>
               </div>
-              <p v-if="!avatarUrl(selectedEncounter)" class="amami-map-person-avatar-note">Q版头像待补，暂以姓名展示</p>
               <button
                 type="button"
                 class="amami-map-person-follow-action"
@@ -105,7 +103,6 @@
                   ><strong>{{ visit.place }}</strong>
                 </div>
                 <p v-if="visit.note">{{ visit.note }}</p>
-                <small v-if="visit.inferred">参考推定</small>
               </div>
               <div v-if="selectedPlaces.length" class="amami-map-person-places">
                 <button

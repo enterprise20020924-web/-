@@ -2010,7 +2010,8 @@ export const skills: Record<string, SkillData> = {
   神崎凛_1: {
     id: '神崎凛_1',
     name: '完美束缚',
-    description: '以肉眼难以捕捉的速度,用特制的绳索将对手捆绑成标准的后手缚或高跪姿,每一圈都精准地勒在关节与敏感点上。',
+    description:
+      '以肉眼难以捕捉的手法甩出特制麻绳，瞬间将对手反剪双手捆成挺胸塌腰的后手缚或高跪姿；粗糙绳圈勒进关节与丰满软肉里，逼得胸口与下身毫无防备地向前挺出。',
     effectDescription: '造成208%性斗力伤害，束缚1回合',
     icon: 'Lock',
     type: SkillType.CONTROL,
@@ -2029,7 +2030,7 @@ export const skills: Record<string, SkillData> = {
     id: '神崎凛_2',
     name: '绳艺悬吊',
     description:
-      '将被束缚的对手如艺术品般吊在空中,在完全的无助与暴露中,用重力与绳索的摩擦对其进行持续的、无休止的折磨。',
+      '将五花大绑的对手直接吊离地面悬空晃荡，失去落脚支点的体重全压在勒进大腿根与股间的麻绳上；每一次挣扎晃动都会让粗糙绳结顺着腿间软肉来回深陷磨蹭，吊在半空无处借力。',
     effectDescription: '造成80%性斗力伤害，束缚1回合',
     icon: 'Lock',
     type: SkillType.CONTROL,
@@ -2047,7 +2048,8 @@ export const skills: Record<string, SkillData> = {
   神崎凛_3: {
     id: '神崎凛_3',
     name: '龟甲缚固定',
-    description: '用复杂的绳结将被缚者的身体固定成龟甲缚形态,使其性器与敏感点完全暴露在外,便于后续进行精准的调教。',
+    description:
+      '用繁复淫靡的菱形绳结将对手全身勒出深陷的肉感绳痕，股间粗绳故意卡进腿根向两侧拉开，无论硬挺肉棒还是湿润蜜穴都被勒得大张外翻、暴露在空气里任她玩弄。',
     effectDescription: '造成80%性斗力伤害，束缚1回合',
     icon: 'Lock',
     type: SkillType.CONTROL,
@@ -2065,7 +2067,8 @@ export const skills: Record<string, SkillData> = {
   神崎凛_4: {
     id: '神崎凛_4',
     name: '乳首绳缚',
-    description: '用纤细而坚韧的丝线,精巧地缠绕、捆绑、拉扯对手的乳头,通过持续的刺激与痛感,将其开发成新的快感源泉。',
+    description:
+      '用纤细坚韧的红丝线绕住对手两边乳头一圈圈收紧打结，把充血肿胀的乳尖勒成发紫的凸起，再故意拽着丝线末端轻轻扯动弹拨，用尖锐刺痛混着酥麻感反复刺激胸口。',
     effectDescription: '造成208%性斗力伤害，束缚1回合',
     icon: 'Lock',
     type: SkillType.CONTROL,
@@ -2084,7 +2087,7 @@ export const skills: Record<string, SkillData> = {
     id: '神崎凛_5',
     name: '丝袜束缚',
     description:
-      '脱下自己尚有余温的吊带袜,一根用于捆绑对手双手,另一根则粗暴地塞入其口中,用私密的气味进行精神与呼吸的双重支配。',
+      '当面褪下自己刚穿过、还裹着温热腿汗的吊带黑丝，一只直接将对手双手手腕反绑勒紧，另一只团成湿软一团粗暴塞进对手嘴里堵住呻吟，逼对手满嘴都是她浓郁的丝袜汗味。',
     effectDescription: '造成50%性斗力伤害，443%魅力伤害，束缚1回合',
     icon: 'Lock',
     type: SkillType.CONTROL,
@@ -2106,7 +2109,7 @@ export const skills: Record<string, SkillData> = {
     id: '神崎凛_6',
     name: '内衣口枷',
     description:
-      '将自己刚换下的、沾染了少女汗渍与体香的纯棉内裤作为口枷,强行塞满对手的口腔,让其在羞耻与兴奋中逐渐窒息。',
+      '把自己刚从腿间脱下、裆部还洇着温热湿汗与少许骚水的纯棉内裤直接塞满对手口腔充当口枷；湿黏布料贴着舌苔堵死呼吸与求饶，每一口喘息都只能吸入她私处的闷热体香。',
     effectDescription: '造成120%性斗力伤害，394%魅力伤害',
     icon: 'Heart',
     type: SkillType.CHARM,
@@ -2128,7 +2131,7 @@ export const skills: Record<string, SkillData> = {
     id: '神崎凛_7',
     name: '气味支配',
     description:
-      '将对手的头部按在自己穿着丝袜的大腿或刚脱下鞋袜的脚底,在密闭的空间内用浓郁的、带有绝对支配意味的气味进行洗脑。',
+      '扣住被绑紧的对手后脑勺，强行把对手整张脸按进自己裹着黑丝的大腿根或刚脱掉鞋袜、泛着微酸潮汗的裸足足底里，试图用密不透风的体温与浓郁汗味闷乱对手的神智。',
     effectDescription: '造成50%性斗力伤害，443%魅力伤害',
     icon: 'Brain',
     type: SkillType.MENTAL,
@@ -2149,7 +2152,8 @@ export const skills: Record<string, SkillData> = {
   神崎凛_8: {
     id: '神崎凛_8',
     name: '肉棒束缚',
-    description: '用细绳紧紧地、一圈圈地缠绕对手的阴茎根部与龟头,通过控制血液流动来延长勃起时间,并施加持续的紧缚快感。',
+    description:
+      '针对男性对手时，用细绳一圈圈勒紧肉棒根部与冠状沟锁死充血，逼得龟头紫胀发烫、先走汁直冒却软不下去；针对女性对手时，则将打满粗大绳结的麻绳勒进湿滑蜜穴口与阴唇缝隙并系紧充血阴蒂，每动一下都被粗糙绳结磨得淫水乱流。',
     effectDescription: '造成208%性斗力伤害',
     icon: 'Sword',
     type: SkillType.PHYSICAL,
@@ -2167,7 +2171,8 @@ export const skills: Record<string, SkillData> = {
   神崎凛_9: {
     id: '神崎凛_9',
     name: '射精管理',
-    description: '在对手即将高潮的瞬间,通过收紧肉棒上的绳索或用手指精准按压会阴,强制中断射精,以此反复折磨,摧毁其意志。',
+    description:
+      '专挑对手小腹痉挛、马上要射精或潮吹丢出来的前一秒出手：要么拽紧股间绳圈并按住男性会阴把精液硬憋回去，要么一把掐住女性肿胀阴蒂截断高潮痉挛，企图用反复憋到发痛的寸止折磨瓦解对手的反抗心。',
     effectDescription: '造成208%性斗力伤害',
     icon: 'Sword',
     type: SkillType.PHYSICAL,
@@ -2186,7 +2191,7 @@ export const skills: Record<string, SkillData> = {
     id: '神崎凛_10',
     name: '感官剥夺',
     description:
-      '用自己的丝袜与内裤,将对手的眼睛、口鼻全部蒙住,在完全的黑暗、窒息与气味侵蚀中,放大其对后续调教的恐惧与期待。',
+      '用自己带着体温与潮湿汗意的丝袜蒙死对手双眼，再拿刚换下的湿润内裤勒紧口鼻，企图让对手在漆黑窒息与满鼻雌性骚香的包裹中失去方位感，放大每一寸皮肤被绳索或手指触碰时的战栗。',
     effectDescription: '造成120%性斗力伤害，394%魅力伤害',
     icon: 'Heart',
     type: SkillType.CHARM,
@@ -2207,7 +2212,8 @@ export const skills: Record<string, SkillData> = {
   神崎凛_11: {
     id: '神崎凛_11',
     name: '完全臣服',
-    description: '通过长时间、高强度的束缚与调教,让对手的身体与精神都产生对绳索的依赖性,最终发自内心地渴求被她束缚。',
+    description:
+      '试图通过长时间的紧缚勒肉、悬空失重与高潮寸止轮番施压，一点点磨垮对手的体力与心理防线，诱导对手对麻绳勒进皮肉的窒息紧绷感产生顺从与依赖。',
     effectDescription: '造成80%性斗力伤害，束缚3回合',
     icon: 'Lock',
     type: SkillType.CONTROL,

@@ -1,0 +1,166 @@
+/* The dialogue belongs to the foreground. Keep eye lines fixed when the voice changes. */
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'] {
+  --left-x: 30cqw;
+  --right-x: 70cqw;
+  --left-y: 10cqh;
+  --right-y: 10cqh;
+  --left-zoom: 1.02;
+  --right-zoom: 1.02;
+  --water-level: 0%;
+  --lens: 1px;
+  --dolly: 1.04;
+  --pan: 0%;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'][data-shot='establish'] {
+  --dolly: 1.012;
+  --lens: 0px;
+}
+[data-camera='director'][data-shot='establish'] .bp-galgame-sprites,
+[data-camera='director'][data-shot='single'] .is-npc {
+  visibility: hidden;
+  pointer-events: none;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'][data-shot='single'] {
+  --left-x: 50cqw;
+  --left-zoom: 1.12;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'] .bp-actor-sprite .bp-actor-portrait {
+  transition: filter .34s, opacity .3s, translate .51s var(--tide-ease);
+}
+[data-camera='director'] .bp-actor-sprite[aria-hidden='true'] { pointer-events: none; }
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'][data-shot='three'] {
+  --left-x: 20cqw;
+  --right-x: 78cqw;
+  --left-y: 16cqh;
+  --right-y: 13cqh;
+  --left-zoom: .88;
+  --right-zoom: .91;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'] .bp-galgame-sprites .bp-actor-sprite.is-guest {
+  --place: 48cqw;
+  --zoom: .96;
+  --level: 8cqh;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'][data-shot='close'] {
+  --dolly: 1.19;
+  --lens: 3.3px;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'][data-shot='close'] .bp-galgame-sprites .bp-actor-sprite.is-active {
+  --level: 6.6cqh;
+  --place: 50cqw;
+  --zoom: 2.31;
+}
+.ContentChatRenderer [data-camera='director'][data-shot='close'] .bp-galgame-sprites .bp-actor-sprite.is-active:has(.is-visible[data-detail='regular']) {
+  --zoom: 1.65;
+  --level: 9.4cqh;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'][data-shot='close'] .bp-actor-sprite.is-muted {
+  transition: opacity .21s ease-out;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'][data-shot='over'] {
+  --dolly: 1.13;
+  --lens: 2.6px;
+  --pan: 0%;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'][data-shot='over'] .bp-galgame-sprites .bp-actor-sprite.is-active {
+  --zoom: 1.76;
+  --level: 8cqh;
+  --place: 59cqw;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'][data-shot='over'] .bp-galgame-sprites .bp-actor-sprite.is-active.is-user {
+  --place: 41cqw;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'][data-shot='over'] .bp-galgame-sprites .bp-actor-sprite.is-muted {
+  --place: -5cqw;
+  --zoom: 2.1;
+  --level: 8cqh;
+  opacity: .69;
+  filter: brightness(0) drop-shadow(0 0 8px #193461) blur(4px);
+  transition: opacity .35s, transform .46s var(--tide-ease);
+  pointer-events: none;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'][data-shot='over'] .bp-galgame-sprites .bp-actor-sprite.is-muted.is-npc {
+  --place: 105cqw;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'][data-shot='over'] .bp-galgame-sprites .bp-actor-sprite.is-muted.is-guest {
+  opacity: 0;
+}
+.amami-stage:has([data-camera='director'][data-shot='over'][data-target='user']) .sky-port:not(:hover,:focus-within) {
+  opacity: .58;
+  transition: opacity .2s;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'] .tide-dialogue.has-route .tide-line {
+  margin-right: 35%;
+  text-wrap: pretty;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'] .tide-dialogue .tide-projection {
+  mask-image: linear-gradient(90deg,transparent,#000 45%),linear-gradient(transparent,#000 18%);
+  mask-composite: intersect;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'][data-tide='dark'] {
+  --tide-marker: #ffa0bc;
+  --lens: 2px;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'][data-tide='ebb'] {
+  --left-y: 10cqh;
+  --right-y: 10cqh;
+  --left-zoom: .815;
+  --right-zoom: .815;
+  --dolly: 1.008;
+  --lens: 0px;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'][data-tide='ebb'][data-shot='three'] {
+  --left-y: 16cqh;
+  --right-y: 16cqh;
+  --left-zoom: .75;
+  --right-zoom: .75;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'][data-tide='ebb'] .bp-galgame-sprites .bp-actor-sprite.is-guest {
+  --level: 11cqh;
+  --zoom: .8;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'][data-tide='ebb'] .bp-actor-sprite:has(.is-visible)::before {
+  content: '';
+  position: absolute;
+  width: 73%;
+  height: 5.2%;
+  left: 13%;
+  bottom: .6%;
+  background: radial-gradient(ellipse, #06182c85, transparent 68%);
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'] .tide-dialogue :is(.tide-line,.speaker-print,.tide-name) {
+  transition: none;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director']:not([data-tide='ebb']) .tide-dialogue :is(.tide-line,.speaker-print,.tide-name) {
+  visibility: visible;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ContentChatRenderer .bp-galgame-screen[data-camera='director'] .bp-galgame-scene-bg {
+    transition: transform .82s var(--tide-ease), filter .46s;
+  }
+  .ContentChatRenderer .bp-galgame-screen[data-camera='director'][data-tide='ebb'] .tide-dialogue :is(.speaker-print,.tide-name,.tide-line) {
+    animation: none;
+  }
+}
+@container theatre (max-height: 465px) {
+  .ContentChatRenderer .bp-galgame-screen[data-camera='director'] {
+    --left-y: 13cqh;
+    --right-y: 13cqh;
+  }
+  .ContentChatRenderer .bp-galgame-screen[data-camera='director'][data-tide='ebb'] {
+    --left-y: 14cqh;
+    --right-y: 14cqh;
+    --left-zoom: .75;
+    --right-zoom: .75;
+  }
+  .ContentChatRenderer .bp-galgame-screen[data-camera='director'][data-shot='close'] .bp-galgame-sprites .bp-actor-sprite.is-active {
+    --zoom: 1.9;
+    --level: 8cqh;
+  }
+}
+@container theatre (max-width: 660px) {
+  .ContentChatRenderer .bp-galgame-screen[data-camera='director'] .tide-dialogue.has-route .tide-line {
+    margin-right: 27%;
+  }
+}

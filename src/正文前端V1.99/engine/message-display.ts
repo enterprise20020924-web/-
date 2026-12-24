@@ -1,5 +1,6 @@
 import { addScriptDisplaySlots } from './narrative-display-rule';
 import { runWithSuppressedMessageMutation } from './renderer-host';
+import { isPresetPanelSource, writeMessageDisplay } from './preset-panels';
 
 type DisplayState = {
   root: HTMLElement;
@@ -19,13 +20,13 @@ export function prepareScriptMessageDisplay(messageId: number, root: HTMLElement
   if (previous?.root === root && previous.source === source && previous.swipeId === swipeId && ownsDisplay(previous))
     return;
 
-  const displaySource = addScriptDisplaySlots(source);
+  const displaySource = addScriptDisplaySlots(source, Array.from(root.querySelectorAll('pre')).some(isPresetPanelSource));
   if (displaySource === source) {
     displays.delete(messageId);
     if (previous?.root === root && ownsDisplay(previous)) {
       const html = formatAsDisplayedMessage(source, { message_id: messageId });
       runWithSuppressedMessageMutation(root, () => {
-        root.innerHTML = html;
+        writeMessageDisplay(root, html);
       });
     }
     return;
@@ -36,7 +37,7 @@ export function prepareScriptMessageDisplay(messageId: number, root: HTMLElement
   const html = formatAsDisplayedMessage(displaySource, { message_id: messageId });
   const marker = root.ownerDocument.createComment('bp-script-display-v198');
   runWithSuppressedMessageMutation(root, () => {
-    root.innerHTML = html;
+    writeMessageDisplay(root, html);
     root.prepend(marker);
   });
   displays.set(messageId, { root, marker, source, swipeId });
@@ -48,7 +49,7 @@ export function releaseScriptMessageDisplay(messageId: number, restore = true) {
   if (!state || !restore || !state.root.isConnected || !ownsDisplay(state)) return;
   const html = formatAsDisplayedMessage(state.source, { message_id: messageId });
   runWithSuppressedMessageMutation(state.root, () => {
-    state.root.innerHTML = html;
+    writeMessageDisplay(state.root, html);
   });
 }
 

@@ -67,3 +67,34 @@ export const campusContours = {
   underground:
     'M1423 608L1500 609L1505 616L1506 632L1503 638L1500 641L1498 657L1486 660L1484 647L1453 648L1451 663L1440 666L1430 660L1428 637L1422 634Z',
 } as const;
+
+// Paint mountain before shrine/onsen/tea and beach before volleyball/rental
+// so smaller landmark footprints keep their own IDs on the 3D lift map.
+export const campusBuildingOrder = [
+  'teachingMain',
+  'library',
+  'greenhouse',
+  'power',
+  'dormA',
+  'dormB',
+  'exchange',
+  'clubs',
+  'arena',
+  'gym',
+  'pool',
+  'dojo',
+  'plaza',
+  'lake',
+  'shops',
+  'services',
+  'hospital',
+  'gate',
+  'mountain',
+  'shrine',
+  'onsen',
+  'tea',
+  'beach',
+  'volleyball',
+  'rental',
+  'underground',
+] as const satisfies readonly (keyof typeof campusContours)[];

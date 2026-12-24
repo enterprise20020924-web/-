@@ -1,21 +1,20 @@
 <template>
   <svg
-    class="bp-stage-ctrl-plate"
-    :class="{ 'is-active': active, 'is-primary': variant === 'primary' }"
-    viewBox="0 0 100 44"
+    class="bp-stage-ctrl-dock-plate"
+    viewBox="0 0 360 44"
     preserveAspectRatio="none"
     aria-hidden="true"
     focusable="false"
   >
     <defs>
       <linearGradient :id="`${uid}-surf`" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="var(--bp-ctrl-bg-top, #ffffff)" />
-        <stop offset="56%" stop-color="var(--bp-ctrl-bg-mid, #f4fbff)" />
-        <stop offset="100%" stop-color="var(--bp-ctrl-bg-bot, #e2f4ff)" />
+        <stop offset="0%" stop-color="var(--bp-dock-bg-top, #ffffff)" />
+        <stop offset="56%" stop-color="var(--bp-dock-bg-mid, #f2f9ff)" />
+        <stop offset="100%" stop-color="var(--bp-dock-bg-bot, #dfeffd)" />
       </linearGradient>
       <linearGradient :id="`${uid}-sheen`" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.45" />
-        <stop offset="48%" stop-color="#ffffff" stop-opacity="0" />
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.52" />
+        <stop offset="50%" stop-color="#ffffff" stop-opacity="0" />
         <stop offset="100%" stop-color="#24e2f8" stop-opacity="0.16" />
       </linearGradient>
       <clipPath :id="`${uid}-clip`">
@@ -23,7 +22,7 @@
       </clipPath>
     </defs>
 
-    <!-- Outer crisp bezel with complete four-sided slanted stroke -->
+    <!-- Unified slanted outer housing with crisp non-scaling 4-sided bezel -->
     <path
       class="bp-stage-ctrl-rim"
       :d="outerPath"
@@ -31,26 +30,23 @@
       stroke-linejoin="round"
     />
 
-    <!-- Inner surface fill -->
+    <!-- Inner ceramic / midnight deck surface -->
     <path
       class="bp-stage-ctrl-surface"
       :d="innerPath"
       :fill="`url(#${uid}-surf)`"
     />
 
-    <!-- Subtle P3R diagonal glass sheen clipped strictly inside the inner bevel -->
+    <!-- Diagonal glass sheen & top edge glint strictly inside the unified housing -->
     <g :clip-path="`url(#${uid}-clip)`">
-      <path class="bp-stage-ctrl-sheen" d="M68 0H84L72 44H56Z" :fill="`url(#${uid}-sheen)`" />
-      <path class="bp-stage-ctrl-top-glint" d="M11 3.5H95" vector-effect="non-scaling-stroke" />
+      <path class="bp-stage-ctrl-sheen" d="M266 0H304L292 44H254Z" :fill="`url(#${uid}-sheen)`" />
+      <path class="bp-stage-ctrl-top-glint" d="M12 3.5H354" vector-effect="non-scaling-stroke" />
     </g>
 
-    <!-- Left-top precision status notch -->
-    <path class="bp-stage-ctrl-notch" d="M10.5 3.5H20L18.2 7.5H9.4Z" />
-
-    <!-- Bottom cyan/cobalt accent rail echoing StageMapButton -->
+    <!-- Single dock-level cyan bottom guide rail -->
     <path
       class="bp-stage-ctrl-accent"
-      d="M22 40.5H78"
+      d="M16 40.5H342"
       vector-effect="non-scaling-stroke"
       stroke-linecap="round"
     />
@@ -60,13 +56,7 @@
 <script setup lang="ts">
 import { useId } from 'vue';
 
-defineProps<{
-  active?: boolean;
-  variant?: 'primary' | 'default';
-}>();
-
-const uid = `bp-ctrl-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
-// Slanted parallelogram with crisp 4-sided vector perimeter (lean matches VectorStageFrame).
-const outerPath = 'M9.5 1.5H97.5L90.5 42.5H2.5Z';
-const innerPath = 'M11 3H95.8L89.2 41H4.2Z';
+const uid = `bp-ctrl-dock-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+const outerPath = 'M10 1.5H358L350 42.5H2Z';
+const innerPath = 'M11.5 3H356.2L348.6 41H3.8Z';
 </script>

@@ -13,19 +13,13 @@
     >
       <MapIcon name="bookmark" />
       <span>快捷地点</span>
-      <Transition name="amami-quick-count" mode="out-in">
-        <b v-if="locations.length" :key="locations.length">{{ locations.length }}</b>
-      </Transition>
-      <MapIcon name="chevron" />
+      <b v-if="locations.length">{{ locations.length }}</b>
     </button>
     <Transition name="amami-quick-drawer">
       <aside v-if="open" :id="panelId" class="amami-map-quick-panel" :aria-labelledby="headingId" @wheel.stop>
         <header class="amami-map-quick-header">
           <span class="amami-map-quick-emblem"><MapIcon name="bookmark" /></span>
-          <div>
-            <h3 :id="headingId">快捷地点</h3>
-            <p>把常去的地方，留在手边。</p>
-          </div>
+          <h3 :id="headingId">快捷地点</h3>
           <button type="button" class="amami-map-quick-close" aria-label="收起快捷地点" @click="close(true)">
             <MapIcon name="close" />
           </button>
@@ -37,7 +31,7 @@
                 type="button"
                 class="amami-map-quick-item"
                 :data-quick-place="place.id"
-                :aria-label="`前往${place.name}`"
+                :aria-label="place.name"
                 :aria-pressed="selectedId === place.id"
                 @click="emit('select', place)"
               >
@@ -61,6 +55,15 @@
               </button>
               <button
                 type="button"
+                class="amami-map-quick-go"
+                :aria-label="'前往' + place.name"
+                title="前往这里"
+                @click.stop="emit('travel', place.id, $event)"
+              >
+                <MapIcon name="send" /><span>前往</span>
+              </button>
+              <button
+                type="button"
                 class="amami-map-quick-remove"
                 :aria-label="`移除${place.name}的快捷收藏`"
                 title="取消收藏"
@@ -77,11 +80,6 @@
             <button type="button" @click="emit('browse')">去找地点<MapIcon name="chevron" /></button>
           </div>
         </div>
-        <footer class="amami-map-quick-footer">
-          <MapIcon :name="persistent ? 'check' : 'bookmark'" />
-          <span>{{ persistent ? '收藏会自动保存' : '当前环境仅保留本次会话的收藏' }}</span>
-          <b v-if="locations.length">{{ locations.length }}</b>
-        </footer>
       </aside>
     </Transition>
   </div>
@@ -96,11 +94,11 @@ const props = defineProps<{
   open: boolean;
   locations: CampusLocation[];
   selectedId: number | null;
-  persistent: boolean;
   pictureFor: (id: number) => { id: string; url: string } | null;
 }>();
 const emit = defineEmits<{
   'update:open': [value: boolean];
+  travel: [id: number, event: MouseEvent];
   select: [place: CampusLocation];
   remove: [id: number];
   browse: [];
@@ -117,7 +115,7 @@ function close(restoreFocus = false) {
   if (restoreFocus) nextTick(() => trigger.value?.focus({ preventScroll: true }));
 }
 function handleOutside(event: PointerEvent) {
-  if (props.open && root.value && !event.composedPath().includes(root.value)) close();
+  if (props.open && root.value && !root.value.closest('[inert]') && !event.composedPath().includes(root.value)) close();
 }
 async function removePlace(id: number) {
   const index = props.locations.findIndex(place => place.id === id);

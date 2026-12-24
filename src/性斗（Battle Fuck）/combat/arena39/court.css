@@ -1,0 +1,894 @@
+.battle-stage {
+  --rail: clamp(50px, 7.1cqh, 86px);
+  --margin: max(var(--bp-safe-left, 0px), 1.35cqw);
+  --a-deck-h: var(--rail);
+  --ui-unit: clamp(12px, min(1.14cqw, 2cqh), 21px);
+  --rival-x: 24%;
+  --rival-foot: 73.5%;
+  --rival-h: 55.5cqh;
+  --hero-x: 80%;
+  --hero-foot: 146%;
+  --hero-h: 136cqh;
+  --meter: min(31cqw, 53cqh);
+  --scale: 1;
+  color: white;
+  background: #002bed;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+.battle-stage[data-scale='1.2'] {
+  --scale: 1.13;
+  --ui-unit: clamp(13px, min(1.25cqw, 2.24cqh), 27px);
+}
+.battle-stage button {
+  color: inherit;
+}
+.design-wipe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 27;
+  animation: transition-wave 0.38s ease-out both;
+}
+[data-design='stellar'] .design-wipe {
+  animation-name: transition-star;
+}
+@keyframes transition-wave {
+  0% {
+    transform: translate(30%, -82%) scale(1.4);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-25%, 51%) scale(1.24);
+    opacity: 0;
+  }
+}
+@keyframes transition-star {
+  0% {
+    transform: translate(-30%, 68%) scale(0.95);
+    opacity: 0;
+  }
+  37% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(18%, -25%) scale(1.3);
+    opacity: 0;
+  }
+}
+.stellar-avatar {
+  display: none;
+}
+.arena-view,
+.arena-lens,
+.arena-tint,
+.current-stroke,
+.arena-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.arena-view {
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(115deg, #090655, #002d97);
+}
+.arena-light {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+  mix-blend-mode: screen;
+}
+.arena-light[hidden] {
+  display: none;
+}
+.arena-bowl {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  translate: -50% 0;
+  width: max(114cqw, 233cqh);
+  aspect-ratio: 2.1;
+  transform-origin: 48% 12%;
+  transform: translate(-4%, -1.3%) rotate(-3.2deg);
+  transition: transform 0.62s cubic-bezier(0.16, 0.9, 0.19, 1);
+}
+.arena-scene {
+  max-width: none;
+  filter: brightness(0.81) saturate(0.97);
+}
+.arena-view[data-light='dusk'] .arena-scene {
+  filter: brightness(0.79) saturate(0.87);
+}
+.arena-view[data-light='night'] .arena-scene {
+  filter: brightness(0.86);
+}
+.arena-tint {
+  background:
+    radial-gradient(ellipse 47% 74% at 28% 43%, transparent 15%, #020d5524 61%, #010d697a 100%),
+    linear-gradient(14deg, #00065bad 0%, transparent 49%),
+    linear-gradient(115deg, #091c5633, transparent 35%, #0079fa55);
+}
+.lunar-trace {
+  position: absolute;
+  width: min(64cqw, 115cqh);
+  height: auto;
+  top: 50%;
+  left: 82%;
+  translate: -50% -50%;
+  overflow: visible;
+  transform: rotate(-7deg);
+  transform-origin: center;
+  transition:
+    rotate 0.52s ease,
+    scale 0.51s ease;
+  animation: arc-rise 0.65s cubic-bezier(0.1, 0.76, 0.2, 1.1) backwards;
+}
+.arena-fighter {
+  --h: min(var(--rival-h), calc(38cqw / var(--actor-width)));
+  width: 0;
+  height: var(--h);
+  position: absolute;
+  left: var(--rival-x);
+  top: var(--rival-foot);
+  translate: 0 -100%;
+  z-index: 2;
+  transition:
+    left 0.42s cubic-bezier(0.19, 0.8, 0.18, 1),
+    top 0.42s cubic-bezier(0.19, 0.8, 0.18, 1),
+    height 0.42s cubic-bezier(0.19, 0.8, 0.18, 1),
+    opacity 0.17s;
+  color: #72ebff;
+}
+.arena-fighter.player {
+  --h: var(--hero-h);
+  left: var(--hero-x);
+  top: var(--hero-foot);
+  z-index: 3;
+}
+.arena39[data-design='tide'] .arena-fighter.player[data-grade='C'] {
+  --hero-foot: 80%;
+  --h: min(65cqh, calc(36cqw / var(--actor-width)));
+}
+.actor-art {
+  position: relative;
+  width: 0;
+  height: 100%;
+}
+.actor-art img {
+  position: absolute;
+  left: 0;
+  bottom: var(--actor-bottom);
+  width: auto;
+  height: var(--actor-h);
+  max-width: none;
+  translate: var(--actor-x);
+  transition: opacity 0.2s;
+  opacity: 0;
+}
+.actor-art img.visible {
+  opacity: 1;
+}
+.player .actor-art img {
+  filter: drop-shadow(-0.82cqw 0.12cqh 0 #002fff) drop-shadow(-0.25cqw 0.18cqh 0 #43fcff);
+  animation: wave-entry 0.48s cubic-bezier(0.09, 0.64, 0.15, 1) backwards;
+}
+/* Mirror only the left lane, around the measured face rather than the image canvas. */
+.arena39[data-design='tide'] .arena-fighter.enemy[data-facing='left'] .actor-art img {
+  scale: -1 1;
+  transform-origin: calc(-1 * var(--actor-x)) 50%;
+}
+.enemy .actor-art img {
+  filter: drop-shadow(0.08em 0.15em 0 #170b4b71) drop-shadow(0 0.3em 0.5em #0a052b33);
+}
+.arena-fighter.enemy::before {
+  content: '';
+  position: absolute;
+  width: calc(var(--h) * 0.63);
+  height: 8%;
+  translate: -50% 30%;
+  bottom: 0;
+  background: radial-gradient(ellipse, #020d32cf, #03184d69 50%, transparent 70%);
+}
+.arena-fighter.is-hot .actor-art {
+  filter: drop-shadow(0 0 10px #ff235e);
+}
+.stage-pad {
+  width: calc(var(--h) * 0.83);
+  height: 14%;
+  position: absolute;
+  bottom: 0;
+  translate: -50% 49%;
+  rotate: -3.2deg;
+}
+.player .stage-pad {
+  display: none;
+}
+.sight,
+.bind-ring {
+  position: absolute;
+  left: calc(var(--h) * 0.2);
+  top: 31%;
+  translate: -50% -50%;
+  width: calc(var(--h) * 0.22);
+  filter: drop-shadow(0 0 6px #ff6818);
+  color: #ffd921;
+  animation: target-in 0.23s backwards;
+}
+.bind-ring {
+  left: 0;
+  top: 47%;
+  width: calc(var(--h) * 0.5);
+  filter: drop-shadow(0 0 7px #447fff);
+}
+.actor-sigil {
+  color: white;
+  position: absolute;
+  width: 18cqh;
+  top: 23%;
+  translate: -50%;
+  text-align: center;
+  filter: drop-shadow(0 1px 6px #021344);
+}
+.arena-lens {
+  background: linear-gradient(to top, #0001339e, transparent 21%);
+  z-index: 3;
+}
+.current-stroke {
+  z-index: 4;
+  transition:
+    translate 0.4s,
+    opacity 0.2s;
+}
+.is-attacking .current-stroke {
+  translate: 9% 8%;
+  opacity: 0.6;
+}
+.arena-fighter.in-motion .actor-art {
+  animation: lane-step 0.45s both;
+}
+.arena-fighter.enemy.in-motion .actor-art {
+  --step: -1;
+}
+.arena-fighter.defending .actor-art {
+  animation: lane-impact 0.3s 0.075s;
+}
+@keyframes arc-rise {
+  from {
+    rotate: 38deg;
+    scale: 0.74;
+    opacity: 0;
+  }
+}
+@keyframes wave-entry {
+  from {
+    transform: translateX(15%);
+    opacity: 0.1;
+  }
+}
+@keyframes target-in {
+  from {
+    scale: 1.36;
+    rotate: 24deg;
+    opacity: 0;
+  }
+}
+@keyframes lane-step {
+  0%,
+  100% {
+    translate: 0;
+  }
+  34% {
+    translate: calc(var(--step, 1) * -4.8cqw) -1cqh;
+  }
+}
+@keyframes lane-impact {
+  18% {
+    filter: brightness(1.62) drop-shadow(0 0 9px #fff);
+  }
+  40% {
+    translate: 0 -0.8cqh;
+  }
+}
+.arena-top-left {
+  z-index: 6;
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  width: clamp(140px, min(17cqw, 29cqh), 360px);
+  aspect-ratio: 1.09;
+}
+.moon-clock {
+  position: absolute;
+  inset: 0;
+}
+.moon-clock > svg {
+  width: 100%;
+  height: 100%;
+}
+.round-bug {
+  position: absolute;
+  inset: 2% 0 auto 8%;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 3%;
+  rotate: -10deg;
+}
+.round-bug b {
+  font:
+    italic 1000 clamp(48px, min(5.95cqw, 10.4cqh), 128px)/1 'Arial Black',
+    var(--a-num);
+  letter-spacing: -0.1em;
+}
+.round-bug span {
+  font-size: var(--ui-unit);
+  writing-mode: vertical-rl;
+  color: #5cfaff;
+}
+.moon-clock strong {
+  position: absolute;
+  left: 10%;
+  top: 52%;
+  rotate: -14deg;
+  transform: skew(-12deg);
+  font-size: calc(var(--ui-unit) * 1.29);
+  text-shadow: 0.11em 0.09em #00145d;
+}
+.turn-strip {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 0.17em;
+  top: 3%;
+  left: 88%;
+  font-size: var(--ui-unit);
+  rotate: -8deg;
+}
+.turn-strip li {
+  position: relative;
+  width: 2.94em;
+  height: 2.94em;
+  transform: skew(-7deg);
+}
+.turn-strip li.active {
+  width: 3.54em;
+  height: 3.54em;
+}
+.turn-strip span {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  clip-path: polygon(0 3%, 100% 0, 80% 85%, 0 97%);
+  background: linear-gradient(159deg, #0f48ff 0 68%, #09faff 69%);
+}
+.turn-strip .rival span {
+  background: linear-gradient(159deg, #c53174 0 68%, #ff90b8 69%);
+}
+.turn-strip li img {
+  position: absolute;
+  top: 50%;
+  left: 46%;
+  max-width: none;
+  width: auto;
+}
+.turn-strip svg {
+  width: 0.8em;
+  position: absolute;
+  bottom: -0.18em;
+  left: 28%;
+  rotate: 90deg;
+}
+.status-wing {
+  position: absolute;
+  z-index: 6;
+  width: calc(var(--meter) * var(--scale));
+  aspect-ratio: 3.68;
+  font-size: calc(var(--meter) * 0.045 * var(--scale));
+  --tone: #0242ff;
+  --edge: #00f6ff;
+  color: #fff;
+  transform: rotate(-8deg);
+  filter: drop-shadow(0.12em 0.18em 0 #000c39a6);
+  transition:
+    transform 0.27s ease,
+    left 0.32s,
+    top 0.32s,
+    opacity 0.19s;
+}
+.status-wing.is-player {
+  right: 1.8cqw;
+  bottom: 8.6cqh;
+  scale: 1.06;
+}
+.status-wing.is-enemy {
+  --meter: min(28cqw, 48cqh);
+  --tone: #f92171;
+  --edge: #ff5e89;
+  left: var(--rival-x);
+  top: var(--rival-foot);
+  translate: -50% -12%;
+  rotate: 4deg;
+}
+.a39-identity {
+  display: block;
+  position: absolute;
+  inset: 0;
+  text-align: left;
+}
+.identity-wave {
+  position: absolute;
+  inset: -13% 0 0 -4%;
+  width: 108%;
+  height: 122%;
+}
+.unit-id {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+  position: absolute;
+  left: 11%;
+  bottom: 62%;
+  max-width: 78%;
+  color: white;
+  transform: skew(-13deg);
+  line-height: 1.12;
+  text-shadow: 2px 2px 0 #000621;
+}
+.unit-id strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 1.67em;
+  font-weight: 1000;
+  line-height: 1.27;
+  -webkit-text-stroke: 0.14em #02052d;
+  paint-order: stroke fill;
+  padding-inline: 0.1em;
+}
+.unit-id small {
+  font: italic 1000 1.02em var(--a-num);
+  color: #ffed55;
+  white-space: nowrap;
+}
+.unit-id svg {
+  align-self: center;
+  width: 1em;
+  color: var(--edge);
+}
+.a39-identity:hover .unit-id strong {
+  color: #83ffff;
+}
+.a39-readout {
+  position: absolute;
+  inset: 39% 8% 9% 12%;
+  display: grid;
+  align-content: center;
+  gap: 0.02em;
+  transform: skewX(-14deg);
+  isolation: isolate;
+}
+.a39-line {
+  display: grid;
+  grid-template-columns: 2.4em minmax(0, 1fr) 5.5em;
+  align-items: center;
+  gap: 0.38em;
+  white-space: nowrap;
+  min-height: 1.44em;
+  background: linear-gradient(90deg, transparent 0%, #000729 8% 88%, transparent 99%);
+}
+.a39-line > span:first-child {
+  font-weight: 900;
+  font-size: 0.9em;
+  text-shadow: 0.14em 0.12em 0 #00062c;
+}
+.a39-line output {
+  font: italic 1000 1.58em/0.98 var(--a-num);
+  letter-spacing: -0.07em;
+  -webkit-text-stroke: 0.21em #00031a;
+  paint-order: stroke fill;
+}
+.a39-line output small {
+  font-size: 0.55em;
+  letter-spacing: -0.02em;
+  color: #d1e9ff;
+}
+.a39-line output.compact small {
+  display: none;
+}
+.a39-line output.compact b {
+  font-size: 0.91em;
+}
+.a39-well {
+  display: block;
+  position: relative;
+  height: 0.63em;
+  min-height: 6px;
+  background: #264475;
+  box-shadow: 0 0 0 0.18em #020225;
+  overflow: hidden;
+}
+.a39-well i,
+.a39-well b {
+  position: absolute;
+  inset: 0 auto 0 0;
+}
+.a39-well i {
+  background: #00eaff;
+  transition: width 0.24s;
+}
+.ple .a39-well i {
+  background: #ff5086;
+}
+.a39-well b {
+  background: repeating-linear-gradient(105deg, #ffdf41 0 4px, #fff7b9 4px 6px);
+}
+.a39-well b.a39-extra {
+  background: #ff8a51;
+}
+.is-danger .ple .a39-well {
+  box-shadow: 0 0 10px #ff2b6f;
+}
+.is-hot .ple output b {
+  color: #ff8eb1;
+}
+.a39-tags {
+  transform: rotate(7deg);
+  position: absolute;
+  left: 11%;
+  bottom: 110%;
+  max-width: 85%;
+  display: flex;
+  gap: 0.2em;
+}
+.arena39 .a39-tags button {
+  background: #00072bf5;
+  font-size: max(11px, 0.82em);
+  padding: 0.32em 0.7em;
+  clip-path: var(--a-cut);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #e5faff;
+}
+.a39-tell {
+  position: absolute;
+  z-index: 5;
+  top: 11.85cqh;
+  left: var(--rival-x);
+  translate: -42% 0;
+  display: flex;
+  gap: 0.54em;
+  align-items: center;
+  width: max-content;
+  max-width: 28cqw;
+  color: #fff;
+  transform: skew(-10deg) rotate(-3deg);
+  padding: 0.39em 0.89em;
+  border-radius: 1.5em 0 1.5em 0;
+  background: linear-gradient(135deg, #fa1e67 0 7%, #10042f 7.4% 94%, #fa1e67 94.5%);
+}
+.arena39 .a39-tell {
+  font-size: var(--ui-unit);
+}
+.a39-tell strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.a39-tell span {
+  color: #ff8daa;
+  white-space: nowrap;
+  font-size: 0.89em;
+}
+.a39-tell:hover,
+.a39-tools button:hover {
+  background: #004dce;
+}
+.a39-tools {
+  position: absolute;
+  z-index: 7;
+  right: max(var(--margin), var(--bp-safe-right, 0px));
+  bottom: 0;
+  height: var(--rail);
+  display: flex;
+  align-items: center;
+  flex-direction: row-reverse;
+  gap: 0.27em;
+  font-size: var(--ui-unit);
+}
+.a39-tools button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.31em;
+  height: 100%;
+  min-width: 2.86em;
+  padding: 0 0.62em;
+  color: #fff;
+  text-shadow: 2px 2px #00052a;
+}
+.a39-tools button:first-child {
+  color: var(--a-sea);
+}
+.arena39 .a39-tools button > svg:not([class]) {
+  width: 1.28em;
+  height: 1.28em;
+}
+.arena39 .a39-pops.is-enemy {
+  left: 32%;
+  top: 38%;
+}
+.arena39 .a39-pops.is-player {
+  left: 78%;
+  top: 43%;
+}
+.arena39 .a39-quote {
+  left: 34%;
+  top: 30%;
+  max-width: 29%;
+  transform: rotate(1deg);
+}
+.arena39[data-design='tide'] .a39-quote span {
+  max-height: 10cqh;
+}
+.arena39 .a39-quote::after {
+  left: auto;
+  right: 99%;
+  scale: -1 1;
+}
+.arena39 .a39-counter {
+  top: 17%;
+  left: 48%;
+}
+.is-selecting .arena-fighter.enemy,
+.is-selecting .stage-pad,
+.is-selecting .arena-top-left,
+.is-selecting .a39-tell {
+  opacity: 0;
+  pointer-events: none;
+}
+.is-selecting .arena-fighter.player {
+  --hero-h: 172cqh;
+  --hero-foot: 171%;
+}
+.is-selecting .lunar-trace {
+  rotate: -26deg;
+  scale: 1.16;
+}
+.is-selecting .arena-bowl {
+  transform: scale(1.18) rotate(2deg);
+}
+.is-selecting .status-wing.is-enemy {
+  left: 54%;
+  top: 8.1%;
+  z-index: 11;
+  scale: 0.83;
+}
+.is-selecting .a39-counter {
+  left: 58%;
+  top: 21%;
+  z-index: 12;
+}
+.arena39[data-design='tide'].is-selecting .a39-counter {
+  font-size: clamp(11px, 1.1cqw, 22px);
+}
+.arena39[data-design='tide'].is-selecting .a39-pixel {
+  width: clamp(11px, 1.32cqw, 25px);
+}
+.is-selecting .a39-counter .a39-hint {
+  top: 100%;
+}
+.is-selecting .a39-pops {
+  display: none;
+}
+.is-selecting:not(:has(.a39-veil)) :is(.a39-feed, .a39-tools) {
+  z-index: 10;
+}
+.is-selecting .status-wing.is-player {
+  scale: 0.94;
+}
+.is-over .arena-top-left,
+.is-over .a39-tell {
+  display: none;
+}
+@container battle-viewport (max-width:1020px) {
+  .battle-stage {
+    --meter: max(265px, 32cqw);
+  }
+  .status-wing.is-enemy {
+    --meter: max(245px, 30cqw);
+  }
+  .is-selecting .status-wing.is-enemy {
+    scale: 0.88;
+    left: 55%;
+  }
+  .unit-id strong {
+    font-size: 1.58em;
+  }
+  .a39-line > span:first-child {
+    font-size: max(11px, 0.9em);
+  }
+  .a39-line output small {
+    font-size: max(10px, 0.55em);
+  }
+}
+@container battle-viewport (min-aspect-ratio:2/1) {
+  .arena-bowl {
+    width: 110cqw;
+    translate: -50% -1%;
+  }
+  .battle-stage {
+    --rival-x: 27%;
+    --rival-foot: 70%;
+    --rival-h: 51cqh;
+    --hero-h: 154cqh;
+    --hero-foot: 160%;
+  }
+  .status-wing.is-enemy {
+    --meter: clamp(210px, 24cqw, 340px);
+  }
+  .arena39 .a39-counter {
+    top: 20%;
+  }
+}
+@container battle-viewport (max-height:515px) and (orientation:landscape) {
+  .battle-stage {
+    --meter: min(32cqw, 58cqh);
+    --rival-h: 48cqh;
+    --rival-foot: 69%;
+  }
+  .arena-top-left {
+    width: 25cqh;
+  }
+  .round-bug b {
+    font-size: 10cqh;
+  }
+  .turn-strip {
+    font-size: 10px;
+  }
+  .moon-clock strong {
+    font-size: 11px;
+  }
+  .status-wing.is-enemy {
+    --meter: min(31cqw, 56cqh);
+  }
+  .a39-tell {
+    top: 12%;
+  }
+  .arena39 .a39-tell {
+    font-size: 11px;
+  }
+  .arena39 .a39-quote {
+    top: 32%;
+    font-size: 12px;
+    padding: 0.75em;
+  }
+  .arena39[data-design='tide'].is-selecting .a39-counter {
+    top: 23%;
+  }
+}
+@container battle-viewport (max-aspect-ratio:6/5) {
+  .battle-stage {
+    --rival-x: 23%;
+    --hero-x: 83%;
+    --hero-h: 112cqh;
+    --hero-foot: 126%;
+    --rival-h: 48cqh;
+    --rival-foot: 69%;
+  }
+  .turn-strip {
+    display: none;
+  }
+}
+@container battle-viewport (max-aspect-ratio:4/5) {
+  .battle-stage {
+    --hero-x: 78%;
+    --rival-x: 26%;
+    --hero-h: 83cqh;
+    --rival-h: 31.5cqh;
+    --hero-foot: 119%;
+    --rival-foot: 50.5%;
+    --meter: min(68cqw, 337px);
+  }
+  .arena-bowl {
+    width: 172cqh;
+    left: 53%;
+    top: 2%;
+    transform: rotate(-4deg);
+  }
+  .arena-tint {
+    background: linear-gradient(180deg, #0008412b 30%, #00136ab5 62%, #0025ec 94%);
+  }
+  .lunar-trace {
+    width: 93cqh;
+    top: 74%;
+    left: 91%;
+  }
+  .arena-top-left {
+    width: min(32cqw, 160px);
+  }
+  .round-bug b {
+    font-size: 10.3cqw;
+  }
+  .round-bug span,
+  .moon-clock strong {
+    font-size: 11px;
+  }
+  .arena39 .a39-tell {
+    max-width: 52%;
+    top: 13.6%;
+    left: 23%;
+    font-size: 11px;
+  }
+  .status-wing.is-enemy {
+    --meter: min(55cqw, 310px);
+    left: 26%;
+    top: 49%;
+    translate: -50% -8%;
+    scale: 1;
+  }
+  .status-wing.is-player {
+    bottom: calc(var(--rail) + 1.5cqh);
+    right: 0;
+    transform: rotate(-5deg);
+  }
+  .unit-id strong {
+    font-size: max(15px, 1.52em);
+  }
+  .a39-line {
+    grid-template-columns: 2.36em minmax(0, 1fr) 5.15em;
+  }
+  .a39-tags {
+    bottom: 96%;
+  }
+  .arena39 .a39-counter {
+    top: 14%;
+    left: 73%;
+    font-size: 11px;
+  }
+  .arena39 .a39-quote {
+    top: 25%;
+    left: 52%;
+    bottom: auto;
+    max-width: 43%;
+    font-size: 12px;
+  }
+  .current-stroke {
+    height: 66%;
+    top: auto;
+  }
+  .is-selecting .status-wing.is-enemy {
+    left: 74%;
+    top: 2.5%;
+    scale: 0.94;
+  }
+  .is-selecting .status-wing.is-player {
+    display: none;
+  }
+  .is-selecting .arena-fighter.player {
+    --hero-foot: 117%;
+    --hero-h: 107cqh;
+  }
+  .is-selecting .a39-counter {
+    top: 12%;
+    left: 30%;
+    z-index: 13;
+  }
+  .arena39[data-design='tide'].is-selecting .a39-counter {
+    left: 23%;
+    top: 2%;
+    transform: translateX(-50%);
+  }
+}

@@ -2,8 +2,8 @@
   <div
     ref="root"
     class="bp-reading-settings"
-    :class="{ 'is-mobile': mobile, 'is-open': open }"
-    @keydown.stop="handleKeydown"
+    :class="{ 'is-open': open, 'is-night': isMidnightMode }"
+    @keydown="handleKeydown"
     @touchstart.stop
     @touchend.stop
   >
@@ -15,23 +15,32 @@
       aria-haspopup="dialog"
       :aria-expanded="open"
       :aria-controls="panelId"
-      title="调整字号与立绘大小"
+      :title="$slots.trigger ? undefined : '调整字号与立绘大小'"
+      :aria-description="triggerHelp"
       @click="toggle"
     >
-      <StageControlPlate v-if="!mobile" :active="open" />
-      <span class="bp-reading-settings-trigger-inner">
-        <svg v-if="!mobile" class="bp-reading-settings-glyph" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M4.5 18 9.2 6h1.6L15.5 18M6.5 14h7" />
-          <path d="M16.5 12.2c.6-.8 1.5-1.2 2.5-1.2 1.5 0 2.5.9 2.5 2.4V18M21.5 14.8c-.5-.3-1.2-.5-2-.5-1.6 0-2.8.8-2.8 2s1 1.9 2.4 1.9c1.1 0 1.9-.5 2.4-1.3" />
-        </svg>
-        <span v-else class="bp-reading-settings-mark" aria-hidden="true">A<span>a</span></span>
-        <span class="bp-reading-settings-label">字号</span>
-      </span>
+      <slot v-if="$slots.trigger" name="trigger" :percent="textSizePercent" />
+      <svg v-else class="bp-reading-settings-glyph" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M4.5 18 9.2 6h1.6L15.5 18M6.5 14h7" />
+        <path
+          d="M16.5 12.2c.6-.8 1.5-1.2 2.5-1.2 1.5 0 2.5.9 2.5 2.4V18M21.5 14.8c-.5-.3-1.2-.5-2-.5-1.6 0-2.8.8-2.8 2s1 1.9 2.4 1.9c1.1 0 1.9-.5 2.4-1.3"
+        />
+      </svg>
+      <span v-if="!$slots.trigger" class="bp-reading-settings-label">字号</span>
     </button>
     <Transition name="bp-reading-popover">
       <section v-if="open" :id="panelId" class="bp-reading-settings-panel" role="dialog" aria-label="字号与立绘设置">
+        <slot name="jacket" />
         <header>
+          <svg v-if="!$slots.jacket" viewBox="0 0 280 56" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 0H280V42L0 53Z" fill="#0a1a62" />
+            <path d="M0 0H163L84 48 0 52Z" fill="#0240f1" />
+            <path d="M0 32 40 0H67L0 36ZM142 0H161L109 29Z" fill="#5b98ff" />
+            <path d="M0 52 145 46 54 56H0ZM191 52 280 31V44Z" fill="#4ef8ff" />
+            <path d="M212 2 223 2 197 12Z" fill="#ff557e" />
+          </svg>
           <strong>正文字号</strong>
+          <output :for="sliderId" aria-live="polite">{{ textSizePercent }}<span>%</span></output>
           <button type="button" class="bp-reading-close" aria-label="关闭显示设置" @click="close(true)">
             <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" /></svg>
           </button>
@@ -45,7 +54,25 @@
           >
             A−
           </button>
-          <output :for="sliderId" aria-live="polite">{{ textSizePercent }}<span>%</span></output>
+          <input
+            :id="sliderId"
+            ref="slider"
+            class="bp-reading-size-slider"
+            type="range"
+            aria-label="正文字号比例"
+            :aria-valuetext="`${textSizePercent}%`"
+            :min="TEXT_SIZE_MIN"
+            :max="TEXT_SIZE_MAX"
+            :step="TEXT_SIZE_STEP"
+            :value="textSizePercent"
+            :style="{
+              '--reading-progress': `${((textSizePercent - TEXT_SIZE_MIN) / (TEXT_SIZE_MAX - TEXT_SIZE_MIN)) * 100}%`,
+            }"
+            @input="previewSize(($event.target as HTMLInputElement).value)"
+            @change="finishDrag"
+            @pointercancel="finishDrag"
+            @blur="finishDrag"
+          />
           <button
             type="button"
             aria-label="放大字号"
@@ -55,22 +82,6 @@
             A+
           </button>
         </div>
-        <input
-          :id="sliderId"
-          ref="slider"
-          class="bp-reading-size-slider"
-          type="range"
-          aria-label="正文字号比例"
-          :aria-valuetext="`${textSizePercent}%`"
-          :min="TEXT_SIZE_MIN"
-          :max="TEXT_SIZE_MAX"
-          :step="TEXT_SIZE_STEP"
-          :value="textSizePercent"
-          :style="{
-            '--reading-progress': `${((textSizePercent - TEXT_SIZE_MIN) / (TEXT_SIZE_MAX - TEXT_SIZE_MIN)) * 100}%`,
-          }"
-          @input="setTextSize(($event.target as HTMLInputElement).value)"
-        />
         <div class="bp-reading-size-presets" role="group" aria-label="字号档位">
           <button
             v-for="preset in presets"
@@ -80,27 +91,82 @@
             :aria-pressed="textSizePercent === preset.value"
             @click="setTextSize(preset.value)"
           >
-            {{ preset.label }}
+            <span :style="{ fontSize: preset.value / 100 + 'em' }">{{ preset.label }}</span>
+            <small v-if="$slots.jacket">{{ preset.value }}%</small>
           </button>
         </div>
         <div class="bp-reading-portrait-section">
-          <div class="bp-reading-portrait-heading"><strong>立绘大小</strong><small>GAL 模式</small></div>
+          <strong>{{ $slots.trigger ? '标准取景' : '立绘取景' }}</strong>
+          <slot name="framing-note" />
           <div class="bp-reading-size-presets bp-reading-portrait-presets" role="group" aria-label="立绘大小档位">
+            <button
+              type="button"
+              aria-label="全身立绘"
+              :aria-pressed="portraitSizePercent === 100"
+              @click="setPortraitSize(100)"
+            >
+              <slot v-if="$slots.shot" name="shot" :scale="100" />
+              <svg v-else viewBox="0 0 28 24" aria-hidden="true">
+                <path d="M2 8V3H8M20 3H26V8M26 16V21H20M8 21H2V16M10 12 11 9H17L18 12M14 9V14M11 20 14 14 17 20" />
+                <circle cx="14" cy="5" r="2" />
+              </svg>
+              全身
+            </button>
             <button
               type="button"
               aria-label="经典立绘大小，1.2倍"
               :aria-pressed="portraitSizePercent === 120"
               @click="setPortraitSize(120)"
             >
+              <slot v-if="$slots.shot" name="shot" :scale="120" />
+              <svg v-else viewBox="0 0 28 24" aria-hidden="true">
+                <path d="M2 8V3H8M20 3H26V8M26 16V21H20M8 21H2V16" />
+                <circle cx="14" cy="9" r="3" />
+                <path d="M8 19Q9 14 14 14T20 19Z" />
+              </svg>
               经典
             </button>
             <button
               type="button"
-              aria-label="ADV 立绘大小，1.6倍"
+              :aria-label="phonePresentation ? '特写立绘大小，1.6倍' : 'ADV 立绘大小，1.6倍'"
               :aria-pressed="portraitSizePercent === 160"
               @click="setPortraitSize(160)"
             >
-              ADV 1.6×
+              <slot v-if="$slots.shot" name="shot" :scale="160" />
+              <svg v-else viewBox="0 0 28 24" aria-hidden="true">
+                <path d="M2 8V3H8M20 3H26V8M26 16V21H20M8 21H2V16" />
+                <circle cx="14" cy="10" r="6" />
+                <path d="M6 20Q14 14 22 20" />
+              </svg>
+              特写
+            </button>
+          </div>
+        </div>
+        <div v-if="!$slots.trigger" class="bp-reading-portrait-section">
+          <strong>主题</strong>
+          <div class="bp-reading-size-presets bp-reading-portrait-presets" role="group" aria-label="气泡模式主题">
+            <button
+              type="button"
+              aria-label="切换气泡日间模式"
+              :aria-pressed="!isMidnightMode"
+              @click="isMidnightMode && toggleMidnightMode()"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="5" />
+                <path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2" />
+              </svg>
+              日间
+            </button>
+            <button
+              type="button"
+              aria-label="切换气泡午夜模式"
+              :aria-pressed="isMidnightMode"
+              @click="!isMidnightMode && toggleMidnightMode()"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M11 3a9 9 0 1 0 10 11A8 8 0 0 1 11 3ZM18 3V9M15 6H21" />
+              </svg>
+              午夜
             </button>
           </div>
         </div>
@@ -110,14 +176,29 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
-import StageControlPlate from '../vector/StageControlPlate.vue';
-import { TEXT_SIZE_MAX, TEXT_SIZE_MIN, TEXT_SIZE_STEP, useNarrativeTextSize } from './narrative-text-size';
+import { usePhonePresentation } from '../fullscreen/fullscreen-controller';
+import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
+import {
+  normalizeNarrativeTextSize,
+  TEXT_SIZE_MAX,
+  TEXT_SIZE_MIN,
+  TEXT_SIZE_STEP,
+  useNarrativeTextSize,
+} from './narrative-text-size';
 import { useNarrativePortraitSize } from './narrative-portrait-size';
+import { useNarrativeChatTheme } from './narrative-chat-theme';
 
-defineProps<{ mobile?: boolean }>();
+defineProps<{ triggerHelp?: string }>();
 const { textSizePercent, setTextSize } = useNarrativeTextSize();
-const { portraitSizePercent, setPortraitSize } = useNarrativePortraitSize();
+const emit = defineEmits<{ panel: [open: boolean]; framing: [] }>();
+const { portraitSizePercent, setPortraitSize: savePortraitSize } = useNarrativePortraitSize();
+function setPortraitSize(value: number) {
+  savePortraitSize(value);
+  emit('framing');
+}
+const { isMidnightMode, toggleMidnightMode } = useNarrativeChatTheme();
+const phonePresentation = usePhonePresentation();
+
 const root = ref<HTMLElement | null>(null);
 const trigger = ref<HTMLButtonElement | null>(null);
 const slider = ref<HTMLInputElement | null>(null);
@@ -130,7 +211,25 @@ const presets = [
   { label: '大', value: 120 },
   { label: '特大', value: 140 },
 ];
-let ownerDocument: Document | null = null;
+let pendingSize: number | undefined;
+let previewFrame = 0;
+function previewSize(value: string) {
+  pendingSize = normalizeNarrativeTextSize(value);
+  if (previewFrame) return;
+  previewFrame = requestAnimationFrame(() => {
+    previewFrame = 0;
+    if (pendingSize !== textSizePercent.value) {
+      window.dispatchEvent(new CustomEvent('amami-narrative-text-size-change', { detail: pendingSize }));
+    }
+  });
+}
+function finishDrag() {
+  if (pendingSize === undefined) return;
+  cancelAnimationFrame(previewFrame);
+  previewFrame = 0;
+  setTextSize(pendingSize);
+  pendingSize = undefined;
+}
 
 async function toggle() {
   open.value = !open.value;
@@ -144,6 +243,8 @@ function close(restoreFocus = false) {
   if (restoreFocus) trigger.value?.focus({ preventScroll: true });
 }
 function handleKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && !open.value) return;
+  event.stopPropagation();
   if (event.key === 'Escape' && open.value) {
     event.preventDefault();
     close(true);
@@ -152,376 +253,252 @@ function handleKeydown(event: KeyboardEvent) {
 function handleOutside(event: Event) {
   if (open.value && !event.composedPath().includes(root.value as HTMLElement)) close();
 }
-onMounted(() => {
-  ownerDocument = root.value?.ownerDocument ?? null;
-  ownerDocument?.addEventListener('pointerdown', handleOutside);
-  ownerDocument?.addEventListener('focusin', handleOutside);
-});
-onBeforeUnmount(() => {
-  ownerDocument?.removeEventListener('pointerdown', handleOutside);
-  ownerDocument?.removeEventListener('focusin', handleOutside);
-});
+watch(
+  open,
+  (visible, _, onCleanup) => {
+    emit('panel', visible);
+    if (!visible) return;
+    const doc = root.value!.ownerDocument;
+    doc.addEventListener('pointerdown', handleOutside);
+    doc.addEventListener('focusin', handleOutside);
+    onCleanup(() => {
+      doc.removeEventListener('pointerdown', handleOutside);
+      doc.removeEventListener('focusin', handleOutside);
+      finishDrag();
+    });
+  },
+  { flush: 'sync' },
+);
+onBeforeUnmount(finishDrag);
 </script>
 
 <style scoped>
 .bp-reading-settings {
-  --reading-paper: #fafdff;
-  --reading-well: #edf5ff;
-  --reading-ink: #08144a;
-  --reading-muted: #526e98;
-  --reading-line: #b4d2ef;
-  --reading-accent: #1638e8;
-  --reading-cyan: #24e2f8;
+  --page: #f8fcff;
+  --ink: #071b5b;
+  --muted: #deedff;
+  --line: #b2d6f8;
+  --picked: #1142df;
+  --picked-ink: white;
   position: relative;
-  min-inline-size: 0;
-  pointer-events: auto;
-  color: var(--reading-ink);
+  display: flex;
+}
+.bp-reading-settings.is-night {
+  --page: #091953;
+  --ink: #f7feff;
+  --muted: #183475;
+  --line: #4169b4;
+  --picked: #49f1ff;
+  --picked-ink: #041953;
+}
+.bp-reading-settings button {
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  cursor: pointer;
 }
 .bp-reading-settings-trigger {
-  position: relative;
-  display: grid;
-  place-items: center;
-  inline-size: 100%;
-  block-size: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  clip-path: none;
-  color: #08144a;
-  background: none;
-  box-shadow: none;
-  cursor: pointer;
-  --bp-ctrl-bg-top: #ffffff;
-  --bp-ctrl-bg-mid: #f5fbff;
-  --bp-ctrl-bg-bot: #e2f4ff;
-  --bp-ctrl-rim: #7ec7f7;
-  --bp-ctrl-accent: #38c5f8;
-  --bp-ctrl-notch: #1638e8;
-  transition:
-    color 160ms ease,
-    transform 160ms ease,
-    filter 160ms ease;
+  height: 100%;
 }
-.bp-reading-settings-trigger:hover,
 .is-open .bp-reading-settings-trigger {
-  color: #ffffff;
-  --bp-ctrl-bg-top: #10257a;
-  --bp-ctrl-bg-mid: #0b1b62;
-  --bp-ctrl-bg-bot: #1638e8;
-  --bp-ctrl-rim: #24e2f8;
-  --bp-ctrl-accent: #24e2f8;
-  --bp-ctrl-notch: #f43252;
-  filter: drop-shadow(0 2px 6px rgba(22, 56, 232, 0.28));
-}
-.bp-reading-settings-trigger-inner {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(3px, 0.45cqi, 6px);
-  padding-inline: 10px 8px;
-  line-height: 1;
-  white-space: nowrap;
-}
-.bp-reading-settings-glyph {
-  inline-size: clamp(13px, 1.35cqi, 18px);
-  block-size: clamp(13px, 1.35cqi, 18px);
-  stroke: currentColor;
-  stroke-width: 1.9;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  flex-shrink: 0;
-}
-.bp-reading-settings-mark {
-  font: 850 clamp(12px, 1.3cqi, 18px)/1 var(--bp-title-font, sans-serif);
-  letter-spacing: -0.06em;
-}
-.bp-reading-settings-mark > span {
-  font-size: 0.75em;
-}
-.bp-reading-settings-label {
-  font: 900 clamp(9px, 1.05cqi, 14px)/1 var(--bp-title-font, sans-serif);
-  letter-spacing: 0.04em;
-  white-space: nowrap;
+  box-shadow: inset 0 -3px #1679fe;
 }
 .bp-reading-settings-panel {
   position: absolute;
-  z-index: 20;
-  inset-block-start: calc(100% + 10px);
-  inset-inline-end: 0;
-  inline-size: 256px;
-  padding: 12px 16px 16px;
-  color: var(--reading-ink);
-  background: var(--reading-paper);
-  border: 1px solid var(--reading-line);
-  border-block-start: 4px solid #08144a;
-  border-block-end: 3px solid var(--reading-cyan);
-  border-radius: 3px;
-  box-shadow:
-    5px 5px 0 #08144a24,
-    0 14px 32px #08144a26;
-  font-size: 14px;
-  line-height: 1.4;
-  text-shadow: none;
+  right: -28px;
+  top: calc(100% + 8px);
+  width: min(288px, calc(100cqw - 25px));
+  max-height: calc(95cqh - 52px - var(--bp-safe-top, 0px));
+  box-sizing: border-box;
+  padding: 0 14px 12px;
+  background: var(--page);
+  color: var(--ink);
+  font: 850 14px/1.25 var(--tide-face);
+  text-align: left;
   letter-spacing: 0;
-  transform-origin: top right;
+  text-shadow: none;
+  box-shadow:
+    4px 5px #0533b8,
+    0 10px 26px #0013485c;
+  border-bottom: 4px solid #54efff;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  transform-origin: 80% 0;
 }
-.bp-reading-settings-panel > header {
+.bp-reading-settings-panel header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-block-end: 10px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid #d5e6f8;
+  position: relative;
+  isolation: isolate;
+  padding: 0 9px 9px 17px;
+  margin: 0 -14px 7px;
+  height: 56px;
+  color: white;
 }
-.bp-reading-settings-panel header > strong {
-  font-size: 14px;
-  font-weight: 900;
-  letter-spacing: 0.04em;
+.bp-reading-settings-panel header > svg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+}
+.bp-reading-settings-panel header strong {
+  font-size: 18px;
+  color: #fff;
+  transform: rotate(-5deg) skew(-9deg);
+}
+.bp-reading-settings-panel output {
+  font: 400 31px/1 var(--tide-numbers);
+  color: #66fbff;
+  transform: skew(-6deg);
+  text-align: center;
+}
+.bp-reading-settings-panel output span {
+  font-size: 0.65em;
+  margin-left: 4px;
 }
 .bp-reading-settings-panel button {
-  color: var(--reading-muted);
-  font: inherit;
-  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 38px;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  background: var(--muted);
+  color: var(--ink);
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
-.bp-reading-close {
-  display: grid;
-  place-items: center;
-  inline-size: 30px;
-  block-size: 30px;
-  margin-inline-end: -6px;
-  padding: 6px;
-  border: 0;
-  border-radius: 3px;
+.bp-reading-settings-panel .bp-reading-close {
+  width: 38px;
   background: transparent;
+  color: white;
+  margin: 0;
 }
-.bp-reading-close svg {
-  inline-size: 16px;
-  block-size: 16px;
-  stroke: currentColor;
-  stroke-width: 1.7;
+.bp-reading-settings-panel button[aria-pressed='true'] {
+  background: var(--picked);
+  color: var(--picked-ink);
+  box-shadow: inset 0 -3px #5deeff;
 }
-.bp-reading-close:hover {
-  background: #08144a;
-  color: var(--reading-cyan);
+.is-night .bp-reading-settings-panel button[aria-pressed='true'] {
+  box-shadow: inset 0 -3px white;
+}
+.bp-reading-settings-panel button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.bp-reading-settings-panel button:not(:disabled, :active, [aria-pressed='true']):is(:hover, :focus-visible) {
+  background: #6ae6ff;
+  color: #001644;
+}
+.bp-reading-settings-panel :is(input, button):focus-visible {
+  outline: 2px solid #eb4166;
+  outline-offset: -3px;
 }
 .bp-reading-size-stepper {
   display: grid;
-  grid-template-columns: 44px 1fr 44px;
+  grid-template-columns: 45px 1fr 45px;
   align-items: center;
-  gap: 8px;
-}
-.bp-reading-size-stepper > button {
-  block-size: 38px;
-  border: 1px solid var(--reading-line);
-  border-radius: 2px;
-  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
-  background: var(--reading-well);
-  color: var(--reading-ink);
-  font-size: 16px;
-  font-weight: 850;
-}
-.bp-reading-size-stepper > button:hover:not(:disabled) {
-  background: #08144a;
-  border-color: #08144a;
-  color: var(--reading-cyan);
-}
-.bp-reading-size-stepper output {
-  color: var(--reading-accent);
-  font-size: 27px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-.bp-reading-size-stepper output > span {
-  margin-inline-start: 3px;
-  font-size: 13px;
+  gap: 10px;
+  font:
+    900 17px/1 'Bahnschrift',
+    sans-serif;
+  margin-bottom: 7px;
 }
 .bp-reading-size-slider {
   display: block;
-  appearance: none;
-  inline-size: 100%;
-  block-size: 36px;
-  margin: 5px 0 8px;
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 0;
-  background: linear-gradient(
-      to right,
-      var(--reading-accent) var(--reading-progress),
-      var(--reading-line) var(--reading-progress)
-    )
-    center/100% 4px no-repeat;
+  appearance: none;
+  background: linear-gradient(to right, var(--picked) var(--reading-progress), var(--line) var(--reading-progress))
+    center/100% 5px no-repeat;
   cursor: pointer;
   touch-action: pan-y;
 }
-.bp-reading-size-slider::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 4px;
-}
 .bp-reading-size-slider::-webkit-slider-thumb {
   appearance: none;
-  inline-size: 16px;
-  block-size: 18px;
-  margin-block-start: -7px;
-  border: 2px solid #08144a;
-  border-radius: 1px;
-  background: var(--reading-cyan, #24e2f8);
-  box-shadow: 2px 2px 0 #08144a40;
+  width: 17px;
+  height: 22px;
+  transform: skew(-9deg);
+  border: 3px solid #0e2375;
+  background: #4eeefa;
+  box-shadow: 2px 2px #3062f3;
 }
 .bp-reading-size-slider::-moz-range-thumb {
-  inline-size: 14px;
-  block-size: 16px;
-  border: 2px solid #08144a;
-  border-radius: 1px;
-  background: var(--reading-cyan, #24e2f8);
-  box-shadow: 2px 2px 0 #08144a40;
+  width: 13px;
+  height: 18px;
+  border: 3px solid #0e2375;
+  background: #4eeefa;
 }
 .bp-reading-size-presets {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 5px;
+  gap: 3px;
 }
 .bp-reading-portrait-section {
-  margin-block-start: 14px;
-  padding-block-start: 12px;
-  border-block-start: 1px solid var(--reading-line);
-}
-.bp-reading-portrait-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-block-end: 9px;
-}
-.bp-reading-portrait-heading strong {
-  font-size: 14px;
-  font-weight: 800;
-}
-.bp-reading-portrait-heading small {
-  color: var(--reading-muted);
-  font-size: 11px;
+  display: grid;
+  grid-template-columns: 4.5em 1fr;
+  align-items: center;
+  gap: 5px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+  margin-top: 9px;
 }
 .bp-reading-portrait-presets {
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: 1fr 1fr;
 }
-.bp-reading-size-presets > button {
-  min-block-size: 33px;
-  padding: 5px 0;
-  border: 1px solid var(--reading-line);
-  border-radius: 2px;
-  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
-  background: var(--reading-well);
-  color: var(--reading-ink);
-  font-size: 12px;
-  font-weight: 800;
+.bp-reading-portrait-presets:has(> :nth-child(3)) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.bp-reading-size-presets > button[aria-pressed='true'] {
-  color: var(--reading-selected-ink, #24e2f8);
-  border-color: #08144a;
-  background: #08144a;
+.bp-reading-portrait-presets:has(> :nth-child(3)) button {
+  gap: 2px;
+  white-space: nowrap;
+  font-size: 13px;
 }
-.bp-reading-size-stepper > button:hover:not(:disabled),
-.bp-reading-size-presets > button:hover:not([aria-pressed='true']) {
-  color: #1638e8;
-  border-color: #1638e8;
-  background: #e1f1ff;
+.bp-reading-portrait-presets:has(> :nth-child(3)) button svg {
+  width: 16px;
 }
-.bp-reading-settings-panel button:disabled {
-  opacity: 0.35;
-  cursor: default;
+@container theatre (max-height: 420px) {
+  .bp-reading-settings-panel {
+    padding-bottom: 8px;
+    top: calc(100% + 6px);
+  }
+  .bp-reading-settings-panel header {
+    height: 47px;
+    margin-bottom: 5px;
+  }
+  .bp-reading-settings-panel button {
+    min-height: 33px;
+  }
+  .bp-reading-portrait-section {
+    padding-top: 6px;
+    margin-top: 6px;
+  }
+  .bp-reading-size-stepper {
+    margin-bottom: 5px;
+  }
 }
-.bp-reading-settings :is(button, input):focus-visible {
-  outline: 2px solid var(--reading-accent);
-  outline-offset: 3px;
-}
-.is-mobile {
-  flex: 0 0 44px;
-  block-size: 44px;
-}
-.is-mobile .bp-reading-settings-trigger {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 6px;
-  border: 1px solid #8ec4f0;
-  border-radius: 3px;
-  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
-  background: linear-gradient(180deg, #ffffff, #ebf6ff);
-  box-shadow: 2px 2px 0 rgba(22, 56, 232, 0.14);
-}
-.is-mobile .bp-reading-settings-trigger:hover,
-.is-mobile.is-open .bp-reading-settings-trigger {
-  background: linear-gradient(125deg, #08144a, #1638e8);
-  border-color: #24e2f8;
-  color: #ffffff;
-  filter: none;
-}
-.is-mobile .bp-reading-settings-trigger-inner {
-  padding-inline: 0;
-}
-.is-mobile .bp-reading-settings-mark {
-  font-size: 19px;
-}
-.is-mobile .bp-reading-settings-label {
-  display: none;
-}
-.is-mobile .bp-reading-settings-panel {
-  inline-size: 264px;
-}
-.is-mobile
-  :is(
-    .bp-reading-close,
-    .bp-reading-size-stepper > button,
-    .bp-reading-size-presets > button,
-    .bp-reading-size-slider
-  ) {
-  min-block-size: 44px;
-}
-:global(:is(.ContentChatRenderer, .bpm-app-root).is-chat-mode:has(.bp-chat-thread.is-midnight) .bp-reading-settings) {
-  --reading-paper: #0e1e4f;
-  --reading-well: #152b6b;
-  --reading-ink: #e4f2ff;
-  --reading-muted: #98bee8;
-  --reading-line: #3767c4;
-  --reading-accent: #24e2f8;
-  --reading-selected-ink: #050c34;
-}
-:global(
-  :is(.ContentChatRenderer, .bpm-app-root).is-chat-mode:has(.bp-chat-thread.is-midnight) .bp-reading-settings-trigger
-) {
-  color: #cdeaff;
-  --bp-ctrl-bg-top: #132869;
-  --bp-ctrl-bg-mid: #0e2058;
-  --bp-ctrl-bg-bot: #0a1742;
-  --bp-ctrl-rim: #417ae0;
-  --bp-ctrl-accent: #24e2f8;
-  --bp-ctrl-notch: #24e2f8;
-}
-:global(
-  .bpm-app-root.is-chat-mode:has(.bp-chat-thread.is-midnight) .bp-reading-settings-trigger
-) {
-  color: #b8e8ff;
-  background: #10245e;
-  border-color: #3f78d8;
-  box-shadow: none;
-}
-.bp-reading-popover-enter-active,
-.bp-reading-popover-leave-active {
-  transition:
-    opacity 150ms,
-    transform 180ms;
-}
-.bp-reading-popover-enter-from,
-.bp-reading-popover-leave-to {
-  opacity: 0;
-  transform: translateY(-5px) scale(0.98);
-}
-@media (prefers-reduced-motion: reduce) {
-  .bp-reading-settings *,
+@media (prefers-reduced-motion: no-preference) {
   .bp-reading-popover-enter-active,
   .bp-reading-popover-leave-active {
-    transition: none !important;
+    transition:
+      opacity 0.15s,
+      transform 0.22s var(--tide-ease);
+  }
+  .bp-reading-popover-enter-from,
+  .bp-reading-popover-leave-to {
+    opacity: 0;
+    transform: translateY(-9px) rotate(-3deg) scale(0.95);
   }
 }
 </style>

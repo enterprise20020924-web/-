@@ -19,17 +19,32 @@ const RANDOM_IMAGE_URLS = [
   'https://picsum.photos/400/600?random=5',
 ];
 
+// 没有独立阶段立绘的 Boss 阶段统一复用基础立绘。
+const PHASE_PORTRAIT_FALLBACK_TO_BASE = new Set([
+  '山田花子_伪装',
+  '山田花子_解放',
+  '真白凪沙_暴走',
+  '庄方宜_玉座',
+  '庄方宜_亲征',
+  '庄方宜_解放',
+  '迦南_教母',
+]);
+
 /**
  * 根据敌人全名生成立绘 URL
  * @param fullName 敌人的完整名称
  * @returns 立绘 URL
  */
 export function getEnemyPortraitUrl(fullName: string): string {
-  if (!fullName) {
+  const sanitized = String(fullName || '').trim().replace(/[·・]/g, '');
+  if (!sanitized) {
     return getRandomImageUrl();
   }
+  const portraitName = PHASE_PORTRAIT_FALLBACK_TO_BASE.has(sanitized)
+    ? sanitized.replace(/_[^_]+$/u, '')
+    : sanitized;
   // URL 编码处理中文字符
-  const encodedName = encodeURIComponent(fullName);
+  const encodedName = encodeURIComponent(portraitName);
   return `${R2_PORTRAIT_BASE_URL}/${encodedName}.png`;
 }
 

@@ -1,23 +1,42 @@
 <template>
-  <section ref="root" class="kisaragi-bank" aria-label="如月银行" @keydown.esc.stop.prevent="$emit('back')">
+  <section ref="root" class="kisaragi-bank" aria-label="如月银行" :class="{ 'shows-note': noteOpen }"
+    @keydown.esc.stop.prevent="noteOpen ? closeNote() : $emit('back')">
+    <component :is="'style'">{{ bankStyles }}</component>
     <img
       class="kisaragi-bank-background"
-      :src="bankArtworkUrl"
+      :src="artworkUrl"
       alt="如月银行柜员手持借贷合同，在明亮的蓝白柜台后接待"
       draggable="false"
     />
-    <header class="kisaragi-bank-header">
-      <button type="button" class="kisaragi-back" aria-label="返回校园地图" @click="$emit('back')">
+    <svg class="kisaragi-curtain" viewBox="0 0 1300 800" preserveAspectRatio="none" fill="none" aria-hidden="true">
+      <path d="M0 0H626L542 800H0Z" fill="var(--bank-paper)" />
+      <path d="M0 0H620L0 663Z" fill="var(--bank-edge)" opacity=".34" />
+      <path d="M550 800 637 0H612L523 800Z" fill="#081b58" />
+      <path d="M544 800 630 0H624L534 800Z" fill="#ffd05e" />
+      <path d="M0 792 531 780 520 800H0ZM601 248 622 70 601 104Z" fill="#b41447" />
+      <path d="M0 756 141 800H0ZM1300 800H666L1300 630Z" fill="#18236c" />
+      <path d="M1300 800H889L1300 735Z" fill="#d1264e"/>
+      <path d="M1300 701 1073 777 1300 746Z" fill="#ffcc67"/>
+    </svg>
+    <header class="kisaragi-bank-header" :inert="noteOpen">
+      <svg class="kisaragi-crown" viewBox="0 0 1160 65" preserveAspectRatio="none" fill="none" aria-hidden="true">
+        <path d="M0 0H1160V48L0 61Z" fill="#091651"/>
+        <path d="M0 0H361L224 57 0 64Z" fill="#ad103e"/>
+        <path d="M60 0H349L165 37 0 53V25Z" fill="#df2653"/>
+        <path d="M0 63 298 49 186 63ZM382 0 295 31 342 0ZM737 40 1160 44V52Z" fill="#ffdb72"/>
+        <path d="M1077 0 917 26 1160 0M493 0 313 31 281 45Z" fill="#5657b6"/>
+        <path d="M621 0 1160 41" stroke="#ffcf71" opacity=".64"/>
+      </svg>
+      <button type="button" class="kisaragi-back" :aria-label="phonePresentation ? '返回' : '返回校园地图'" @click="$emit('back')">
         <MapIcon name="back" />
       </button>
-      <div class="kisaragi-bank-brand"><strong>如月银行</strong><small>KISARAGI BANK</small></div>
+      <div class="kisaragi-bank-brand"><strong>如月银行</strong></div>
       <div class="kisaragi-wallet">
-        <span class="kisaragi-coin" aria-hidden="true">CP</span><small>持有天海信用点</small
-        ><strong>{{ format(wallet) }}</strong>
+        <MoonCoin/><small>持有</small><strong>{{ format(wallet) }}</strong> CP
       </div>
     </header>
 
-    <div class="kisaragi-bank-layout" :class="{ 'shows-account': bankPage === 'account' }">
+    <div class="kisaragi-bank-layout" :class="{ 'shows-account': bankPage === 'account' }" :inert="noteOpen">
       <div class="kisaragi-page-switch" role="group" aria-label="银行业务">
         <button
           type="button"
@@ -33,30 +52,26 @@
           aria-controls="kisaragi-account"
           @click="changePage('account')"
         >
-          <MapIcon name="bookmark" />我的借款
+          <MapIcon name="bookmark" />我的借款 <b v-if="openCount">{{ openCount }}</b>
         </button>
       </div>
-      <section id="kisaragi-apply" class="kisaragi-panel kisaragi-application" aria-labelledby="kisaragi-apply-title">
-        <BankPanelArt />
-        <header class="kisaragi-panel-heading">
-          <MapIcon name="bank" />
-          <div>
-            <small>LOAN APPLICATION</small>
-            <h2 id="kisaragi-apply-title">借款办理</h2>
-          </div>
-          <span>01</span>
-        </header>
+      <section id="kisaragi-apply" class="kisaragi-panel kisaragi-application" aria-label="借款办理">
         <div class="kisaragi-panel-content">
           <div class="kisaragi-rate">
             <div>
               <small>年利率</small><strong>2.8<span>%</span></strong>
             </div>
-            <p>{{ repaymentMode === 'maturity' ? '到期还清' : '等额本金' }}<span>随借随还 · 按剩余本金计息</span></p>
+            <p>{{ terms === 1 || repaymentMode === 'maturity' ? '到期还清' : '等额本金' }}<span>随借随还 · 按剩余本金计息</span></p>
+            <button ref="noteButton" class="kisaragi-open-note" type="button" @click="openNote">
+              试算明细 <MapIcon name="chevron"/>
+            </button>
           </div>
+          <div class="kisaragi-fields">
+          <div>
           <label class="kisaragi-field-label" for="kisaragi-amount">借款金额 <small>天海信用点</small></label>
           <div class="kisaragi-amount-input">
-            <span class="kisaragi-coin" aria-hidden="true"> CP</span
-            ><input
+            <MoonCoin/>
+            <input
               id="kisaragi-amount"
               v-model.number="amount"
               type="number"
@@ -72,6 +87,7 @@
               :key="value"
               type="button"
               :class="{ active: amount === value }"
+              :aria-pressed="amount === value"
               @click="
                 amount = value;
                 confirming = false;
@@ -80,6 +96,8 @@
               {{ format(value, 0) }}
             </button>
           </div>
+          </div>
+          <div>
           <div class="kisaragi-field-label">还款期限 <small>30 个正文楼层 / 期</small></div>
           <div class="kisaragi-term-control">
             <button
@@ -115,6 +133,7 @@
               :key="term"
               type="button"
               :class="{ active: terms === term }"
+              :aria-pressed="terms === term"
               @click="
                 terms = term;
                 confirming = false;
@@ -123,10 +142,13 @@
               {{ term }} 期
             </button>
           </div>
+          </div>
+          </div>
           <div v-if="maturityAvailable && terms > 1" class="kisaragi-mode-choice" aria-label="还款方式">
             <button
               type="button"
               :class="{ active: repaymentMode === 'instalments' }"
+              :aria-pressed="repaymentMode === 'instalments'"
               @click="
                 repaymentMode = 'instalments';
                 confirming = false;
@@ -137,6 +159,7 @@
             <button
               type="button"
               :class="{ active: repaymentMode === 'maturity' }"
+              :aria-pressed="repaymentMode === 'maturity'"
               @click="
                 repaymentMode = 'maturity';
                 confirming = false;
@@ -145,21 +168,21 @@
               到期还清
             </button>
           </div>
-          <div class="kisaragi-quote">
+          <p class="kisaragi-rule">
+            {{ repaymentMode === 'maturity' ? '在最后一期一次归还本金及利息。' : '每期自动归还等额本金及利息。' }}
+            提前结清，利息只算实际经过的正文楼层。
+          </p>
+        </div>
+        <div class="kisaragi-application-action">
+          <div v-if="!confirming" class="kisaragi-quote">
             <div>
               <span>{{ terms === 1 || repaymentMode === 'maturity' ? '到期应还' : '首期应还' }}</span
               ><strong>{{ format(quote.rows[0]?.total ?? 0) }}<small> CP</small></strong>
             </div>
             <div>
-              <span>预计总利息</span><b>{{ format(quote.interest) }} G</b>
+              <span>预计总利息</span><b>{{ format(quote.interest) }} CP</b>
             </div>
           </div>
-          <p class="kisaragi-rule">
-            {{ repaymentMode === 'maturity' ? '在最后一期一次归还本金及利息。' : '每期自动归还等额本金及利息。'
-            }}<br />提前结清，利息只算实际经过的正文楼层。
-          </p>
-        </div>
-        <div class="kisaragi-application-action">
           <p v-if="confirming" class="kisaragi-confirm-quote">
             借款 {{ format(safeAmount, 0) }} CP · {{ terms }} 期 · 本息合计 {{ format(quote.total) }} CP
           </p>
@@ -175,18 +198,7 @@
         </div>
       </section>
 
-      <div class="kisaragi-counter-space" aria-hidden="true"></div>
-
-      <section id="kisaragi-account" class="kisaragi-panel kisaragi-account" aria-labelledby="kisaragi-account-title">
-        <BankPanelArt />
-        <header class="kisaragi-panel-heading">
-          <MapIcon name="bookmark" />
-          <div>
-            <small>MY LOAN</small>
-            <h2 id="kisaragi-account-title">我的借款</h2>
-          </div>
-          <span>02</span>
-        </header>
+      <section id="kisaragi-account" class="kisaragi-panel kisaragi-account" aria-label="我的借款">
         <div class="kisaragi-panel-content">
           <template v-if="loan">
             <div class="kisaragi-contract-heading">
@@ -195,7 +207,7 @@
               }}</span
               ><select v-if="loans.length > 1" v-model="selectedId" aria-label="选择借款合同">
                 <option v-for="(item, index) in loans" :key="item.id" :value="item.id">
-                  借款 {{ index + 1 }} · {{ format(item.principal, 0) }} G
+                  借款 {{ index + 1 }} · {{ format(item.principal, 0) }} CP
                 </option></select
               ><small v-else>贷款合同</small>
             </div>
@@ -205,19 +217,19 @@
             <dl class="kisaragi-account-rows">
               <div>
                 <dt>已还本金</dt>
-                <dd>{{ format(loan.principal - loan.balance) }} G</dd>
+                <dd>{{ format(loan.principal - loan.balance) }} CP</dd>
               </div>
               <div>
                 <dt>剩余本金</dt>
-                <dd>{{ format(loan.balance) }} G</dd>
+                <dd>{{ format(loan.balance) }} CP</dd>
               </div>
               <div>
                 <dt>已付利息</dt>
-                <dd>{{ format(loan.interestPaid) }} G</dd>
+                <dd>{{ format(loan.interestPaid) }} CP</dd>
               </div>
               <div>
                 <dt>当前利息</dt>
-                <dd>{{ format(loan.interestDue) }} G</dd>
+                <dd>{{ format(loan.interestDue) }} CP</dd>
               </div>
             </dl>
             <div v-if="loan.terms > 1 && loan.mode !== 'maturity'" class="kisaragi-progress">
@@ -240,7 +252,7 @@
               ><strong>{{ format(nextPayment.total) }}<small> CP</small></strong>
             </div>
             <div v-else class="kisaragi-repaid"><MapIcon name="check" /><strong>这笔借款已全部还清</strong></div>
-            <div v-if="isLoanOpen(loan)" class="kisaragi-repayment-actions">
+            <div v-if="isLoanOpen(loan)" class="kisaragi-repayment-actions" role="group" aria-label="还款操作">
               <button type="button" class="kisaragi-primary" :disabled="busy" @click="repay(false)">
                 {{ loan.terms === 1 || loan.mode === 'maturity' ? '偿还借款' : '偿还一期' }}</button
               ><button
@@ -250,30 +262,30 @@
                 :disabled="busy"
                 @click="repay(true)"
               >
-                提前结清 <strong>{{ format(loan.balance + loan.interestDue) }} G</strong>
+                提前结清 <strong>{{ format(loan.balance + loan.interestDue) }} CP</strong>
               </button>
             </div>
           </template>
           <template v-else>
             <div class="kisaragi-empty">
-              <div class="kisaragi-empty-icon"><MapIcon name="bookmark" /><MapIcon name="check" /></div>
+              <MoonCoin/>
               <h3>当前没有借款</h3>
-              <p>在「借款办理」中选择金额与期限，<br />即可查看还款计划。</p>
+              <button class="kisaragi-secondary" type="button" @click="changePage('apply')">调整试算方案</button>
             </div>
             <div class="kisaragi-plan-preview">
               <span>当前方案预览</span>
               <dl class="kisaragi-account-rows">
                 <div>
                   <dt>借款金额</dt>
-                  <dd>{{ format(safeAmount, 0) }} G</dd>
+                  <dd>{{ format(safeAmount, 0) }} CP</dd>
                 </div>
                 <div>
                   <dt>预计利息</dt>
-                  <dd>{{ format(quote.interest) }} G</dd>
+                  <dd>{{ format(quote.interest) }} CP</dd>
                 </div>
                 <div>
                   <dt>本息合计</dt>
-                  <dd>{{ format(quote.total) }} G</dd>
+                  <dd>{{ format(quote.total) }} CP</dd>
                 </div>
               </dl>
             </div>
@@ -285,7 +297,7 @@
                 <span>{{ row.period }} 期</span
                 ><span
                   >本金 {{ format(row.principal) }}<small>利息 {{ format(row.interest) }}</small></span
-                ><strong>{{ format(row.total) }} G</strong>
+                ><strong>{{ format(row.total) }} CP</strong>
               </div>
             </div>
           </details>
@@ -293,18 +305,36 @@
         </div>
       </section>
     </div>
+    <div class="kisaragi-bill" :role="noteOpen ? 'dialog' : undefined" :aria-modal="noteOpen || undefined" aria-label="还款试算明细">
+      <button v-if="noteOpen" type="button" class="kisaragi-veil" aria-label="关闭试算明细" @click="closeNote" />
+      <PaymentNote
+        :rows="plan.rows" :total="plan.total" :terms="contract?.terms ?? terms"
+        :mode="contract?.mode ?? repaymentMode" :contract="!!contract" :format="format"
+        @close="closeNote"
+      />
+    </div>
     <div v-if="notice" class="kisaragi-notice" role="status">{{ notice }}</div>
   </section>
 </template>
 
+<script lang="ts">
+const wholeCP = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 });
+const fractionalCP = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const format = (value: number, decimals = 2) => (decimals === 0 ? wholeCP : fractionalCP).format(value);
+</script>
+
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { useWorkspaceArtwork, usePhonePresentation } from '../fullscreen/fullscreen-controller';
+import bankStyles from './bank.css?raw';
 import MapIcon from '../map/MapIcon.vue';
-import BankPanelArt from './BankPanelArt.vue';
+import MoonCoin from './MoonCoin.vue';
+import PaymentNote from './PaymentNote.vue';
 import {
   bankArtworkUrl,
   borrowFromBank,
   canRepayAtMaturity,
+  fullscreenBankArtworkUrl,
   getBankState,
   getBankWallet,
   isLoanOpen,
@@ -317,6 +347,9 @@ import type { BankState, BankRepaymentMode } from './loan';
 import { updateBank } from './runtime';
 
 defineEmits<{ back: [] }>();
+const artworkUrl = useWorkspaceArtwork(bankArtworkUrl, fullscreenBankArtworkUrl);
+const phonePresentation = usePhonePresentation();
+
 const root = ref<HTMLElement | null>(null);
 const amount = ref<number>(10000);
 const terms = ref(1);
@@ -329,6 +362,16 @@ const busy = ref(false);
 const ready = ref(false);
 const confirming = ref(false);
 const bankPage = ref<'apply' | 'account'>('apply');
+const noteOpen = ref(false);
+const noteButton = ref<HTMLButtonElement>();
+function openNote() {
+  noteOpen.value = true;
+  nextTick(() => root.value?.querySelector<HTMLButtonElement>('.kisaragi-note-close')?.focus({ preventScroll: true }));
+}
+function closeNote() {
+  noteOpen.value = false;
+  nextTick(() => noteButton.value?.focus({ preventScroll: true }));
+}
 function changePage(page: 'apply' | 'account') {
   bankPage.value = page;
   confirming.value = false;
@@ -339,20 +382,22 @@ const validAmount = computed(() => Number.isFinite(amount.value) && amount.value
 const safeAmount = computed(() => (validAmount.value ? amount.value : 0));
 const quote = computed(() => quoteLoan(safeAmount.value, terms.value, repaymentMode.value));
 const loans = computed(() => state.value.loans);
+const openCount = computed(() => loans.value.filter(isLoanOpen).length);
 const loan = computed(
   () =>
     loans.value.find(item => item.id === selectedId.value) ??
-    [...loans.value].reverse().find(isLoanOpen) ??
+    loans.value.findLast(isLoanOpen) ??
     loans.value.at(-1),
 );
 const nextPayment = computed(() =>
   loan.value ? nextLoanPayment(loan.value, floor.value) : { total: 0, remainingFloors: 0 },
 );
-const displaySchedule = computed(() =>
-  loan.value ? quoteLoan(loan.value.principal, loan.value.terms, loan.value.mode, loan.value).rows : quote.value.rows,
-);
-const format = (value: number, decimals = 2) =>
-  value.toLocaleString('zh-CN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+const contract = computed(() => bankPage.value === 'account' ? loan.value : null);
+const plan = computed(() => {
+  const current = contract.value;
+  return current ? quoteLoan(current.principal, current.terms, current.mode, current) : quote.value;
+});
+const displaySchedule = computed(() => plan.value.rows);
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 let refreshTimer: ReturnType<typeof setTimeout> | undefined;
 let disposed = false;

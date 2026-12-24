@@ -1,16 +1,12 @@
 <template>
   <div class="skill-page">
-    <SkylinkModuleHeader
-      code="03"
-      label="RESEARCH LAB"
-      title="技能实验室"
-      description="装配、研究、突破你的能力边界。"
-      icon="fas fa-atom"
-    />
+    <SkylinkModuleHeader title="技能实验室">
+      主动技能 {{ skillCount }} 项 · {{ currentTalent?.name || '暂无天赋' }}
+    </SkylinkModuleHeader>
     <!-- 资源显示 -->
     <div class="resource-header">
       <div class="resource-card skill-points">
-        <i class="fas fa-book-sparkles"></i>
+        <i :class="isDocked ? 'fas fa-book-open' : 'fas fa-book-sparkles'"></i>
         <div class="resource-info">
           <span class="resource-label">技能点</span>
           <span class="resource-value">{{ skillPoints }}</span>
@@ -40,6 +36,7 @@
 
     <!-- 技能抽取页面 -->
     <div v-if="currentTab === 'gacha'" class="gacha-section">
+      <ShittimRecruitEnvelope v-if="isDocked" :skill-points="skillPoints" :ten-pull-cost="tenPullCost" :pulsing="isSkillActionPending" />
       <div class="gacha-info">
         <h3><i class="fas fa-info-circle"></i> 抽取说明</h3>
         <div class="rate-list">
@@ -49,7 +46,7 @@
           <span class="rate-item rarity-s">S级 2%</span>
           <span class="rate-item rarity-ss">SS级 0.5%</span>
         </div>
-        <p class="gacha-note">十连抽保底至少获得一个A级及以上技能</p>
+        <p v-if="!isDocked" class="gacha-note">十连抽保底至少获得一个A级及以上技能</p>
       </div>
 
       <div class="gacha-buttons">
@@ -118,7 +115,7 @@
         <!-- SIN天赋暗黑特效遮罩 -->
         <div v-if="showSinEffect" class="sin-effect-overlay">
           <div class="sin-effect-content">
-            <div class="sin-symbol">☠</div>
+            <div class="sin-symbol"><i class="fas fa-skull-crossbones" aria-hidden="true"></i></div>
             <div class="sin-text">七宗罪降临</div>
             <div class="sin-particles"></div>
           </div>
@@ -208,13 +205,21 @@
     <!-- 兑换页面 -->
     <div v-if="currentTab === 'exchange'" class="exchange-section">
       <div class="exchange-card">
+        <ShittimGlassPlate v-if="isDocked" show-halo />
         <div class="exchange-icon">
           <i class="fas fa-coins"></i>
-          <i class="fas fa-arrow-right"></i>
-          <i class="fas fa-book-sparkles"></i>
+          <svg v-if="isDocked" class="shittim-exchange-mark" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+            <circle cx="22" cy="22" r="19" stroke="#1f9dd7" stroke-dasharray="24 4 4 4" vector-effect="non-scaling-stroke" />
+            <circle cx="22" cy="22" r="15.5" stroke="#7de4fa" />
+            <path d="M12 18h19l-5-4m6 12H13l5 4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <i v-else class="fas fa-arrow-right"></i>
+          <i :class="isDocked ? 'fas fa-book-open' : 'fas fa-book-sparkles'"></i>
         </div>
         <h3>天海信用点兑换技能点</h3>
-        <p class="exchange-rate">3000 天海信用点 = 1 技能点</p>
+        <p class="exchange-rate">
+          {{ hasAllPass ? '天海一卡通生效中：刷卡免费兑换（原价 3000 天海信用点 / 技能点）' : '3000 天海信用点 = 1 技能点' }}
+        </p>
         <p class="exchange-note">注意：兑换不可逆，请谨慎操作</p>
 
         <div class="exchange-controls">
@@ -224,15 +229,15 @@
             <button class="qty-btn" @click="exchangeAmount = Math.min(maxExchangeAmount, exchangeAmount + 1)">+</button>
           </div>
           <div class="exchange-summary">
-            <span>消耗: {{ exchangeAmount * 3000 }} 天海信用点</span>
+            <span>消耗: {{ hasAllPass ? '0 天海信用点（一卡通免单）' : `${exchangeTotalCost} 天海信用点` }}</span>
             <span>获得: {{ exchangeAmount }} 技能点</span>
           </div>
           <button
             class="exchange-btn"
-            :disabled="isSkillActionPending || goldCoins < exchangeAmount * 3000"
+            :disabled="isSkillActionPending || (!hasAllPass && goldCoins < exchangeTotalCost)"
             @click="performExchange"
           >
-            <i class="fas fa-exchange-alt"></i> 确认兑换
+            <i class="fas fa-exchange-alt"></i> {{ hasAllPass ? '刷一卡通免费兑换' : '确认兑换' }}
           </button>
         </div>
       </div>
@@ -273,7 +278,7 @@
       </h3>
 
       <!-- 当前天赋显示（技能页面顶部） -->
-      <div class="my-talent-section">
+      <div class="my-talent-section" :class="isDocked && currentTalent ? getRarityClass(getTalentRarity(currentTalent.id)) : undefined">
         <div class="talent-header">
           <i class="fas fa-star"></i>
           <span>我的天赋</span>
@@ -396,9 +401,13 @@
 </template>
 
 <script setup lang="ts">
+import { useShittimDockedContext } from '../shittim-ui/shittimContext';
+import ShittimGlassPlate from '../shittim-ui/ShittimGlassPlate.vue';
+import ShittimRecruitEnvelope from '../shittim-ui/ShittimRecruitEnvelope.vue';
+import { AMAMI_ALL_PASS_ITEM_NAME, hasAmamiAllPass } from '../../../../../money/allowance';
 import { debitMoney } from '../../../../../money/ledger';
 import SkylinkModuleHeader from '../../../shared/SkylinkModuleHeader.vue';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { getLatestMvuData, replaceLatestMvuData, runLatestMvuTransaction } from '../../../shared/mvuStore';
 import { performSingleGacha, performTenGacha, type GachaSkillData } from '../../data/skillGachaPool';
 import {
@@ -410,6 +419,7 @@ import {
   type TalentData,
 } from '../../data/talentDatabase';
 
+const { isDocked, triggerPulse } = useShittimDockedContext();
 const props = defineProps<{
   characterData: any;
 }>();
@@ -430,6 +440,7 @@ const tenPullCost = computed(() => {
 
 // 当前标签页
 const currentTab = ref<'skills' | 'gacha' | 'exchange'>('skills');
+watch(currentTab, () => triggerPulse('cyan'));
 
 // 抽取结果
 const gachaResults = ref<GachaSkillData[]>([]);
@@ -494,8 +505,13 @@ const goldCoins = computed(() => {
   return props.characterData.物品系统?._天海信用点 || 0;
 });
 
+const hasAllPass = computed(() => hasAmamiAllPass(props.characterData));
+
+const exchangeTotalCost = computed(() => (hasAllPass.value ? 0 : exchangeAmount.value * 3000));
+
 // 最大可兑换数量
 const maxExchangeAmount = computed(() => {
+  if (hasAllPass.value) return 99;
   return Math.floor(goldCoins.value / 3000) || 1;
 });
 
@@ -600,7 +616,7 @@ async function upgradeSkill(skillId: string, skill: any) {
       const currentSkillPoints = Number(mvuData.stat_data.核心状态.$技能点 || 0);
       if (currentSkillPoints < cost) {
         if (typeof toastr !== 'undefined') {
-          toastr.warning('不要点那么快！技能点不足了', '😤', { timeOut: 2000 });
+          toastr.warning('不要点那么快！技能点不足了', '提示', { timeOut: 2000 });
         }
         return;
       }
@@ -658,7 +674,7 @@ async function performGacha(count: number) {
       const currentSkillPoints = Number(mvuData.stat_data.核心状态.$技能点 || 0);
       if (currentSkillPoints < cost) {
         if (typeof toastr !== 'undefined') {
-          toastr.warning('不要点那么快！技能点不足了', '😤', { timeOut: 2000 });
+          toastr.warning('不要点那么快！技能点不足了', '提示', { timeOut: 2000 });
         }
         return;
       }
@@ -673,6 +689,7 @@ async function performGacha(count: number) {
         gachaResults.value = performTenGacha();
       }
 
+      triggerPulse('rainbow');
       // 清空之前的选择
       selectedSkills.value.clear();
 
@@ -798,25 +815,30 @@ async function confirmGachaResults() {
 
 // 执行天海信用点兑换技能点
 async function performExchange() {
-  const goldCost = exchangeAmount.value * 3000;
-  if (isSkillActionPending.value || goldCoins.value < goldCost) return;
-  const skillPointReward = exchangeAmount.value;
+  const skillPointReward = Math.max(1, Math.floor(Number(exchangeAmount.value) || 1));
+  const previewCost = hasAllPass.value ? 0 : skillPointReward * 3000;
+  if (isSkillActionPending.value || (!hasAllPass.value && goldCoins.value < previewCost)) return;
 
   try {
     await runSkillAction('天海信用点兑换技能点', async () => {
       const mvuData = await getLatestMvuData();
       if (!mvuData || !mvuData.stat_data) return;
 
-      // 扣除天海信用点
+      const freeByAllPass = hasAmamiAllPass(mvuData.stat_data);
+      const actualGoldCost = freeByAllPass ? 0 : skillPointReward * 3000;
+
+      // 扣除天海信用点（持有一卡通免单）
       if (!mvuData.stat_data.物品系统) mvuData.stat_data.物品系统 = {};
-      const currentGold = Number(mvuData.stat_data.物品系统._天海信用点 || 0);
-      if (currentGold < goldCost) {
-        if (typeof toastr !== 'undefined') {
-          toastr.warning('天海信用点不足，无法兑换', '提示', { timeOut: 2000 });
+      if (actualGoldCost > 0) {
+        const currentGold = Number(mvuData.stat_data.物品系统._天海信用点 || 0);
+        if (currentGold < actualGoldCost) {
+          if (typeof toastr !== 'undefined') {
+            toastr.warning('天海信用点不足，无法兑换', '提示', { timeOut: 2000 });
+          }
+          return;
         }
-        return;
+        debitMoney(mvuData, actualGoldCost, 'skills');
       }
-      debitMoney(mvuData, goldCost, 'skills');
 
       // 增加技能点
       if (!mvuData.stat_data.核心状态) mvuData.stat_data.核心状态 = {};
@@ -825,7 +847,13 @@ async function performExchange() {
       await replaceLatestMvuData(mvuData);
 
       if (typeof toastr !== 'undefined') {
-        toastr.success(`兑换成功！消耗${goldCost}天海信用点，获得${skillPointReward}技能点`, '成功', { timeOut: 1500 });
+        toastr.success(
+          freeByAllPass
+            ? `已刷「${AMAMI_ALL_PASS_ITEM_NAME}」免费兑换，获得 ${skillPointReward} 技能点`
+            : `兑换成功！消耗${actualGoldCost}天海信用点，获得${skillPointReward}技能点`,
+          '成功',
+          { timeOut: 1500 },
+        );
       }
 
       // 重置兑换数量
@@ -871,6 +899,7 @@ async function performTalentGachaAction() {
       // 执行天赋抽取（传入堕落度）
       const corruption = mvuData.stat_data.核心状态?.堕落度 || 0;
       drawnTalent.value = performTalentGacha(corruption);
+      triggerPulse('rainbow');
 
       // 如果抽到SIN天赋，显示特殊暗黑效果
       if (drawnTalent.value?.rarity === 'SIN') {
@@ -879,7 +908,7 @@ async function performTalentGachaAction() {
           showSinEffect.value = false;
         }, 3000);
         if (typeof toastr !== 'undefined') {
-          toastr.error(`七宗罪降临...「${drawnTalent.value.name}」`, '⚠️ 罪与罚', { timeOut: 4000 });
+          toastr.error(`七宗罪降临...「${drawnTalent.value.name}」`, '罪与罚', { timeOut: 4000 });
         }
       } else if (typeof toastr !== 'undefined') {
         toastr.info(`抽取完成！消耗${cost}技能点`, '天赋抽取', { timeOut: 1500 });
@@ -1185,19 +1214,19 @@ async function forgetSkill(skillId: string) {
   }
 
   &.rarity-c {
-    border-left: 3px solid #9ca3af;
+    border: 1px solid #9ca3af;
   }
   &.rarity-b {
-    border-left: 3px solid #60a5fa;
+    border: 1px solid #60a5fa;
   }
   &.rarity-a {
-    border-left: 3px solid #a78bfa;
+    border: 1px solid #a78bfa;
   }
   &.rarity-s {
-    border-left: 3px solid #fbbf24;
+    border: 1px solid #fbbf24;
   }
   &.rarity-ss {
-    border-left: 3px solid #f472b6;
+    border: 1px solid #f472b6;
   }
 }
 
@@ -1746,31 +1775,31 @@ async function forgetSkill(skillId: string) {
   }
 
   &.rarity-c {
-    border-left: 3px solid #9ca3af;
+    border: 1px solid #9ca3af;
     .result-rarity {
       color: var(--sk-muted);
     }
   }
   &.rarity-b {
-    border-left: 3px solid #60a5fa;
+    border: 1px solid #60a5fa;
     .result-rarity {
       color: var(--sk-blue);
     }
   }
   &.rarity-a {
-    border-left: 3px solid #a78bfa;
+    border: 1px solid #a78bfa;
     .result-rarity {
       color: var(--sk-violet);
     }
   }
   &.rarity-s {
-    border-left: 3px solid #fbbf24;
+    border: 1px solid #fbbf24;
     .result-rarity {
       color: var(--sk-warning);
     }
   }
   &.rarity-ss {
-    border-left: 3px solid #f472b6;
+    border: 1px solid #f472b6;
     .result-rarity {
       color: var(--sk-pink);
     }
@@ -2170,19 +2199,19 @@ async function forgetSkill(skillId: string) {
   }
 
   &.rarity-c {
-    border-left: 3px solid #9ca3af;
+    border: 1px solid #9ca3af;
   }
   &.rarity-b {
-    border-left: 3px solid #60a5fa;
+    border: 1px solid #60a5fa;
   }
   &.rarity-a {
-    border-left: 3px solid #a78bfa;
+    border: 1px solid #a78bfa;
   }
   &.rarity-s {
-    border-left: 3px solid #fbbf24;
+    border: 1px solid #fbbf24;
   }
   &.rarity-ss {
-    border-left: 3px solid #f472b6;
+    border: 1px solid #f472b6;
   }
 
   .talent-rarity {
@@ -2235,7 +2264,7 @@ async function forgetSkill(skillId: string) {
   }
 
   &.rarity-sin {
-    border-left: 3px solid #8b0000;
+    border: 1px solid #8b0000;
     background: linear-gradient(135deg, rgba(20, 20, 20, 0.95), rgba(60, 20, 40, 0.9));
     box-shadow:
       0 0 15px rgba(139, 0, 0, 0.3),
@@ -2520,22 +2549,22 @@ async function forgetSkill(skillId: string) {
   }
 
   &.rarity-c {
-    border-left: 3px solid #9ca3af;
+    border: 1px solid #9ca3af;
   }
   &.rarity-b {
-    border-left: 3px solid #60a5fa;
+    border: 1px solid #60a5fa;
   }
   &.rarity-a {
-    border-left: 3px solid #a78bfa;
+    border: 1px solid #a78bfa;
   }
   &.rarity-s {
-    border-left: 3px solid #fbbf24;
+    border: 1px solid #fbbf24;
   }
   &.rarity-ss {
-    border-left: 3px solid #f472b6;
+    border: 1px solid #f472b6;
   }
   &.rarity-sin {
-    border-left: 3px solid #8b0000;
+    border: 1px solid #8b0000;
     background: linear-gradient(135deg, rgba(20, 20, 20, 0.95), rgba(60, 20, 40, 0.9));
     box-shadow:
       0 0 15px rgba(139, 0, 0, 0.3),

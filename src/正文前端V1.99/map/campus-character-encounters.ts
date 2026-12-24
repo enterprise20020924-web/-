@@ -1,5 +1,5 @@
-import { KANZAKI_RIN_Q_AVATAR_FILE, MEILING_Q_AVATAR_FILE, UESUGI_AI_Q_AVATAR_FILE, getQAvatarAssetUrls } from '../assets/relationship-avatar';
-import { campusLocations } from './campus-map-data';
+import { ASMODEUS_Q_AVATAR_FILE, EDEN_FUNING_Q_AVATAR_FILE, KANZAKI_RIN_Q_AVATAR_FILE, MEILING_Q_AVATAR_FILE, SARAH_STONE_Q_AVATAR_FILE, SHIRAKAWA_CHINATSU_Q_AVATAR_FILE, UESUGI_AI_Q_AVATAR_FILE, VICTORIA_Q_AVATAR_FILE, getQAvatarAssetUrls } from '../assets/relationship-avatar';
+import { campusLocationById, campusRegionDirectory } from './campus-map-data';
 import { getScheduledCampusVisit, type CampusSchedulePeriod } from './campus-character-schedule';
 
 export type CampusEncounterKind = 'resident' | 'regular' | 'occasional' | 'conditional';
@@ -57,7 +57,7 @@ const person = (
 // Source: 学园/人物日常活动地点汇总_20261022.md.
 // Keep missing portraits null so a similar name cannot select another character's avatar.
 export const campusCharacterHabits: CampusCharacterHabit[] = [
-  person('伊甸阿斯莫德', '学院院长', null, [visit('central', 'resident', '院长办公室', [17], '负责学院校务。', false)]),
+  person('伊甸阿斯莫德', '学院院长', ASMODEUS_Q_AVATAR_FILE, [visit('central', 'resident', '院长办公室', [17], '负责学院校务。', false)]),
   person('芙莲', '特聘教师', '芙莲.png', [
     visit('teaching', 'regular', '教职办公区', [], '具体办公室尚未指定，按教师身份推定。', true),
     visit('clubs', 'occasional', '蝶变之所', [24], '有组织关联，具体活动安排未写明。', true),
@@ -122,7 +122,7 @@ export const campusCharacterHabits: CampusCharacterHabit[] = [
     visit('central', 'occasional', '广场与中心湖', [36, 41], '', false),
     visit('dormitory', 'occasional', '学生宿舍 B 栋', [33], '可遇记录，不代表已确认住所。', false),
   ]),
-  person('爱丽丝温特', '学生会 · 特别辅导', '新版爱丽丝4k.png', [
+  person('爱丽丝温特', '学生会 · 特别辅导', '爱丽丝.png', [
     visit('teaching', 'resident', '特别辅导室', [3], 'S 班特别教室是她的私人辅导室。', false),
     visit('teaching', 'occasional', 'S/A班教师办公室', [4], '教师办公室可遇记录。', false),
     visit('central', 'conditional', '中心广场迎新处', [36], '入学周开展迎新时出现。', false),
@@ -131,12 +131,12 @@ export const campusCharacterHabits: CampusCharacterHabit[] = [
     visit('central', 'regular', '学生会与校内巡查', [16], '根据风纪委员职责推定，未设固定巡逻路线。', true),
     visit('teaching', 'occasional', '教学楼巡查', [], '教学楼可作执勤备选点，路线未明确。', true),
   ]),
-  person('莎拉斯通', '女子自治协会会长', '莎拉斯通.png', [
+  person('莎拉斯通', '女子自治协会会长', SARAH_STONE_Q_AVATAR_FILE, [
     visit('clubs', 'resident', '协会总部', [26], '女王宫殿与协会事务区域。', false),
     visit('sports', 'occasional', '综合竞技场', [39], '', false),
     visit('central', 'occasional', '学生会总部', [16], '', false),
   ]),
-  person('维多利亚戈德温', '女子自治协会', '维多利亚戈德温.png', [
+  person('维多利亚戈德温', '女子自治协会', VICTORIA_Q_AVATAR_FILE, [
     visit('clubs', 'regular', '协会总部与生活区', [26, 27], '', false),
     visit('commercial', 'occasional', '综合商业街', [37], '', false),
   ]),
@@ -150,7 +150,7 @@ export const campusCharacterHabits: CampusCharacterHabit[] = [
     visit('sports', 'occasional', '综合竞技场', [39], '', false),
     visit('central', 'occasional', '中心广场', [36], '', false),
   ]),
-  person('白川千夏', '女子自治协会 · B班', '白川千夏.png', [
+  person('白川千夏', '女子自治协会 · B班', SHIRAKAWA_CHINATSU_Q_AVATAR_FILE, [
     visit('clubs', 'regular', '协会总部与生活区', [26, 27], '', false),
     visit('teaching', 'regular', '进阶教室', [2], '', false),
     visit('dormitory', 'occasional', '学生宿舍 B 栋', [33], '仅有可遇记录，未确认住在 B 栋。', false),
@@ -316,7 +316,7 @@ export const campusCharacterHabits: CampusCharacterHabit[] = [
     visit('teaching', 'regular', '基础教室', [1], '按 D 班身份安排上课地点。', true),
     visit('teaching', 'conditional', '综合服务大厅', [42], '有挂牌或委托业务时出现，并非柜台职员。', false),
   ]),
-  person('伊甸芙宁', '独立活动', '伊甸芙宁.png', [
+  person('伊甸芙宁', '独立活动', EDEN_FUNING_Q_AVATAR_FILE, [
     visit(
       'central',
       'regular',
@@ -604,7 +604,7 @@ export const campusEncounterKinds: Record<CampusEncounterKind, { label: string; 
   conditional: { label: '条件', order: 3 },
 };
 
-export function getCampusCharacterCurrentVisit(
+function calculateVisit(
   person: CampusCharacterHabit,
   period: CampusSchedulePeriod = 'daytime',
 ): CampusCharacterVisit {
@@ -612,9 +612,7 @@ export function getCampusCharacterCurrentVisit(
     (a, b) => campusEncounterKinds[a.kind].order - campusEncounterKinds[b.kind].order,
   )[0];
   // Match the original followed-person destination, including its first concrete sub-location.
-  const location = primary.ids.flatMap(
-    id => campusLocations.find(location => location.id === id && location.region.id === primary.region) ?? [],
-  )[0];
+  const location = primary.ids.map(id => campusLocationById.get(id)).find(loc => loc?.region.id === primary.region);
   const daytime = {
     ...primary,
     ids: location ? [location.id] : [],
@@ -623,48 +621,89 @@ export function getCampusCharacterCurrentVisit(
   return getScheduledCampusVisit(person, daytime, period);
 }
 
+function indexPeriod(period: CampusSchedulePeriod) {
+  const scheduled = campusCharacterHabits.map(person => {
+    const visit = calculateVisit(person, period);
+    const searchText = (person.name + person.affiliation + visit.place + visit.note).toLowerCase();
+    return { person, visit, searchText };
+  });
+  const byPerson = new Map(scheduled.map(entry => [entry.person, entry.visit]));
+  return { scheduled, byPerson };
+}
+
+function indexEncounters(period: CampusSchedulePeriod) {
+  const { scheduled } = scheduleFor(period);
+  const regions = new Map([...campusRegionDirectory.keys()].map(id => [id, {
+    people: [] as CampusCharacterEncounter[],
+    locations: new Map<number, CampusCharacterEncounter[]>(),
+    interiors: new Map<string, CampusCharacterEncounter[]>(),
+  }]));
+  for (const { person, visit } of scheduled) {
+    const region = regions.get(visit.region)!;
+    region.people.push({ person, visits: [visit], kind: visit.kind });
+    if (!visit.ids.length && !region.interiors.has(visit.place)) region.interiors.set(visit.place, []);
+  }
+  const interiors = new Map<string, { place: string; people: CampusCharacterEncounter[] }[]>();
+  for (const [id, region] of regions) {
+    region.people.sort((a, b) => campusEncounterKinds[a.kind].order - campusEncounterKinds[b.kind].order);
+    for (const entry of region.people) {
+      const [visit] = entry.visits;
+      for (const locationId of visit.ids) {
+        let people = region.locations.get(locationId);
+        if (!people) region.locations.set(locationId, people = []);
+        people.push(entry);
+      }
+      if (!visit.ids.length) region.interiors.get(visit.place)!.push(entry);
+    }
+    interiors.set(id, Array.from(region.interiors, ([place, people]) => ({ place, people })));
+  }
+  return { regions, interiors };
+}
+
+const schedules: Partial<Record<CampusSchedulePeriod, ReturnType<typeof indexPeriod>>> = {};
+const encounters: Partial<Record<CampusSchedulePeriod, ReturnType<typeof indexEncounters>>> = {};
+
+function scheduleFor(period: CampusSchedulePeriod) {
+  return schedules[period] ??= indexPeriod(period);
+}
+
+function encountersFor(period: CampusSchedulePeriod) {
+  return encounters[period] ??= indexEncounters(period);
+}
+
+export function getCampusScheduledPeople(period: CampusSchedulePeriod) {
+  return scheduleFor(period).scheduled;
+}
+
+export function getCampusCharacterCurrentVisit(person: CampusCharacterHabit, period: CampusSchedulePeriod = 'daytime') {
+  return scheduleFor(period).byPerson.get(person) ?? calculateVisit(person, period);
+}
+
 export function getCampusCharacterEncounters(
   regionId: string,
   locationId?: number,
   unmappedPlace?: string,
   period: CampusSchedulePeriod = 'daytime',
 ): CampusCharacterEncounter[] {
-  return campusCharacterHabits
-    .flatMap(person => {
-      const visit = getCampusCharacterCurrentVisit(person, period);
-      const matches =
-        visit.region === regionId &&
-        (locationId === undefined || visit.ids.includes(locationId)) &&
-        (unmappedPlace === undefined || (visit.ids.length === 0 && visit.place === unmappedPlace));
-      return matches ? [{ person, visits: [visit], kind: visit.kind }] : [];
-    })
-    .sort((a, b) => campusEncounterKinds[a.kind].order - campusEncounterKinds[b.kind].order);
+  const region = encountersFor(period).regions.get(regionId);
+  if (!region) return [];
+  if (unmappedPlace !== undefined) return locationId === undefined ? region.interiors.get(unmappedPlace) ?? [] : [];
+  return locationId === undefined ? region.people : region.locations.get(locationId) ?? [];
 }
 
 export function getCampusRegionPlaceGroups(regionId: string, period: CampusSchedulePeriod = 'daytime') {
-  return campusLocations
-    .filter(location => location.region.id === regionId)
-    .map(location => ({
-      location,
-      people: getCampusCharacterEncounters(regionId, location.id, undefined, period),
-    }));
+  return (campusRegionDirectory.get(regionId)?.locations ?? []).map(location => ({
+    location, people: getCampusCharacterEncounters(regionId, location.id, undefined, period),
+  }));
 }
 
 export function getCampusUnmappedPlaceGroups(regionId: string, period: CampusSchedulePeriod = 'daytime') {
-  const names = [
-    ...new Set(
-      campusCharacterHabits.flatMap(person => {
-        const visit = getCampusCharacterCurrentVisit(person, period);
-        return visit.region === regionId && visit.ids.length === 0 ? [visit.place] : [];
-      }),
-    ),
-  ];
-  return names.map(place => ({ place, people: getCampusCharacterEncounters(regionId, undefined, place, period) }));
+  return encountersFor(period).interiors.get(regionId) ?? [];
 }
 
 export function getCampusEncounterPlaces(encounter: CampusCharacterEncounter) {
   return [...new Set(encounter.visits.flatMap(visit => visit.ids))].flatMap(
-    id => campusLocations.find(location => location.id === id) ?? [],
+    id => campusLocationById.get(id) ?? [],
   );
 }
 

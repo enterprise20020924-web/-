@@ -162,6 +162,16 @@ async function setUserInfoWorldbookContent(
   const actionText = content ? '更新' : '清空';
 
   try {
+    if (typeof getWorldbook === 'function') {
+      const existingBook = await getWorldbook(XUEDOU_WORLDBOOK_NAME);
+      const existingEntry = Array.isArray(existingBook)
+        ? existingBook.find((e: any) => e?.name === USER_WORLDBOOK_ENTRY_NAME)
+        : null;
+      if (existingEntry && String(existingEntry.content ?? '') === content) {
+        return true;
+      }
+    }
+
     if (typeof updateWorldbookWith === 'function') {
       let updatedByName = false;
       await updateWorldbookWith(
@@ -180,7 +190,7 @@ async function setUserInfoWorldbookContent(
           updatedByName = true;
           return worldbook;
         },
-        { render: 'immediate' },
+        { render: 'debounced' },
       );
 
       if (updatedByName) {
@@ -189,16 +199,19 @@ async function setUserInfoWorldbookContent(
       }
     }
 
-    if (typeof getWorldbook === 'function' && typeof replaceWorldbook === 'function') {
+    if (!worldbookUpdated && typeof getWorldbook === 'function' && typeof replaceWorldbook === 'function') {
       const worldbook = await getWorldbook(XUEDOU_WORLDBOOK_NAME);
       const entry = worldbook.find((e: any) => e?.name === USER_WORLDBOOK_ENTRY_NAME);
       if (entry) {
+        if (String(entry.content ?? '') === content) {
+          return true;
+        }
         entry.content = content;
         const parsedUid = Number(entry.uid);
         if (Number.isFinite(parsedUid)) {
           userEntryUid = parsedUid;
         }
-        await replaceWorldbook(XUEDOU_WORLDBOOK_NAME, worldbook, { render: 'immediate' });
+        await replaceWorldbook(XUEDOU_WORLDBOOK_NAME, worldbook, { render: 'debounced' });
         worldbookUpdated = true;
         console.info(`${logPrefix} 世界书 name=user 已直接${actionText}`);
       }
@@ -406,13 +419,36 @@ export async function syncCurrentChatUserInfoToWorldbook(logPrefix = '[性斗学
   return writeUserInfoToWorldbook(userInfo, logPrefix);
 }
 
+let lastClearedEmptyUserInfoChatId: string | null = null;
+
+function getResolvedChatIdForUserSync(): string | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    const raw = (window as any).SillyTavern?.getCurrentChatId?.();
+    const id = typeof raw === 'string' || typeof raw === 'number' ? String(raw).trim() : '';
+    return id.length > 0 ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function syncCurrentChatUserInfoToPersona(logPrefix = '[性斗学园]'): Promise<boolean> {
   const userInfo = getCurrentChatUserInfo();
   if (!userInfo) {
-    console.info(`${logPrefix} 当前聊天没有保存用户信息，跳过同步酒馆用户人设`);
+    const chatId = getResolvedChatIdForUserSync();
+    if (!chatId) {
+      return false;
+    }
+    if (lastClearedEmptyUserInfoChatId === chatId) {
+      return true;
+    }
+    console.info(`${logPrefix} 当前聊天没有保存用户信息，已确认清空旧世界书 user 条目`);
     await clearUserInfoWorldbook(logPrefix);
-    return false;
+    lastClearedEmptyUserInfoChatId = chatId;
+    return true;
   }
+
+  lastClearedEmptyUserInfoChatId = null;
 
   const personaSynced = await writeUserInfoToPersona(userInfo, getCurrentChatUserPersonaName(), logPrefix);
   if (!personaSynced) {

@@ -34,7 +34,15 @@ export function createTauriImageStore(api: TauriImageBlobStore): PersistentImage
     kind: 'tauritavern',
     location: `data/_tauritavern/extension-store/${IMAGE_CACHE_NAMESPACE}/blobs/${IMAGE_CACHE_TABLE}/`,
     keys: () => api.listBlobKeys(options),
-    read: key => api.getBlob({ ...options, key }),
+    async read(key) {
+      try {
+        return await api.getBlob({ ...options, key });
+      } catch (error) {
+        // The host rejects an absent native file; IDB returns undefined for the same lookup.
+        if (/not found/i.test(String(error))) return undefined;
+        throw error;
+      }
+    },
     write: async (key, image) => {
       // A byte view works across the script/host realms; instanceof Blob does not.
       await api.setBlob({ ...options, key, data: new Uint8Array(await image.arrayBuffer()) });
@@ -63,11 +71,8 @@ export function createBrowserImageStore(factory: IDBFactory): PersistentImageSto
     return new Promise<T>((resolve, reject) => {
       const transaction = db.transaction('images', mode);
       const request = operation(transaction.objectStore('images'));
-      let result: T;
-      request.onsuccess = () => {
-        result = request.result;
-      };
-      transaction.oncomplete = () => resolve(result);
+      if (mode === 'readonly') request.onsuccess = () => resolve(request.result);
+      else transaction.oncomplete = () => resolve(request.result);
       transaction.onerror = () => reject(transaction.error ?? request.error);
       transaction.onabort = () => reject(transaction.error ?? new Error('图片缓存写入中断'));
     });

@@ -1,5 +1,6 @@
 import { getBossPhase } from './bossMechanicEngine';
 import { normalizeEnemyName } from './enemyDatabase';
+import { resolveFullbodyPortraitProfile } from './portrait-registry';
 import type { BossMechanicDefinition, BossPhaseDefinition, DeclarativeBossDefinition } from './bossMechanicEngine';
 
 export type CurrentBossId =
@@ -82,13 +83,14 @@ const CHRISTINE_MECHANICS: BossMechanicDefinition[] = [
   },
 ];
 
+import {EDEN, HEISAKI} from './encounterRules';
 const EDEN_MECHANICS: BossMechanicDefinition[] = [
   {
     id: 'eden-countdown-force-game-over',
     kind: 'turnLimit',
     label: '沉睡倒计时终结技',
     description: '倒计时归零后强制使用 Game Over 技能；束缚额外扣减倒计时仍由旧流程保留。',
-    triggers: [{ type: 'turnAtLeast', turn: 6 }],
+    triggers: [{ type: 'turnAtLeast', turn: EDEN.turns }],
     actions: [{ type: 'forceSkill', skillId: '伊甸芙宁_16' }],
     reusable: true,
     notes: '旧逻辑使用可变 countdown，不是单纯按总回合数触发；接入前需要由适配层把 countdown 写入 counter。',
@@ -167,8 +169,8 @@ const HEISAKI_MECHANICS: BossMechanicDefinition[] = [
   {
     id: 'heisaki-high-rarity-interest',
     kind: 'skillTagModifier',
-    label: '高阶技能利息翻倍',
-    description: '玩家使用 A/S/SS 级技能后，该技能下次耐力消耗按旧逻辑翻倍。',
+    label: '高阶技能契约加价',
+    description: `使用 A、S、SS 级技能后，该技能下次耐力消耗 ×${HEISAKI.price}。`,
     triggers: [{ type: 'skillTagUsed', skillTags: ['A', 'S', 'SS'] }],
     actions: [{ type: 'setFlag', flag: 'heisakiSkillInterestPending', value: true }],
     reusable: true,
@@ -326,7 +328,7 @@ export const CURRENT_BOSS_DEFINITIONS: CurrentBossDefinition[] = [
         skillPoolKey: '伊甸芙宁',
         level: 99,
         climaxLimit: 1,
-        avatarUrl: 'https://img.vinsimage.org/性斗学园/立绘/伊甸芙宁_2.png',
+        avatarUrl: resolveFullbodyPortraitProfile('伊甸芙宁')?.portraitUrl,
       },
     ],
     mechanics: EDEN_MECHANICS,

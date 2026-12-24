@@ -1,249 +1,116 @@
 <template>
-  <div ref="rootElement" class="bpm-mobile-stack">
+  <div
+    ref="rootElement"
+    class="bpm-mobile-stack"
+    :class="{ 'is-midnight-ui': isMidnightMode, 'is-midnight': isMidnightMode }"
+  >
     <main
       ref="mapFrameElement"
-      :class="[
-        'bpm-app-root',
-        `is-${currentSegment?.kind ?? 'idle'}`,
-        `is-mood-${activeMood}`,
-        {
-          'has-portrait': npcPortraitUrl !== null && !portraitUnavailable,
-          'is-shittim-open': isShittimOpen,
-          'is-thinking-open': isThinkingPageOpen,
-          'is-talent-open': isTalentOpen,
-          'is-map-open': isCampusMapOpen,
-          'is-chat-mode': narrativeViewMode === 'chat',
-          'is-battle-open': inlineCombat?.visible,
-        },
-      ]"
+      class="bpm-app-root amami-stage"
+      :class="{ 'is-chat-mode': narrativeViewMode === 'chat', 'is-talent-open': isTalentOpen, 'is-map-open': isCampusMapOpen }"
       tabindex="-1"
     >
-      <VectorArt kind="panel" class="bpv-mobile-frame" />
-      <div class="bpm-atmosphere" aria-hidden="true">
-        <span class="bpm-atmosphere-orbit bpm-atmosphere-orbit--one"></span>
-        <span class="bpm-atmosphere-orbit bpm-atmosphere-orbit--two"></span>
-        <span class="bpm-atmosphere-cross bpm-atmosphere-cross--one"></span>
-        <span class="bpm-atmosphere-cross bpm-atmosphere-cross--two"></span>
-      </div>
-
-      <header class="bpm-topbar">
-        <ReturnToBattleButton v-if="inlineCombat" class="bpm-battle-return" @resume="resumeBattle" />
-        <div v-else class="bpm-brand-lockup">
-          <span class="bpm-brand-mark" aria-hidden="true"></span>
-          <span class="bpm-brand-copy">
-            <strong>AMAMI</strong>
-            <small>MOBILE STORY ARCHIVE</small>
-          </span>
-          <span class="bpm-brand-live" :class="{ 'is-syncing': context.during_streaming }">
-            <i aria-hidden="true"></i>
-            {{ context.during_streaming ? 'SYNC' : 'LIVE' }}
-          </span>
-        </div>
-
-        <div class="bpm-topbar-actions">
-          <button
-            type="button"
-            class="bpm-view-toggle"
-            :class="{ 'is-chat': narrativeViewMode === 'chat' }"
-            :aria-pressed="narrativeViewMode === 'chat'"
-            :aria-label="narrativeViewMode === 'chat' ? '切换到 GAL 模式' : '切换到气泡聊天模式'"
-            @click="toggleNarrativeViewMode"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="M5.5 5.5h13v9h-7l-4.5 3v-3H5.5z" />
-              <path d="M9 9h6M9 11.8h4" />
-            </svg>
-            <span>
-              <strong>{{ narrativeViewMode === 'chat' ? '气泡' : 'GAL' }}</strong>
-            </span>
-          </button>
-          <NarrativeTextSettings mobile />
-        </div>
-      </header>
-      <nav class="bpm-utility-nav" aria-label="剧情功能">
-        <button type="button" class="bpm-campus-map-trigger" aria-label="打开校园地图" @click="openCampusMap">
-          <MapIcon name="map" />校园地图
-        </button>
-        <button type="button" class="bpm-talent-trigger" @click="openTalentStar">
-          <AmamiMark aria-hidden="true" />天赋星盘
-        </button>
-        <button
-          type="button"
-          class="bpm-shittim-trigger"
-          :class="{ 'is-active': isShittimOpen }"
-          aria-controls="bpm-shittim-drawer"
-          :aria-expanded="isShittimOpen"
-          aria-label="打开什亭之匣"
-          @click="openShittimDrawer"
+      <SkyHeader
+        mobile
+        :inert="isOverlayOpen"
+        :location="stageLocationLabel"
+        :time="stageTimeLabel"
+        :chat="narrativeViewMode === 'chat'"
+        :midnight="isMidnightMode"
+        :battle="!!inlineCombat"
+        :thinking="hasThinkingContent"
+        :streaming="context.during_streaming"
+        :contacts="presentCount"
+        @map="openCampusMap"
+        @talent="openTalentStar"
+        @chest="openShittimDrawer"
+        @trace="openThinkingPage"
+        @overview="extraPage = 'overview'"
+        @theme="toggleMidnightMode"
+        @view="toggleNarrativeViewMode"
+        @resume="resumeBattle"
+        @fullscreen="enterFullscreen()"
+      />
+      <div v-if="narrativeViewMode === 'gal'" class="bpm-reader" :inert="isOverlayOpen">
+        <section
+          class="bpm-viewfinder"
+          aria-label="剧情立绘"
+          @touchstart.passive="handleTouchStart"
+          @touchend.passive="handleTouchEnd"
+          @touchcancel="touchStart = null"
         >
-          <span class="bpm-shittim-trigger-mark" aria-hidden="true"><i></i></span>
-          <span class="bpm-shittim-trigger-copy">
-            <strong>什亭之匣</strong>
-          </span>
-          <b>{{ relationshipContactCount }}</b>
-        </button>
-      </nav>
-
-      <section
-        v-show="narrativeViewMode === 'gal'"
-        class="bpm-stage"
-        :aria-label="`${currentSegment?.presentation === 'cameo' ? konataCameo.name : portraitSpeakerName}的剧情立绘`"
-        @touchstart.passive="handleTouchStart"
-        @touchend.passive="handleTouchEnd"
-        @touchcancel="touchStart = null"
-      >
-        <div class="bpm-stage-background" aria-hidden="true">
           <img
-            :key="stageSceneBackgroundUrl"
-            class="bpm-stage-background-image"
+            class="bpm-backdrop"
             :src="stageSceneBackgroundUrl"
             alt=""
             decoding="async"
             @error="handleStageSceneBackgroundError"
           />
-          <span class="bpm-stage-background-shade"></span>
-        </div>
-
-        <div class="bpm-stage-index" aria-hidden="true">
-          <span>SCENE</span>
-          <strong>{{ paddedCurrentIndex }}</strong>
-        </div>
-
-        <button
-          type="button"
-          :class="['bpm-cot-trigger', { 'is-empty': !hasThinkingContent }]"
-          aria-label="打开思维链"
-          @click="openThinkingPage"
-        >
-          <span class="bpm-cot-trigger-mark">COT</span>
-          <span class="bpm-cot-trigger-copy">
-            <small>TRACE</small>
-            <strong>{{ hasThinkingContent ? '已捕获' : '未检出' }}</strong>
-          </span>
-          <i aria-hidden="true"></i>
-        </button>
-
-        <div class="bpm-halo" aria-hidden="true">
-          <span></span>
-        </div>
-
-        <CameoStandee v-if="currentSegment?.presentation === 'cameo'" />
-        <figure v-else-if="npcPortraitUrl !== null && !portraitUnavailable" class="bpm-portrait-figure">
-          <img
-            :key="npcPortraitUrl"
-            class="bpm-portrait-image"
-            :class="{ 'is-passive': currentSegment?.kind !== 'npc' }"
-            :src="npcPortraitUrl"
-            :alt="portraitSpeakerName"
-            decoding="async"
-            @load="applyPortraitFraming"
-            @error="portraitUnavailable = true"
+          <SkyLight :speaker="activeSpeakerName" />
+          <CameoStandee
+            v-if="cameoLayer"
+            v-show="visiblePortrait?.cameo"
+            :key="cameoLayer.key"
+            @load.capture="cameoLayer.load"
+            @error.capture="cameoLayer.error"
           />
-        </figure>
-
-        <div v-else class="bpm-portrait-placeholder" aria-hidden="true">
-          <span class="bpm-placeholder-halo"></span>
-          <span class="bpm-placeholder-head"></span>
-          <span class="bpm-placeholder-body"></span>
-          <small>PORTRAIT SIGNAL</small>
-        </div>
-
-        <div v-if="currentSegment?.presentation !== 'cameo'" class="bpm-character-chip">
-          <span class="bpm-character-chip-kicker">FOCUS</span>
-          <strong>{{ portraitSpeakerName }}</strong>
-          <small>{{ portraitAffiliation }}</small>
-        </div>
-
-        <div class="bpm-stage-context" :aria-label="`${stageLocationLabel}，${stageTimeLabel}`">
-          <span class="bpm-stage-context-item is-location">
-            <small>LOCATION</small>
-            <strong>{{ stageLocationLabel }}</strong>
-          </span>
-          <i aria-hidden="true"></i>
-          <span class="bpm-stage-context-item is-time">
-            <small>TIME</small>
-            <strong>{{ stageTimeLabel }}</strong>
-          </span>
-        </div>
-
-        <div class="bpm-stage-scanline" aria-hidden="true"></div>
-      </section>
-
-      <section
-        v-show="narrativeViewMode === 'gal'"
-        class="bpm-dialogue-shell"
-        aria-live="polite"
-        @touchstart.passive="handleTouchStart"
-        @touchend.passive="handleTouchEnd"
-        @touchcancel="touchStart = null"
-      >
-        <div class="bpm-dialogue-accent" aria-hidden="true"></div>
-
-        <div class="bpm-speaker-row">
-          <div class="bpm-speaker-badge">
-            <span>{{ activeSpeakerName }}</span>
+          <button
+            v-show="visiblePortrait && !visiblePortrait.cameo"
+            type="button"
+            class="bpm-subject"
+            :aria-label="'鉴赏' + displayName + '立绘'"
+            @click="openGallery"
+          >
+            <svg class="bpm-waterlight" viewBox="0 0 200 36" fill="none" aria-hidden="true">
+              <ellipse cx="100" cy="18" rx="65" ry="10" fill="#000927" opacity=".46" />
+              <ellipse cx="100" cy="18" rx="78" ry="13" stroke="#f8deab" stroke-dasharray="96 5 7 12" />
+              <path d="M4 19Q14 6 96 3Q13 9 4 19ZM196 17Q182 35 115 33Q182 31 196 17Z" fill="#fff" />
+              <path d="M35 4 37 10 45 11 37 12 35 17 34 12 26 11 34 10Z" fill="#ffe1a0" />
+            </svg>
+            <DialoguePortrait
+              v-for="layer in subjectLayers"
+              :key="layer.key"
+              :line="displayName === activeSpeakerName && layer.src === visiblePortrait?.src ? currentSegment : null"
+              class="bpm-portrait-fade-enter-active"
+              :class="{ 'bpm-portrait-fade-enter-from': layer.src !== visiblePortrait?.src }"
+              :alt="layer.src === visiblePortrait?.src ? displayName : ''"
+              :aria-hidden="layer.src !== visiblePortrait?.src"
+              decoding="async"
+              :fetchpriority="layer.src === currentPortrait.src ? 'high' : 'low'"
+              :src="layer.src"
+              @load="layer.load"
+              @error="layer.error"
+            />
+          </button>
+          <CrowdPortrait v-if="!visiblePortrait && currentSegment?.kind === 'npc' && (!currentPortrait.src || unavailable)" class="bpm-shadow" />
+          <div v-else-if="!visiblePortrait" class="bpm-await-portrait">
+            <span>{{ displayName }}</span><small v-if="displayAffiliation">{{ displayAffiliation }}</small>
           </div>
-          <div class="bpm-speaker-meta">
-            <span>{{ activeSpeakerAffiliation }}</span>
-            <small>{{ activeMoodLabel }}</small>
-          </div>
-        </div>
-
-        <div :key="currentSegment?.id ?? 'empty'" class="bpm-dialogue-copy">
-          <p v-if="currentSegment !== null">
-            <NarrativeRgbText :text="currentSegment.text" :rgb-spans="currentSegment.rgbSpans" />
-          </p>
-          <div v-else class="bpm-empty-copy">
-            <strong>剧情信号同步中</strong>
-            <span>等待可显示的正文段落。</span>
-          </div>
-        </div>
-
-        <footer class="bpm-dialogue-footer">
-          <div class="bpm-progress-copy">
-            <span>{{ paddedCurrentIndex }}</span>
-            <i></i>
-            <span>{{ paddedSegmentCount }}</span>
-          </div>
-
-          <div class="bpm-dialogue-actions">
-            <button type="button" aria-label="上一段剧情" :disabled="currentIndex <= 0" @click="retreatNarrative">
-              <span aria-hidden="true">‹</span>
-            </button>
-            <button
-              class="bpm-next-button"
-              type="button"
-              :disabled="segments.length === 0"
-              :aria-label="isAtEnd ? '重新播放剧情' : '下一段剧情'"
-              @click="advanceNarrative"
-            >
-              <span>{{ isAtEnd ? 'REPLAY' : 'NEXT' }}</span>
-              <b aria-hidden="true">›</b>
-            </button>
-          </div>
-        </footer>
-
-        <div class="bpm-progress-rail" aria-hidden="true">
-          <span :style="{ inlineSize: `${progressPercent}%` }"></span>
-        </div>
-      </section>
-
-      <section v-if="narrativeViewMode === 'chat'" class="bpm-chat-stage">
-        <div class="bpm-stage-context bpm-chat-stage-context" :aria-label="`${stageLocationLabel}，${stageTimeLabel}`">
-          <span class="bpm-stage-context-item is-location">
-            <small>LOCATION</small>
-            <strong>{{ stageLocationLabel }}</strong>
-          </span>
-          <i aria-hidden="true"></i>
-          <span class="bpm-stage-context-item is-time">
-            <small>TIME</small>
-            <strong>{{ stageTimeLabel }}</strong>
-          </span>
-        </div>
-
+        </section>
+        <TidePassage
+          :speaker="activeSpeakerName"
+          :affiliation="activeSpeakerAffiliation"
+          :segment="currentSegment"
+          :index="currentIndex"
+          :at-end="isAtEnd"
+          :steps="previewSteps"
+          :count="segments.length"
+          :paused="isOverlayOpen || isFullscreenMode"
+          :midnight="isMidnightMode"
+          :time="stageTimeLabel"
+          :location="stageLocationLabel"
+          @jump="currentIndex = $event"
+          @previous="retreatNarrative"
+          @advance="advanceNarrative"
+          @touchstart.passive="handleTouchStart"
+          @touchend.passive="handleTouchEnd"
+          @touchcancel="touchStart = null"
+        />
+      </div>
+      <section v-else class="bpm-bubbles" :inert="isOverlayOpen">
         <NarrativeBubbleThread
           :rows="chatRows"
-          :active-segment-id="currentSegment?.id ?? null"
+          :active-source-index="currentSegment?.sourceIndex ?? null"
           :is-streaming="context.during_streaming"
           :scene-background-url="stageSceneBackgroundUrl"
           layout="mobile"
@@ -251,266 +118,194 @@
         />
       </section>
 
-      <div class="bpm-safe-footer" aria-hidden="true">
-        <span>BLUE ARCHIVE MOBILE FRAME</span>
-        <i></i>
-        <span>EMBED</span>
+      <div v-if="isShittimOpen" class="bpm-cover" role="dialog" aria-label="什亭之匣">
+        <ShittimBattlePanel
+          :present-contacts="presentRelationshipContacts"
+          :contact-factions="contactFactions"
+          :selected-contact="selectedRelationshipContact"
+          :battle-pending="isStartingBattle"
+          :battle-notice="battleLaunchNotice?.text ?? null"
+          @close="closeShittimDrawer"
+          @back="closeRelationshipContact"
+          @select="openRelationshipContact"
+          @start="startSelectedRelationshipBattle"
+        />
       </div>
-
-      <Transition name="bpm-shittim">
-        <div v-if="isShittimOpen" class="bpm-shittim-layer" role="presentation" @touchstart.stop @touchend.stop>
-          <ShittimBattlePanel
-            id="bpm-shittim-drawer"
-            :present-contacts="presentRelationshipContacts"
-            :contact-factions="contactFactions"
-            :selected-contact="selectedRelationshipContact"
-            :battle-pending="isStartingBattle"
-            :battle-notice="battleLaunchNotice?.text ?? null"
-            @close="closeShittimDrawer"
-            @back="closeRelationshipContact"
-            @select="openRelationshipContact"
-            @start="startSelectedRelationshipBattle"
-          />
-        </div>
-      </Transition>
-
-      <Transition name="bpm-cot-page">
-        <div
-          v-if="isThinkingPageOpen"
-          class="bpm-cot-layer"
-          role="presentation"
-          @click.self="closeThinkingPage"
-          @touchstart.stop
-          @touchend.stop
-        >
-          <section class="bpm-cot-page" role="dialog" aria-modal="true" aria-labelledby="bpm-cot-title">
-            <header class="bpm-cot-page-header">
-              <button type="button" class="bpm-cot-back" aria-label="关闭思维链" @click="closeThinkingPage">
-                <span aria-hidden="true">‹</span>
-                返回正文
-              </button>
-              <div class="bpm-cot-title-lockup">
-                <span class="bpm-cot-title-mark" aria-hidden="true">COT</span>
-                <span>
-                  <small>THINKING TRACE</small>
-                  <strong id="bpm-cot-title">思维链档案</strong>
-                </span>
-              </div>
-              <span :class="['bpm-cot-status', { 'is-empty': !hasThinkingContent }]">
-                {{ hasThinkingContent ? 'CAPTURED' : 'EMPTY' }}
-              </span>
-            </header>
-
-            <div class="bpm-cot-page-body" aria-live="polite">
-              <div class="bpm-cot-trace-head">
-                <span>RAW THINK BLOCK</span>
-                <i></i>
-                <b>{{ hasThinkingContent ? `${thinkingContent.length} CHARS` : 'NO SIGNAL' }}</b>
-              </div>
-              <pre v-if="hasThinkingContent" class="bpm-cot-text">{{ thinkingContent }}</pre>
-              <div v-else class="bpm-cot-empty">
-                <span aria-hidden="true">∅</span>
-                <strong>当前楼层没有思维链记录</strong>
-                <p>未读取到 &lt;think&gt;、&lt;thinking&gt; 或兼容标签内容。</p>
-              </div>
-            </div>
-          </section>
-        </div>
-      </Transition>
-      <InlineBattleView v-if="inlineCombat?.opened" :key="inlineCombat.id" :session="inlineCombat" />
+      <MobileQuickOverviewDrawer
+        v-if="extraPage === 'overview'"
+        :user-alias="userChatSpeakerName"
+        :hero-avatar-url="getRelationshipAvatarUrl(userChatProfile) ?? userChatPortraitUrl"
+        :stage-location-label="stageLocationLabel"
+        :json-patch-panel="jsonPatchPanel"
+        :json-patch-audit="jsonPatchAudit"
+        @close="extraPage = null"
+        @map="openCampusMap"
+        @talent="openTalentStar"
+        @bank="extraPage = 'bank'"
+        @shop="extraPage = 'shop'"
+        @shittim="openShittimDrawer"
+        @contact="
+          contact => {
+            openShittimDrawer();
+            openRelationshipContact(contact);
+          }
+        "
+        @audit="handleJsonPatchAuditClick"
+      />
+      <section v-if="isThinkingPageOpen" class="bpm-cover" role="dialog" aria-label="思维链记录">
+        <TraceNotebook :text="thinkingContent" compact @close="closeThinkingPage" />
+      </section>
+      <div v-if="extraPage === 'bank' || extraPage === 'shop'" class="bpm-cover bpm-facility-page">
+        <KisaragiBankPage v-if="extraPage === 'bank'" @back="extraPage = 'overview'" /><Gyaru24Page
+          v-else
+          @back="extraPage = 'overview'"
+        />
+      </div>
+      <section
+        v-if="gallery"
+        class="bpm-cover"
+        role="dialog"
+        aria-label="立绘鉴赏"
+        @click.self="gallery = null"
+      >
+        <PortraitGallery :src="gallery.src" :name="gallery.name" :line="gallery.line" @close="gallery = null" />
+      </section>
+      <InlineBattleView
+        v-if="floorBattle"
+        :key="floorBattle.id"
+        :session="floorBattle"
+        :fullscreen="false"
+        :stage-location-label="stageLocationLabel"
+        :stage-time-label="stageTimeLabel"
+        :midnight-mode="isMidnightMode"
+      />
     </main>
 
-    <details v-if="context.parallel_events?.length" class="bpm-support-panel bpm-parallel-panel">
-      <summary>
-        <strong>并行事件</strong><span>{{ context.parallel_events.length }} 条</span>
-      </summary>
-      <article v-for="(event, index) in context.parallel_events" :key="index">
-        <strong>{{ event.character }}</strong>
-        <p>{{ event.description }}</p>
-      </article>
-    </details>
-    <StandaloneSupportPanel v-if="hasChoiceOptions || context.choice_analysis" kind="choices">
-      <section
-        v-if="hasChoiceOptions"
-        :class="['bpm-support-panel', 'bpm-choice-panel', { 'is-collapsed': isChoicePanelCollapsed }]"
-        aria-labelledby="bpm-choice-panel-title"
-      >
-        <span class="bpm-support-corner is-top-left" aria-hidden="true"></span>
-        <span class="bpm-support-corner is-bottom-right" aria-hidden="true"></span>
-        <header class="bpm-support-panel-header bpm-choice-panel-header">
-          <span class="bpm-support-panel-index" aria-hidden="true">01</span>
-          <span class="bpm-support-panel-heading">
-            <small>SELECT ROUTE</small>
-            <strong id="bpm-choice-panel-title">行动选项</strong>
-          </span>
-          <span class="bpm-support-panel-actions">
-            <span class="bpm-support-panel-count">{{ allChoiceOptions.length }} ROUTES</span>
-            <button
-              type="button"
-              class="bpm-panel-toggle"
-              :aria-expanded="!isChoicePanelCollapsed"
-              aria-controls="bpm-choice-panel-body"
-              @click="isChoicePanelCollapsed = !isChoicePanelCollapsed"
-            >
-              {{ isChoicePanelCollapsed ? '展开' : '收起' }}
-              <span aria-hidden="true">⌄</span>
-            </button>
-          </span>
-        </header>
+    <section v-if="context.parallel_events?.length" class="bpm-parallel">
+      <EventBar :open="eventsOpen" :count="context.parallel_events.length" @click="eventsOpen = !eventsOpen" />
+      <EventFeed v-if="eventsOpen" :rows="eventRows" />
+    </section>
 
-        <Transition name="bpm-panel-collapse">
-          <div v-if="!isChoicePanelCollapsed" id="bpm-choice-panel-body" class="bpm-choice-panel-body">
-            <div class="bpm-choice-route-track" aria-hidden="true"><i></i><i></i><i></i></div>
-            <div class="bpm-choice-grid">
-              <button
-                v-for="entry in choiceOptionPartition.regular"
-                :key="entry.key"
-                type="button"
-                :class="[
-                  'bpm-choice-card',
-                  `is-${getChoiceOptionTone(entry.displayIndex)}`,
-                  { 'is-selected': selectedChoiceOptionKey === entry.key },
-                ]"
-                @click="handleChoiceOptionClick(entry)"
-              >
-                <span class="bpm-choice-label">{{ entry.option.label }}</span>
-                <span class="bpm-choice-copy">
-                  <small>ROUTE {{ String(entry.displayIndex + 1).padStart(2, '0') }}</small>
-                  <strong>{{ entry.option.text }}</strong>
-                </span>
-                <span class="bpm-choice-state" aria-hidden="true">
-                  {{ selectedChoiceOptionKey === entry.key ? '✓' : '›' }}
-                </span>
-              </button>
-
-              <button
-                v-if="choiceOptionPartition.sexBattle !== null"
-                type="button"
-                :class="[
-                  'bpm-choice-card',
-                  'is-battle',
-                  { 'is-selected': selectedChoiceOptionKey === choiceOptionPartition.sexBattle.key },
-                ]"
-                :disabled="isLaunchingChoiceBattle"
-                @click="handleSexBattleChoiceClick(choiceOptionPartition.sexBattle)"
-              >
-                <span class="bpm-choice-label">E</span>
-                <span class="bpm-choice-copy">
-                  <small>{{ isLaunchingChoiceBattle ? 'STARTING BATTLE' : 'SPECIAL ROUTE' }}</small>
-                  <strong>{{
-                    isLaunchingChoiceBattle ? '正在发起性斗…' : choiceOptionPartition.sexBattle.option.text
-                  }}</strong>
-                </span>
-                <span class="bpm-choice-state" aria-hidden="true">⚔</span>
-              </button>
-            </div>
-
-            <p v-if="choiceNotice !== null" :class="['bpm-choice-notice', `is-${choiceNotice.kind}`]">
-              {{ choiceNotice.text }}
-            </p>
-          </div>
+    <StandaloneSupportPanel
+      v-if="hasChoiceOptions || context.choice_analysis"
+      kind="choices"
+      :is-midnight-mode="isMidnightMode"
+    >
+      <section class="bpm-logbook bpm-routes" aria-label="行动路线">
+        <header class="bpm-section-heading">
+          <strong>行动路线</strong
+          ><small>{{ allChoiceOptions.length }} 条</small>
           <button
-            v-else
+            v-if="context.choice_analysis && !isChoicePanelCollapsed"
             type="button"
-            class="bpm-panel-collapsed-summary is-choice"
-            @click="isChoicePanelCollapsed = false"
+            class="bpm-key bp-schale-control"
+            :aria-expanded="analysisOpen"
+            @click="analysisOpen = !analysisOpen"
           >
-            <span class="bpm-collapsed-signal" aria-hidden="true"><i></i></span>
-            <span
-              ><small>CURRENT ROUTE SIGNAL</small><strong>{{ selectedChoiceSummary }}</strong></span
-            >
-            <b>展开路线 ›</b>
+            <SchaleKeycapPlate variant="arona" shape="pill" :active="analysisOpen" /><span>阿洛娜分析</span>
           </button>
-        </Transition>
+          <button
+            type="button"
+            class="bpm-key bp-schale-control"
+            :aria-expanded="!isChoicePanelCollapsed"
+            @click="isChoicePanelCollapsed = !isChoicePanelCollapsed"
+          >
+            <SchaleKeycapPlate variant="steel" shape="pill" /><span>{{
+              isChoicePanelCollapsed ? '展开' : '收起'
+            }}</span>
+          </button>
+        </header>
+        <button
+          v-if="isChoicePanelCollapsed"
+          class="bpm-summary bp-tb-plate"
+          type="button"
+          @click="isChoicePanelCollapsed = false"
+        >
+          <TacticalSlantPlate variant="simple" /><span>{{ selectedChoiceSummary }}</span>
+        </button>
+        <div v-else class="bpm-route-list">
+          <AronaChoiceAnalysis v-if="analysisOpen && context.choice_analysis" :text="context.choice_analysis" />
+          <button
+            v-for="entry in choiceOptionPartition.regular"
+            :key="entry.key"
+            type="button"
+            class="bpm-route"
+            :class="{ 'is-plana': entry.displayIndex % 2 === 1 }"
+            :aria-pressed="selectedChoiceOptionKey === entry.key"
+            @click="handleChoiceOptionClick(entry)"
+          >
+            <RouteArt :index="entry.displayIndex" />
+            <b class="route-letter">{{ entry.option.label }}</b>
+            <strong>{{ entry.option.text }}</strong>
+          </button>
+          <ChallengeRoute
+            v-if="choiceOptionPartition.sexBattle"
+            :pending="isLaunchingChoiceBattle"
+            :chosen="selectedChoiceOptionKey === choiceOptionPartition.sexBattle.key"
+            :text="choiceOptionPartition.sexBattle.option.text"
+            @pointerenter="prewarmBattleEntrance"
+            @focus="prewarmBattleEntrance"
+            @click="handleSexBattleChoiceClick(choiceOptionPartition.sexBattle)"
+          />
+          <p v-if="choiceNotice" role="status">{{ choiceNotice.text }}</p>
+        </div>
       </section>
     </StandaloneSupportPanel>
-    <StandaloneSupportPanel v-if="jsonPatchPanel !== null" kind="variables">
-      <section
-        v-if="jsonPatchPanel !== null"
-        :class="['bpm-support-panel', 'bpm-variable-panel', { 'is-collapsed': isJsonPatchPanelCollapsed }]"
-        aria-labelledby="bpm-variable-panel-title"
-      >
-        <span class="bpm-support-corner is-top-left" aria-hidden="true"></span>
-        <span class="bpm-support-corner is-bottom-right" aria-hidden="true"></span>
-        <header class="bpm-support-panel-header bpm-variable-panel-header">
-          <span class="bpm-support-panel-index" aria-hidden="true">02</span>
-          <span class="bpm-support-panel-heading">
-            <small>VARIABLE MIRROR</small>
-            <strong id="bpm-variable-panel-title">变量更新</strong>
-          </span>
-          <span class="bpm-support-panel-actions">
-            <span class="bpm-support-panel-count">
-              {{ jsonPatchPanel.operations.length > 0 ? `${jsonPatchPanel.operations.length} OPS` : 'RAW' }}
-            </span>
-            <button
-              type="button"
-              class="bpm-panel-toggle"
-              :aria-expanded="!isJsonPatchPanelCollapsed"
-              aria-controls="bpm-variable-panel-body"
-              @click="isJsonPatchPanelCollapsed = !isJsonPatchPanelCollapsed"
-            >
-              {{ isJsonPatchPanelCollapsed ? '展开' : '收起' }}
-              <span aria-hidden="true">⌄</span>
-            </button>
-          </span>
-        </header>
 
-        <Transition name="bpm-panel-collapse">
-          <div v-if="!isJsonPatchPanelCollapsed" id="bpm-variable-panel-body" class="bpm-variable-panel-body">
-            <div class="bpm-variable-timeline" aria-hidden="true"><i></i></div>
-            <div v-if="jsonPatchPanel.operations.length > 0" class="bpm-variable-operation-list">
-              <article
-                v-for="operation in jsonPatchPanel.operations"
-                :key="`${operation.index}-${operation.op}-${operation.path}`"
-                :class="['bpm-variable-operation', `is-${operation.tone}`]"
-              >
-                <span class="bpm-variable-operation-op">{{ operation.opLabel }}</span>
-                <span class="bpm-variable-operation-copy">
-                  <small>{{ operation.pathTrail }}</small>
-                  <strong>{{ operation.title }}</strong>
-                  <span
-                    ><b>{{ operation.valuePrefix }}</b
-                    >{{ operation.valueText ?? operation.emptyValueText }}</span
-                  >
-                </span>
-              </article>
-            </div>
-            <pre v-else class="bpm-variable-raw">{{ jsonPatchPanel.rawText }}</pre>
-
-            <div v-if="jsonPatchPanel.operations.length" class="bpm-audit">
-              <button
-                type="button"
-                class="bpm-panel-toggle"
-                :disabled="jsonPatchAudit.status === 'checking'"
-                @click="handleJsonPatchAuditClick"
-              >
-                {{ jsonPatchAudit.status === 'checking' ? '校对中…' : '校对变量' }}
-              </button>
-              <p v-if="jsonPatchAudit.summary" role="status">{{ jsonPatchAudit.summary }}</p>
-              <ul v-if="jsonPatchAudit.items.length">
-                <li v-for="item in jsonPatchAudit.items" :key="item.index">
-                  <b>{{ item.label }}</b> {{ item.message }}
-                </li>
-              </ul>
-              <details>
-                <summary>查看原始补丁</summary>
-                <pre class="bpm-variable-raw">{{ context.json_patch_blocks.at(-1) }}</pre>
-              </details>
-            </div>
-          </div>
+    <StandaloneSupportPanel v-if="jsonPatchPanel" kind="variables" :is-midnight-mode="isMidnightMode">
+      <section class="bpm-logbook bpm-variables" aria-label="变量更新">
+        <header class="bpm-section-heading">
+          <strong>变量更新</strong><small>{{ jsonPatchPanel.operations.length }} 条</small>
           <button
-            v-else
+            v-if="jsonPatchPanel.operations.length"
+            class="bpm-key bp-schale-control"
             type="button"
-            class="bpm-panel-collapsed-summary is-variable"
-            @click="isJsonPatchPanelCollapsed = false"
+            :disabled="jsonPatchAudit.status === 'checking'"
+            @click="auditVariables"
           >
-            <span class="bpm-collapsed-signal is-variable" aria-hidden="true"><i></i></span>
-            <span
-              ><small>LATEST PATCH</small><strong>{{ latestJsonPatchSummary }}</strong></span
-            >
-            <b>展开记录 ›</b>
+            <SchaleKeycapPlate variant="arona" shape="pill" /><span>{{
+              jsonPatchAudit.status === 'checking' ? '校对中…' : '校对变量'
+            }}</span>
           </button>
-        </Transition>
+          <button
+            type="button"
+            class="bpm-key bp-schale-control"
+            :aria-expanded="!isJsonPatchPanelCollapsed"
+            @click="isJsonPatchPanelCollapsed = !isJsonPatchPanelCollapsed"
+          >
+            <SchaleKeycapPlate variant="steel" shape="pill" /><span>{{
+              isJsonPatchPanelCollapsed ? '展开' : '收起'
+            }}</span>
+          </button>
+        </header>
+        <button
+          v-if="isJsonPatchPanelCollapsed"
+          type="button"
+          class="bpm-summary bp-tb-plate"
+          @click="isJsonPatchPanelCollapsed = false"
+        >
+          <TacticalSlantPlate variant="simple" /><span>{{ latestJsonPatchSummary }}</span>
+        </button>
+        <div v-else class="bpm-changes">
+          <article v-for="op in jsonPatchPanel.operations" :key="op.index" class="bpm-change" :class="'is-' + op.tone">
+            <span class="bpm-op">{{ op.opLabel }}</span>
+            <div>
+              <small>{{ op.pathTrail }}</small
+              ><strong>{{ op.title }}</strong
+              ><span>{{ op.valuePrefix }} {{ op.valueText ?? op.emptyValueText }}</span>
+            </div>
+          </article>
+          <p v-if="jsonPatchAudit.summary" role="status">{{ jsonPatchAudit.summary }}</p>
+          <ul v-if="jsonPatchAudit.items.length">
+            <li v-for="item in jsonPatchAudit.items" :key="item.index">
+              <b>{{ item.label }}</b> {{ item.message }}
+            </li>
+          </ul>
+          <details :open="!jsonPatchPanel.operations.length">
+            <summary>查看原始补丁</summary>
+            <pre>{{ context.json_patch_blocks.at(-1) }}</pre>
+          </details>
+        </div>
       </section>
     </StandaloneSupportPanel>
     <CampusMapDialog
@@ -518,6 +313,7 @@
       :frame-element="mapFrameElement"
       :location-label="stageLocationLabel"
       :time-label="stageTimeLabel"
+      :launch-origin="campusMapOrigin"
       @close="closeCampusMap"
     />
     <TalentStarView v-if="isTalentOpen" :frame-element="mapFrameElement" @close="closeTalentStar" />
@@ -525,39 +321,116 @@
 </template>
 
 <script setup lang="ts">
+import '../fullscreen/fullscreen-workspace.css';
+import { prewarmBattleEntrance } from '../map/shared-three-loader';
+import { scheduleIdleCompactDataPrewarm } from '../engine/prewarm';
+import SkyHeader from '../stage/SkyHeader.vue';
+import TidePassage from '../stage/TidePassage.vue';
+import SkyLight from '../stage/SkyLight.vue';
+import RouteArt from '../stage/RouteArt.vue';
+import EventBar from '../stage/EventBar.vue';
+import EventFeed from '../stage/EventFeed.vue';
+import ChallengeRoute from '../stage/ChallengeRoute.vue';
+import '../styles/mobile-embed.css';
 import StandaloneSupportPanel from '../modules/StandaloneSupportPanel.vue';
-import NarrativeRgbText from '../modules/NarrativeRgbText.vue';
-import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import VectorArt from '../vector/VectorArt.vue';
-import AmamiMark from '../vector/AmamiMark.vue';
-import CampusMapDialog from '../map/CampusMapDialog.vue';
-import MapIcon from '../map/MapIcon.vue';
-import TalentStarView from '../talent/TalentStarView.vue';
-import InlineBattleView from '../battle/InlineBattleView.vue';
-import ReturnToBattleButton from '../battle/ReturnToBattleButton.vue';
-import { showInlineCombat, useInlineCombat } from '../battle/inline-session';
+import { computed, inject, onBeforeUnmount, onMounted, nextTick, ref, shallowRef, watch } from 'vue';
+import SchaleKeycapPlate from '../fullscreen/SchaleKeycapPlate.vue';
+import TacticalSlantPlate from '../fullscreen/TacticalSlantPlate.vue';
+import AronaChoiceAnalysis from '../modules/AronaChoiceAnalysis.vue';
+import { useNarrativeChatTheme } from '../modules/narrative-chat-theme';
+import { useNarrativeFullscreenMode } from '../fullscreen/fullscreen-mode';
+import { setFloatingPhoneSuppressed } from '../phone/runtime';
+import { hideInlineCombat, showInlineCombat, useInlineCombat } from '../battle/inline-session';
 import { restoreFocus } from '../desktop/overlay-focus';
-import ShittimBattlePanel from '../modules/ShittimBattlePanel.vue';
+import { runWithSuppressedMessageMutation } from '../engine/renderer-host';
+import { defineSyncedAsyncComponent } from '../engine/style-sync';
 import { buildNarrativeChatRows } from '../engine/narrative-chat';
 import type { NarrativeChatAvatarCandidate } from '../engine/narrative-chat';
+import { CrowdPortrait } from '../vector/crowd-portrait';
+
+function notifyAsyncModuleLoadFailed(label: string) {
+  showTavernNotice(`${label}暂时无法打开，如果刚刚更新过界面，请刷新酒馆页面后再试。`, `${label}加载失败`, 'error');
+}
+
+const CampusMapDialog = defineSyncedAsyncComponent(
+  () => import(/* webpackChunkName: "campus-map" */ '../map/CampusMapDialog.vue'),
+  {
+    label: '校园地图',
+    fallbackClass: 'amami-campus-map-portal',
+    onError: () => {
+      isCampusMapOpen.value = false;
+      notifyAsyncModuleLoadFailed('校园地图');
+    },
+  },
+);
+const TalentStarView = defineSyncedAsyncComponent(
+  () => import(/* webpackChunkName: "talent-star" */ '../talent/TalentStarView.vue'),
+  {
+    label: '天赋星盘',
+    fallbackClass: 'amami-talent-portal',
+    onError: () => {
+      isTalentOpen.value = false;
+      notifyAsyncModuleLoadFailed('天赋星盘');
+    },
+  },
+);
+const InlineBattleView = defineSyncedAsyncComponent(
+  () => import(/* webpackChunkName: "inline-battle" */ '../battle/InlineBattleView.vue'),
+  {
+    label: '性斗界面',
+    fallbackClass: 'bp-inline-battle',
+    onError: () => {
+      hideInlineCombat(context.message_id);
+      if (inlineCombat.value) inlineCombat.value.opened = false;
+      notifyAsyncModuleLoadFailed('性斗界面');
+    },
+  },
+);
+const ShittimBattlePanel = defineSyncedAsyncComponent(
+  () => import(/* webpackChunkName: "shittim-panel" */ '../modules/ShittimBattlePanel.vue'),
+  {
+    label: '什亭之匣',
+    fallbackClass: 'bpm-cover',
+    onError: () => {
+      isShittimOpen.value = false;
+      notifyAsyncModuleLoadFailed('什亭之匣');
+    },
+  },
+);
+const MobileQuickOverviewDrawer = defineSyncedAsyncComponent(() => import('./MobileQuickOverviewDrawer.vue'));
+const TraceNotebook = defineSyncedAsyncComponent(
+  () => import(/* webpackChunkName: "trace-notebook" */ '../stage/TraceNotebook.vue'),
+);
+const PortraitGallery = defineSyncedAsyncComponent(
+  () => import(/* webpackChunkName: "portrait-gallery" */ '../stage/PortraitGallery.vue'),
+);
+const KisaragiBankPage = defineSyncedAsyncComponent(
+  () => import(/* webpackChunkName: "kisaragi-bank" */ '../bank/KisaragiBankPage.vue'),
+  { label: '如月银行' },
+);
+const Gyaru24Page = defineSyncedAsyncComponent(
+  () => import(/* webpackChunkName: "gyaru24-shop" */ '../shop/Gyaru24Page.vue'),
+  { label: '辣妹24' },
+);
+
 import { stripDialogueMapBlocks } from '../engine/dialogue-map';
 import { cleanTextKeepingTucao } from '../engine/tucao-cameo';
 import { konataCameo, resolveCameoAvatarCandidates } from '../modules/cameo-profile';
 import CameoStandee from '../modules/CameoStandee.vue';
-import { splitDialogueSource } from '../engine/dialogue-splitter';
+import { readDisplayDialogue } from '../engine/display-dialogue';
 import { matchesUserIdentityName } from '../engine/user-identity';
 import { getRelationshipAvatarUrl } from '../assets/relationship-avatar';
 import { readPlayerIdentityId } from '../identity/selection';
 import { resolveIdentityPortraitProfile } from '../identity/presentation';
-import { deriveKnownCharactersForContent } from '../engine/known-characters';
 import { readUserPortraitGender, readUserRoleName } from '../engine/tavern-variable-runtime';
 import { startConfiguredSexBattle, startManualSexBattle } from '../engine/sex-battle-runtime';
-import NarrativeBubbleThread from '../modules/NarrativeBubbleThread.vue';
-import NarrativeTextSettings from '../modules/NarrativeTextSettings.vue';
-import { applyPortraitFraming } from '../modules/portrait-framing';
+const NarrativeBubbleThread = defineSyncedAsyncComponent(
+  () => import(/* webpackChunkName: "bubble-chat" */ '../modules/NarrativeBubbleThread.vue'),
+);
+import { cameoPortrait, createPortraitSwitch, updatePortraitOwners, type StagePortrait } from '../engine/portrait-switch';
+import { DialoguePortrait, dialoguePortraitUrl } from '../stage/DialoguePortrait';
 import { useNarrativeViewMode } from '../modules/narrative-view-mode';
 import {
-  fullbodyPortraitProfiles,
   getFullbodyPortraitUrl,
   resolveFullbodyPortraitDisplayName,
   resolveFullbodyPortraitProfile,
@@ -565,20 +438,22 @@ import {
 } from '../portrait-registry';
 import type { FullbodyPortraitProfile } from '../portrait-registry';
 import type { ContentRendererContext } from '../types/content-renderer';
-import type { DialogueMood, DialogueSegment, DialogueSource } from '../types/narrative';
+import type { DialogueSegment } from '../types/narrative';
 import {
   createChoiceOptionKey,
   parseJsonPatchPanel,
   partitionChoiceOptions,
+  partitionRelationshipContacts,
   type ChoiceOptionEntry,
 } from '../desktop/panel-runtime';
 import { useJsonPatchAudit } from '../desktop/use-jsonpatch-audit';
 import {
   createRelationshipContact,
-  findRelationshipContact,
+  readPresentRelationshipNames,
   groupContactsByFaction,
   readRelationshipSystemView,
   resolveRelationshipAvatarUrl,
+  resolveRelationshipProfile,
   showTavernNotice,
   writeTextToTavernInput,
   focusTavernInput,
@@ -605,13 +480,14 @@ type TavernRuntime = typeof globalThis & {
   substitudeMacros?: (text: string) => string;
 };
 
-const context = inject<ContentRendererContext>('content_renderer_context');
-if (context === undefined) {
+const injectedContext = inject<ContentRendererContext>('content_renderer_context');
+if (injectedContext === undefined) {
   throw Error('[content-chat-renderer] missing content renderer context');
 }
+const context: ContentRendererContext = injectedContext;
 
 const runtime = globalThis as TavernRuntime;
-const inlineCombat = useInlineCombat(context.message_id);
+const inlineCombat = useInlineCombat(computed(() => context.message_id));
 const USER_FULLBODY_PORTRAITS = {
   male: getFullbodyPortraitUrl('男主_黑西装校服_普通学生.png'),
   female: getFullbodyPortraitUrl('女主.png'),
@@ -620,15 +496,26 @@ const rootElement = ref<HTMLElement | null>(null);
 const mapFrameElement = ref<HTMLElement | null>(null);
 const currentIndex = ref(0);
 const { narrativeViewMode, toggleNarrativeViewMode } = useNarrativeViewMode();
-const portraitUnavailable = ref(false);
+const { isMidnightMode, toggleMidnightMode } = useNarrativeChatTheme();
+const { enterFullscreen, isFullscreenMode } = useNarrativeFullscreenMode();
+// 全屏模式下由全屏工作台独占战斗实例，避免后台楼层卡片抢占开场演出并重复加载战斗页。
+const floorBattle = computed<typeof inlineCombat.value>(() =>
+  inlineCombat.value?.opened && !isFullscreenMode.value ? inlineCombat.value : undefined,
+);
+const analysisOpen = ref(true);
+const eventsOpen = ref(false);
+const extraPage = ref<'overview' | 'bank' | 'shop' | null>(null);
+const gallery = ref<{ src: string; name: string; line: DialogueSegment | null } | null>(null);
+let swiped = false;
 let touchStart: Touch | null = null;
 const isShittimOpen = ref(false);
 const isThinkingPageOpen = ref(false);
 const isCampusMapOpen = ref(false);
 const isTalentOpen = ref(false);
 const campusMapReturnFocus = ref<HTMLElement | null>(null);
+const campusMapOrigin = ref<[number, number] | null>(null);
 const talentReturnFocus = ref<HTMLElement | null>(null);
-const selectedRelationshipContact = ref<RelationshipContact | null>(null);
+const selectedRelationshipContact = shallowRef<RelationshipContact | null>(null);
 const isStartingBattle = ref(false);
 const battleLaunchNotice = ref<BattleLaunchNotice | null>(null);
 const selectedChoiceOptionKey = ref<string | null>(null);
@@ -636,6 +523,7 @@ const choiceNotice = ref<ChoiceNotice | null>(null);
 const isLaunchingChoiceBattle = ref(false);
 const isChoicePanelCollapsed = ref(false);
 let keyboardWindow: Window | null = null;
+let restoreParallelSource: (() => void) | undefined;
 
 const userAlias = computed(() =>
   firstResolvedName([safeSubstituteMacros('{{user}}'), runtime.SillyTavern?.name1, '你']),
@@ -667,7 +555,16 @@ const contentText = computed(() =>
 );
 const thinkingContent = computed(() => (context.thinking_content ?? '').trim());
 const hasThinkingContent = computed(() => thinkingContent.value.length > 0);
-const isOverlayOpen = computed(() => isShittimOpen.value || isThinkingPageOpen.value || isCampusMapOpen.value);
+const isOverlayOpen = computed(
+  () =>
+    isShittimOpen.value ||
+    isThinkingPageOpen.value ||
+    isCampusMapOpen.value ||
+    isTalentOpen.value ||
+    Boolean(extraPage.value || gallery.value || inlineCombat.value?.visible),
+);
+const overlayOwner = Symbol('mobile-overlay');
+watch(isOverlayOpen, open => setFloatingPhoneSuppressed(open, overlayOwner), { immediate: true });
 const allChoiceOptions = computed(() => context.choice_options ?? []);
 const choiceOptionPartition = computed(() => partitionChoiceOptions(allChoiceOptions.value));
 const hasChoiceOptions = computed(() => allChoiceOptions.value.length > 0);
@@ -679,14 +576,14 @@ const { jsonPatchAudit, isJsonPatchPanelCollapsed, handleJsonPatchAuditClick } =
 const selectedChoiceSummary = computed(() => {
   const selectedKey = selectedChoiceOptionKey.value;
   if (selectedKey === null) {
-    return `${allChoiceOptions.value.length} 条路线等待选择`;
+    return `${allChoiceOptions.value.length} 条行动路线等待选择`;
   }
 
   const selectedOption = allChoiceOptions.value.find(
     (option, index) => createChoiceOptionKey(option, index) === selectedKey,
   );
   return selectedOption === undefined
-    ? `${allChoiceOptions.value.length} 条路线等待选择`
+    ? `${allChoiceOptions.value.length} 条行动路线等待选择`
     : `${selectedOption.label} · ${selectedOption.text}`;
 });
 const latestJsonPatchSummary = computed(() => {
@@ -699,81 +596,96 @@ const latestJsonPatchSummary = computed(() => {
   return `${latestOperation.opLabel} · ${latestOperation.title} · ${valueSummary}`;
 });
 
-const dialogueSource = computed<DialogueSource>(() => ({
-  id: `mobile-content-message-${context.message_id}`,
-  messageId: String(context.message_id),
+const splitResult = computed(() => readDisplayDialogue(context, {
   content: contentText.value,
-  knownCharacters: uniqueNonEmpty([
-    ...deriveKnownCharactersForContent(
-      contentText.value,
-      fallbackNpcName.value,
-      userRoleName.value ?? userAlias.value,
-      runtime.SillyTavern?.name1,
-    ),
-    ...(context.dialogue_map ?? []).flatMap(entry => [entry.speaker, entry.focus]),
-  ]),
-  userAliases: uniqueNonEmpty([
-    '{{user}}',
-    userRoleName.value,
-    userAlias.value,
-    runtime.SillyTavern?.name1,
-    '你',
-    '我',
-  ]),
-  primaryUserName: userRoleName.value ?? userAlias.value,
-  secondaryUserNames: [],
-  dialogueMap: context.dialogue_map ?? [],
-  speakerInferenceMode: context.during_streaming || context.dialogue_map.length === 0 ? 'conservative' : 'normal',
+  fallbackNpc: fallbackNpcName.value,
+  role: userRoleName.value,
+  alias: userAlias.value,
+  systemName: runtime.SillyTavern?.name1,
 }));
-
-const splitResult = computed(() => splitDialogueSource(dialogueSource.value));
 const segments = computed(() => splitResult.value.segments);
 const currentSegment = computed(() => segments.value[currentIndex.value] ?? null);
 const isAtEnd = computed(() => segments.value.length > 0 && currentIndex.value >= segments.value.length - 1);
 const chatRows = computed(() =>
-  buildNarrativeChatRows(segments.value, {
-    resolveSpeakerName: resolveMobileChatSpeakerName,
-    resolveAffiliation: resolveMobileChatAffiliation,
-    resolveAvatarCandidates: resolveMobileChatAvatarCandidates,
-  }),
+  narrativeViewMode.value !== 'chat'
+    ? []
+    : buildNarrativeChatRows(splitResult.value.chatParagraphs, {
+        resolveSpeakerName: resolveMobileChatSpeakerName,
+        resolveAffiliation: resolveMobileChatAffiliation,
+        resolveAvatarCandidates: resolveMobileChatAvatarCandidates,
+      }),
 );
 
 const relationshipSystemView = computed(() =>
   readRelationshipSystemView(context.message_id, context.variable_revision ?? 0),
 );
-const presentRelationshipContacts = computed(() =>
-  relationshipSystemView.value.presentNames.map(name => {
-    return (
-      findRelationshipContact(name, relationshipSystemView.value.contacts) ?? createRelationshipContact(name, null)
-    );
-  }),
-);
-const knownRelationshipContacts = computed(() =>
-  relationshipSystemView.value.contacts.filter(
-    contact =>
-      !relationshipSystemView.value.presentNames.some(
-        presentName => findRelationshipContact(presentName, [contact]) !== null,
-      ),
-  ),
-);
-const contactFactions = computed(() => groupContactsByFaction(knownRelationshipContacts.value));
-const portraitSpeakerName = computed(() => {
-  for (let index = currentIndex.value; index >= 0; index -= 1) {
-    const speaker = resolveNpcSpeakerFromSegment(segments.value[index]);
-    if (speaker !== null) {
-      return speaker;
+const presentCount = computed(() => readPresentRelationshipNames(context.message_id, context.variable_revision ?? 0).length);
+const relationshipContacts = computed(() => partitionRelationshipContacts(relationshipSystemView.value, createRelationshipContact));
+const presentRelationshipContacts = computed(() => relationshipContacts.value.present);
+const contactFactions = computed(() => groupContactsByFaction(relationshipContacts.value.known));
+const eventRows = computed(() => eventsOpen.value ? context.parallel_events.map(event => {
+  const profile = resolveRelationshipProfile(event.character);
+  return {
+    ...event,
+    avatarUrl: resolveRelationshipAvatarUrl(event.character) || profile?.portraitUrl,
+    affiliation: compactAffiliation(profile?.affiliation),
+  };
+}) : []);
+
+function npcStagePortrait(name: string): StagePortrait {
+  const profile = resolveCharacterProfile(name);
+  return { src: dialoguePortraitUrl(profile, name) ?? null, fallbackUrl: profile?.portraitUrl, label: profile?.displayName ?? name,
+    affiliation: compactAffiliation(profile?.affiliation) };
+}
+
+const portraitOwners = computed(() => {
+  const portraits = new Map<string, StagePortrait>();
+  return updatePortraitOwners(segments.value, segment => {
+    const name = resolveNpcSpeakerFromSegment(segment);
+    if (name === null) return null;
+    let portrait = portraits.get(name);
+    if (!portrait) {
+      portrait = npcStagePortrait(name);
+      portraits.set(name, portrait);
     }
-  }
-
-  return fallbackNpcName.value;
+    return portrait;
+  });
 });
+const fallbackPortrait = computed(() => npcStagePortrait(fallbackNpcName.value));
+const userPortrait = computed<StagePortrait>(() => ({
+  src: userChatPortraitUrl.value, label: userChatSpeakerName.value,
+  affiliation: compactAffiliation(userChatProfile.value?.affiliation),
+}));
 
-const portraitProfile = computed(() => resolveCharacterProfile(portraitSpeakerName.value));
-const npcPortraitUrl = computed(() => portraitProfile.value?.portraitUrl ?? null);
-const portraitAffiliation = computed(() => compactAffiliation(portraitProfile.value?.affiliation) ?? 'KIVOTOS');
+function portraitAt(index: number) {
+  const segment = segments.value[index];
+  if (segment?.presentation === 'cameo') return cameoPortrait;
+  if (segment?.kind === 'user' && userPortrait.value.src) return userPortrait.value;
+  return portraitOwners.value[index] ?? fallbackPortrait.value;
+}
+
+const currentPortrait = computed(() => portraitAt(currentIndex.value));
+const { visible: visiblePortrait, layers, unavailable } = createPortraitSwitch(
+  () => narrativeViewMode.value === 'gal' ? currentPortrait.value : null,
+  () => narrativeViewMode.value === 'gal' ? portraitAt(isAtEnd.value ? 0 : currentIndex.value + 1) : null,
+);
+const subjectLayers = computed(() => layers.value.filter(layer => !layer.cameo));
+const cameoLayer = computed(() => layers.value.find(layer => layer.cameo));
+const displayName = computed(() => (visiblePortrait.value ?? currentPortrait.value).label);
+const displayAffiliation = computed(() => (visiblePortrait.value ?? currentPortrait.value).affiliation);
+
+function openGallery(event: MouseEvent) {
+  if (event.detail === 0) swiped = false;
+  const portrait = visiblePortrait.value;
+  if (portrait && !swiped) gallery.value = {
+    src: portrait.url, name: portrait.label,
+    line: portrait.label === activeSpeakerName.value ? currentSegment.value : null,
+  };
+}
 
 const activeSpeakerName = computed(() => {
   const segment = currentSegment.value;
+  if (segment?.presentation === 'cameo') return konataCameo.name;
   if (segment === null || segment.kind === 'narration') {
     return '旁白';
   }
@@ -782,52 +694,29 @@ const activeSpeakerName = computed(() => {
     return userChatSpeakerName.value;
   }
 
-  return resolveFullbodyPortraitDisplayName(normalizeVisibleSpeaker(segment.speaker) ?? portraitSpeakerName.value);
+  return resolveFullbodyPortraitDisplayName(normalizeVisibleSpeaker(segment.speaker) ?? currentPortrait.value.label);
 });
 
 const activeSpeakerAffiliation = computed(() => {
   const segment = currentSegment.value;
   if (segment?.presentation === 'cameo') return '';
   if (segment === null || segment.kind === 'narration') {
-    return 'STORY LOG';
+    return null;
   }
 
   if (segment.kind === 'user') {
-    return 'PLAYER CHANNEL';
+    return compactAffiliation(userChatProfile.value?.affiliation);
   }
 
-  return compactAffiliation(resolveCharacterProfile(activeSpeakerName.value)?.affiliation) ?? 'KIVOTOS';
+  return compactAffiliation(resolveCharacterProfile(activeSpeakerName.value)?.affiliation);
 });
 
-const activeMood = computed<DialogueMood>(() => {
-  const segment = currentSegment.value;
-  if (segment === null || segment.moodConfidence < 0.55) {
-    return 'neutral';
-  }
-
-  return segment.mood;
-});
-
-const activeMoodLabel = computed(() => {
-  const labels: Record<DialogueMood, string> = {
-    neutral: 'CALM',
-    happy: 'SMILE',
-    angry: 'ALERT',
-    surprised: 'NOTICE',
-  };
-  return labels[activeMood.value];
-});
-
-const paddedCurrentIndex = computed(() =>
-  String(Math.min(currentIndex.value + 1, segments.value.length || 1)).padStart(2, '0'),
-);
-const paddedSegmentCount = computed(() => String(Math.max(segments.value.length, 1)).padStart(2, '0'));
-const progressPercent = computed(() => {
-  if (segments.value.length <= 1) {
-    return segments.value.length === 0 ? 0 : 100;
-  }
-
-  return (currentIndex.value / (segments.value.length - 1)) * 100;
+const previewSteps = computed(() => {
+  const start = Math.max(0, Math.min(currentIndex.value - 2, segments.value.length - 5));
+  return segments.value.slice(start, start + 5).map((segment, offset) => ({
+    index: start + offset,
+    label: segment.kind === 'narration' ? '旁白' : resolveMobileChatSpeakerName(segment),
+  }));
 });
 
 watch(
@@ -837,9 +726,6 @@ watch(
   },
 );
 
-watch(npcPortraitUrl, () => {
-  portraitUnavailable.value = false;
-});
 
 watch(
   stageLocationLabel,
@@ -860,6 +746,10 @@ watch(
     choiceNotice.value = null;
     isLaunchingChoiceBattle.value = false;
     isChoicePanelCollapsed.value = false;
+    analysisOpen.value = true;
+    eventsOpen.value = false;
+    extraPage.value = null;
+    gallery.value = null;
     isJsonPatchPanelCollapsed.value = false;
   },
 );
@@ -871,17 +761,38 @@ watch(
   },
 );
 
+
 onMounted(() => {
+  scheduleIdleCompactDataPrewarm();
   keyboardWindow = rootElement.value?.ownerDocument.defaultView ?? null;
   keyboardWindow?.addEventListener('keydown', handleKeydown);
+  const message = keyboardWindow?.frameElement?.closest<HTMLElement>('.mes_text');
+  if (message && context.parallel_events.length) {
+    const tags = Array.from(message.querySelectorAll<HTMLElement>('parallel, parallel_events')).filter(
+      tag => !tag.closest('[data-baipo-content-renderer-hidden], .TH-render'),
+    );
+    const originals = tags.map(tag => [tag, tag.hidden] as const);
+    runWithSuppressedMessageMutation(message, () =>
+      tags.forEach(tag => {
+        tag.hidden = true;
+      }),
+    );
+    restoreParallelSource = () =>
+      originals.forEach(([tag, hidden]) => {
+        tag.hidden = hidden;
+      });
+  }
 });
 
 onBeforeUnmount(() => {
+  setFloatingPhoneSuppressed(false, overlayOwner);
+  restoreParallelSource?.();
   keyboardWindow?.removeEventListener('keydown', handleKeydown);
   keyboardWindow = null;
 });
 
 function openShittimDrawer() {
+  extraPage.value = null;
   if (isShittimOpen.value) {
     closeShittimDrawer();
     return;
@@ -893,8 +804,32 @@ function openShittimDrawer() {
   battleLaunchNotice.value = null;
 }
 
+function resolveMapLaunchOrigin(event: MouseEvent | undefined, frame: HTMLElement | null): [number, number] {
+  if (!frame) return [0.5, 0.5];
+  const rect = frame.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return [0.5, 0.5];
+  let cx = event?.clientX ?? 0;
+  let cy = event?.clientY ?? 0;
+  if (!event || (cx === 0 && cy === 0)) {
+    const target = (event?.currentTarget ?? event?.target) as HTMLElement | null;
+    const btnRect = target?.getBoundingClientRect?.();
+    if (btnRect && (btnRect.width > 0 || btnRect.height > 0)) {
+      cx = btnRect.left + btnRect.width / 2;
+      cy = btnRect.top + btnRect.height / 2;
+    } else {
+      return [0.5, 0.5];
+    }
+  }
+  return [
+    Math.min(0.98, Math.max(0.02, (cx - rect.left) / rect.width)),
+    Math.min(0.98, Math.max(0.02, (cy - rect.top) / rect.height)),
+  ];
+}
+
 function openCampusMap(event: MouseEvent) {
+  extraPage.value = null;
   campusMapReturnFocus.value = event.currentTarget as HTMLElement | null;
+  campusMapOrigin.value = resolveMapLaunchOrigin(event, mapFrameElement.value);
   isCampusMapOpen.value = true;
 }
 
@@ -906,6 +841,7 @@ function closeCampusMap(focusInput = false) {
 }
 
 function openTalentStar(event: MouseEvent) {
+  extraPage.value = null;
   talentReturnFocus.value = event.currentTarget as HTMLElement | null;
   isTalentOpen.value = true;
 }
@@ -941,7 +877,7 @@ function closeRelationshipContact() {
   battleLaunchNotice.value = null;
 }
 
-async function startSelectedRelationshipBattle() {
+async function startSelectedRelationshipBattle(challengeNote?: string) {
   const contact = selectedRelationshipContact.value;
   if (contact === null || isStartingBattle.value) return;
 
@@ -949,7 +885,7 @@ async function startSelectedRelationshipBattle() {
   battleLaunchNotice.value = null;
 
   try {
-    const enemyName = await startManualSexBattle(context.message_id, contact.name);
+    const enemyName = await startManualSexBattle(context.message_id, contact.name, challengeNote);
     showTavernNotice(`已向 ${enemyName} 发起性斗。`, '发起性斗', 'success');
     closeShittimDrawer();
     resumeBattle();
@@ -964,6 +900,8 @@ async function startSelectedRelationshipBattle() {
 }
 
 function resumeBattle() {
+  extraPage.value = null;
+  gallery.value = null;
   closeShittimDrawer();
   isThinkingPageOpen.value = false;
   isCampusMapOpen.value = false;
@@ -971,8 +909,9 @@ function resumeBattle() {
   showInlineCombat(context.message_id);
 }
 
-function getChoiceOptionTone(index: number) {
-  return index % 2 === 0 ? 'cyan' : 'navy';
+function auditVariables() {
+  isJsonPatchPanelCollapsed.value = false;
+  return handleJsonPatchAuditClick();
 }
 
 function handleChoiceOptionClick(entry: ChoiceOptionEntry) {
@@ -983,8 +922,8 @@ function handleChoiceOptionClick(entry: ChoiceOptionEntry) {
   }
 
   selectedChoiceOptionKey.value = entry.key;
-  if (writeTextToTavernInput(optionText)) {
-    choiceNotice.value = { kind: 'success', text: `已将选项 ${option.label} 填入酒馆输入框。` };
+  if (writeTextToTavernInput(optionText, 'append')) {
+    choiceNotice.value = { kind: 'success', text: `已将选项 ${option.label} 追加到输入框。` };
     return;
   }
 
@@ -1002,7 +941,7 @@ async function handleSexBattleChoiceClick(entry: ChoiceOptionEntry) {
   isLaunchingChoiceBattle.value = true;
 
   try {
-    const enemyName = await startConfiguredSexBattle(context.message_id);
+    const enemyName = await startConfiguredSexBattle(context.message_id, entry.option.text);
     resumeBattle();
     choiceNotice.value = { kind: 'success', text: `已向 ${enemyName} 发起性斗。` };
     showTavernNotice(`已向 ${enemyName} 发起性斗。`, '发起性斗', 'success');
@@ -1032,6 +971,12 @@ function retreatNarrative() {
 
 function handleKeydown(event: KeyboardEvent) {
   if (inlineCombat.value?.visible) return;
+  if (event.key === 'Escape' && (gallery.value || extraPage.value)) {
+    gallery.value = null;
+    extraPage.value = null;
+    event.preventDefault();
+    return;
+  }
   if (event.key === 'Escape' && isThinkingPageOpen.value) {
     event.preventDefault();
     closeThinkingPage();
@@ -1071,7 +1016,8 @@ function handleKeydown(event: KeyboardEvent) {
 }
 
 function handleTouchStart(event: TouchEvent) {
-  touchStart = event.touches.length === 1 && !(event.target as Element).closest('button') ? event.touches[0] : null;
+  swiped = false;
+  touchStart = event.touches.length === 1 ? event.touches[0] : null;
 }
 
 function handleTouchEnd(event: TouchEvent) {
@@ -1080,8 +1026,9 @@ function handleTouchEnd(event: TouchEvent) {
   touchStart = null;
   if (!start || !end || end.identifier !== start.identifier || event.touches.length) return;
   const distance = end.clientX - start.clientX;
-  if (Math.abs(distance) < 44 || Math.abs(distance) <= Math.abs(end.clientY - start.clientY)) return;
+  if (Math.abs(distance) < 48 || Math.abs(distance) <= Math.abs(end.clientY - start.clientY) * 1.35) return;
 
+  swiped = true;
   if (distance < 0) {
     advanceNarrative();
   } else {
@@ -1095,11 +1042,11 @@ function resolveNpcSpeakerFromSegment(segment: DialogueSegment | null | undefine
   }
 
   if (segment.focusSpeaker !== null && segment.focusSpeaker !== undefined && !isUserSpeaker(segment.focusSpeaker)) {
-    return resolveFullbodyPortraitDisplayName(segment.focusSpeaker);
+    return segment.focusSpeaker;
   }
 
   if (segment.kind === 'npc' && segment.speaker !== null && !isUserSpeaker(segment.speaker)) {
-    return resolveFullbodyPortraitDisplayName(segment.speaker);
+    return segment.speaker;
   }
 
   return null;
@@ -1236,96 +1183,3 @@ function stripHiddenBlocks(text: string) {
     .trim();
 }
 </script>
-
-<style scoped>
-.bpm-app-root.is-talent-open > :not(.amami-talent-portal),
-.bpm-app-root.is-map-open > :not(.amami-campus-map-portal),
-.bpm-app-root.is-battle-open > :not(.bp-inline-battle),
-.bpm-app-root.is-shittim-open > :not(.bpm-shittim-layer) {
-  visibility: hidden;
-}
-.bpm-campus-map-trigger,
-.bpm-talent-trigger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  flex-shrink: 0;
-  min-width: 0;
-  height: 44px;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 850;
-  padding: 5px 8px;
-  border: 1px solid #96c7f0;
-  border-radius: 3px;
-  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
-  background: linear-gradient(180deg, #ffffff, #ebf6ff);
-  color: #08144a;
-  box-shadow: 2px 2px 0 rgba(22, 56, 232, 0.12);
-  transition:
-    background 150ms ease,
-    color 150ms ease,
-    border-color 150ms ease;
-}
-.bpm-campus-map-trigger svg,
-.bpm-talent-trigger svg {
-  width: 19px;
-  height: 19px;
-  stroke: #1638e8;
-  stroke-width: 1.7;
-}
-.bpm-campus-map-trigger:hover,
-.bpm-talent-trigger:hover {
-  background: linear-gradient(125deg, #08144a, #1638e8);
-  border-color: #24e2f8;
-  color: #ffffff;
-}
-.bpm-campus-map-trigger:hover svg,
-.bpm-talent-trigger:hover svg {
-  stroke: #24e2f8;
-}
-.bpm-campus-map-trigger:focus-visible,
-.bpm-talent-trigger:focus-visible {
-  outline: 2px solid #24e2f8;
-  outline-offset: 2px;
-}
-.bpm-talent-trigger {
-  background: linear-gradient(145deg, #ffffff, #e3f2ff);
-  color: #08144a;
-}
-.bpm-talent-trigger svg {
-  width: 24px;
-  height: 19px;
-  fill: #1638e8;
-  stroke: none;
-}
-.bpm-talent-trigger:hover svg {
-  fill: #24e2f8;
-}
-.bpm-utility-nav {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1fr 1fr 1.2fr;
-  gap: 5px;
-  padding-block: 4px 6px;
-}
-.bpm-utility-nav .bpm-shittim-trigger {
-  min-inline-size: 0;
-  min-block-size: 44px;
-  justify-content: center;
-}
-.bpm-utility-nav .bpm-shittim-trigger-copy {
-  display: inline;
-}
-.bpm-utility-nav .bpm-shittim-trigger-copy strong {
-  font-size: 13px;
-}
-@container bp-reading-host (max-width: 360px) {
-  .bpm-utility-nav .bpm-shittim-trigger-mark {
-    display: none;
-  }
-}
-</style>
-
-<style src="./mobile.css"></style>

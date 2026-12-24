@@ -1,0 +1,568 @@
+.entry-opponents {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  --entry-foil: #ffdb62;
+  --bar-edge: #00123b;
+  --entry-inset: #0876ff;
+  --hub: max(145px, min(22cqw, 43cqh));
+  --duel-angle: -4deg;
+  font-weight: 920;
+}
+.showdown {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  will-change: translate;
+  isolation: isolate;
+}
+.entry-opponents .host {
+  --entry-hue: #0336e1;
+  --entry-rush: #00caff;
+  --entry-lip: #5bfaff;
+  --entry-night: #020d56;
+  --actor-spot: 25.4%;
+  --from: -1;
+}
+.entry-opponents .visitor {
+  --entry-hue: #c11461;
+  --entry-rush: #ff427c;
+  --entry-lip: #ffb7be;
+  --entry-night: #260d4f;
+  --actor-spot: 75%;
+  --from: 1;
+}
+.showdown.host {
+  clip-path: polygon(0 0, 60.3% 0, 42.1% 100%, 0 100%);
+}
+.showdown.visitor {
+  clip-path: polygon(59.2% 0, 100% 0, 100% 100%, 41% 100%);
+}
+.theatre {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse 32% 100% at var(--actor-spot) 43%, var(--entry-rush), transparent 72%),
+    linear-gradient(137deg, var(--entry-hue), var(--entry-night) 82%);
+}
+.theatre:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(176deg, #03091e66, transparent 23% 61%, #03081ca1 102%);
+}
+.celestial-map {
+  position: absolute;
+  left: var(--actor-spot);
+  top: 45%;
+  translate: -50% -50%;
+  width: min(76cqw, 126cqh);
+  height: auto;
+  opacity: 0.73;
+  color: var(--entry-lip);
+  animation: map-drift 1.74s cubic-bezier(0.1, 0.48, 0.27, 1) both;
+}
+.stage-streaks {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 63%;
+  height: 100%;
+  color: var(--entry-lip);
+  animation: radial-burst 0.64s cubic-bezier(0.14, 0.71, 0.29, 1) both;
+}
+.visitor .stage-streaks {
+  left: auto;
+  right: 0;
+  scale: -1 1;
+}
+.actor-dolly {
+  position: absolute;
+  inset: 0;
+  animation: duelist-approach 1.35s cubic-bezier(0.09, 0.71, 0.32, 1) both;
+  transform-origin: var(--actor-spot) 42%;
+}
+.actor-dolly img {
+  position: absolute;
+  left: var(--actor-spot);
+  top: 43%;
+  width: auto;
+  max-width: none;
+  filter: drop-shadow(calc(var(--from) * 0.96cqw) 0.21cqh 0 var(--entry-hue))
+    drop-shadow(calc(var(--from) * 0.23cqw) 0 var(--entry-lip));
+}
+.showdown[data-grade='C'] .actor-dolly img {
+  top: 49%;
+}
+.entry-opponents .showdown.has-story-art {
+  .actor-dolly img,
+  .gaze-echo img {
+    filter: none;
+    mask-repeat: no-repeat;
+  }
+  .theatre:after {
+    background: linear-gradient(176deg, #03091e42, transparent 16% 60%, var(--entry-night) 88%);
+  }
+}
+@container battle-viewport (aspect-ratio >= 1/1) {
+  .entry-opponents .showdown.has-story-art {
+    .actor-dolly img,
+    .iris-plane,
+    .gaze-echo img {
+      top: 41%;
+    }
+  }
+}
+.hero-crest {
+  position: absolute;
+  top: 38%;
+  left: var(--actor-spot);
+  translate: -50% -50%;
+  width: min(31cqw, 57cqh);
+  color: var(--entry-lip);
+}
+.entry-brilliance {
+  position: absolute;
+  height: 100%;
+  top: 0;
+  left: var(--actor-spot);
+  translate: -50% 0;
+  width: auto;
+  color: #fff4bf;
+  opacity: 0.72;
+  animation: dust-drift 1.46s ease-out both;
+}
+.versus-edge {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: duel-rail 0.27s ease-out both;
+}
+.entry-opponents .tall-edge {
+  display: none;
+}
+.a39-name-card {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  top: 78%;
+  left: var(--actor-spot);
+  translate: -50% -50%;
+  width: min(42cqw, 77cqh);
+  height: 15cqh;
+  color: white;
+  transform: rotate(var(--duel-angle)) skewX(-8deg);
+  animation: pennant-lock 0.34s 0.18s cubic-bezier(0.12, 0.83, 0.21, 1.09) backwards;
+}
+.a39-name-card.visitor {
+  animation-delay: 0.243s;
+  top: 75%;
+}
+.name-stroke {
+  position: absolute;
+  inset: -7% 0;
+  width: 100%;
+  height: 114%;
+  z-index: -1;
+  color: var(--entry-lip);
+  overflow: visible;
+}
+.a39-name-card strong {
+  display: block;
+  width: 78%;
+  text-align: center;
+  font-size: min(4.25cqw, 8cqh);
+  font-weight: 1000;
+  line-height: 1.38;
+  letter-spacing: 0.035em;
+  text-shadow: 0.055em 0.082em #001140;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  translate: 0 -1%;
+}
+.a39-name-card.wide-name strong {
+  font-size: min(2.88cqw, 5.06cqh);
+}
+.duel-hub {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: var(--hub);
+  aspect-ratio: 1;
+  rotate: -6deg;
+  filter: drop-shadow(0.13em 0.36em 0 #00062083);
+}
+.duel-hub svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.vertex-scale {
+  animation: vertex-lock 1.46s cubic-bezier(0.1, 0.76, 0.39, 1) both;
+}
+.duel-type {
+  animation: versus-hit 0.34s 0.21s cubic-bezier(0.2, 0.83, 0.21, 1.16) both;
+}
+.entry-opponents .a39-duel-note,
+.entry-opponents .a39-wait {
+  position: absolute;
+  bottom: 3.2%;
+  left: 50%;
+  translate: -50% 0;
+  display: -webkit-box;
+  max-width: 68%;
+  width: max-content;
+  font-size: clamp(13px, min(1.72cqw, 2.96cqh), 36px);
+  font-weight: 680;
+  line-height: 1.42;
+  text-align: center;
+  padding: 0.44em 1.4em;
+  margin: 0;
+  color: #ffffef;
+  background: linear-gradient(90deg, #000a23aa, #010921f5 16% 84%, #010921aa);
+  border-block: 1px solid var(--entry-foil);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  animation: note-up 0.25s 0.36s backwards;
+}
+.entry-opponents .a39-wait {
+  color: var(--entry-foil);
+  animation: none;
+}
+.entry-opponents.with-note .a39-name-card {
+  top: 72%;
+}
+.entry-opponents.waiting *,
+.is-still .entry-opponents * {
+  animation: none !important;
+}
+:where(.a39-open:not(.is-cinematic)) .entry-opponents.parting {
+  .showdown {
+    animation: exit-sides 0.4s 0.01s cubic-bezier(0.45, 0.01, 0.22, 1) both;
+  }
+  .a39-name-card {
+    animation: pennant-depart 0.25s ease-in both;
+  }
+  .duel-hub,
+  .versus-edge {
+    animation: crest-depart 0.28s ease-in both;
+  }
+  .a39-duel-note {
+    animation: note-up 0.16s reverse both;
+  }
+}
+[data-design='stellar'] .entry-opponents {
+  --entry-foil: #ffe5ac;
+  --bar-edge: #0b1022;
+  --entry-inset: #ce8940;
+  --duel-angle: -2deg;
+  .host {
+    --entry-hue: #16718f;
+    --entry-night: #050f2c;
+    --entry-rush: #61d9e5;
+    --entry-lip: #9de4f9;
+  }
+  .visitor {
+    --entry-hue: #7d364b;
+    --entry-night: #1a132d;
+    --entry-rush: #ff9d7c;
+    --entry-lip: #ffcd92;
+  }
+  .theatre {
+    background: radial-gradient(
+      ellipse 33% 72% at var(--actor-spot) 40%,
+      var(--entry-rush) 0%,
+      var(--entry-hue) 49%,
+      var(--entry-night) 98%
+    );
+  }
+  .actor-dolly img {
+    filter: drop-shadow(0.06em 0.1em 1em #00071f85) drop-shadow(0 0 0.25em #efdbb880);
+  }
+  .stage-streaks {
+    opacity: 0.24;
+  }
+  .celestial-map {
+    color: #ffe6a2;
+    opacity: 0.75;
+  }
+  .a39-name-card {
+    height: 12cqh;
+    background: linear-gradient(92deg, transparent, #060e24dd 18%, #040c22f5 50%, #0c1328ee 82%, transparent);
+    transform: rotate(var(--duel-angle));
+    color: white;
+  }
+  .a39-name-card:before,
+  .a39-name-card:after {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--entry-lip) 27%, #fff6d1, var(--entry-foil) 81%, transparent);
+  }
+  .a39-name-card:after {
+    top: auto;
+    bottom: 0;
+  }
+  .a39-name-card .name-stroke {
+    display: none;
+  }
+  .a39-name-card strong {
+    font-size: min(3.44cqw, 6.5cqh);
+    font-family: 'MiSans', 'Microsoft YaHei UI', sans-serif;
+    font-weight: 790;
+    letter-spacing: 0.09em;
+    color: #fff8e9;
+    text-shadow: 0 0.08em 0.15em #01061e;
+  }
+  .a39-name-card.wide-name strong {
+    font-size: min(2.66cqw, 4.86cqh);
+  }
+}
+@container battle-viewport (aspect-ratio < 1/1) {
+  .entry-opponents {
+    --hub: min(37cqw, 23cqh);
+    .wide-edge {
+      display: none;
+    }
+    .tall-edge {
+      display: block;
+      animation-name: duel-rail-tall;
+    }
+    .host {
+      --actor-spot: 58%;
+      --from: -1;
+    }
+    .visitor {
+      --actor-spot: 42%;
+      --from: 1;
+    }
+    .showdown.has-story-art {
+      --actor-spot: 50%;
+      .actor-dolly {
+        scale: 1.22;
+      }
+    }
+    .showdown.host {
+      clip-path: polygon(0 0, 100% 0, 100% 44.65%, 0 56.6%);
+    }
+    .showdown.visitor {
+      clip-path: polygon(0 55.3%, 100% 43.6%, 100% 100%, 0 100%);
+    }
+    .theatre {
+      inset: 0 0 44%;
+    }
+    .visitor .theatre {
+      inset: 44% 0 0;
+    }
+    .celestial-map {
+      width: 128cqw;
+      top: 47%;
+    }
+    .stage-streaks {
+      width: 120%;
+    }
+    .actor-dolly img {
+      top: 44%;
+    }
+    .visitor .actor-dolly img {
+      top: 47%;
+    }
+    .a39-name-card {
+      width: 60cqw;
+      left: 30%;
+      top: 40.5%;
+      height: min(16cqw, 9cqh);
+    }
+    .a39-name-card.visitor {
+      top: 84%;
+      left: 70%;
+    }
+    .a39-name-card strong {
+      font-size: min(7.4cqw, 5.6cqh);
+    }
+    .a39-name-card.wide-name strong {
+      font-size: 5cqw;
+    }
+    .a39-duel-note,
+    .a39-wait {
+      bottom: 9%;
+      max-width: 91%;
+      font-size: clamp(13px, 3.8cqw, 20px);
+    }
+    &.with-note .a39-name-card.host {
+      top:40.5%;
+    }
+    &.with-note .a39-name-card.visitor {
+      top:80.5%;
+    }
+    &.with-note .a39-duel-note {
+      left:2%;
+      translate:0;
+      max-width:calc(94% - 89px);
+      bottom:1.2cqh;
+      padding:.4em .72em;
+      line-height:1.35;
+    }
+    &.with-note .showdown.visitor .actor-dolly img,
+    &.with-note .showdown.visitor .actor-dolly .iris-plane {
+      top:44%;
+    }
+    &.parting .showdown {
+      animation-name: exit-up;
+    }
+  }
+  [data-design='stellar'] .entry-opponents {
+    .theatre {
+      background: radial-gradient(
+        ellipse 64% 76% at var(--actor-spot) 47%,
+        var(--entry-rush) 0%,
+        var(--entry-hue) 57%,
+        var(--entry-night) 99%
+      );
+    }
+    .a39-name-card {
+      height: min(15cqw, 8.6cqh);
+    }
+    .a39-name-card strong {
+      font-size: min(6.3cqw, 5.32cqh);
+    }
+    .a39-name-card.wide-name strong {
+      font-size: min(4.7cqw, 4cqh);
+    }
+  }
+}
+@keyframes map-drift {
+  0% {
+    rotate: calc(-47deg * var(--from));
+    scale: 1.25;
+    opacity: 0;
+  }
+  23% {
+    opacity: 0.66;
+  }
+  100% {
+    rotate: calc(18deg * var(--from));
+    scale: 1.04;
+  }
+}
+@keyframes duelist-approach {
+  0% {
+    transform: translateX(calc(var(--from) * 32%)) scale(1.38);
+    opacity: 0;
+  }
+  17% {
+    transform: translateX(calc(var(--from) * -1%)) scale(0.983);
+    opacity: 1;
+  }
+  72% {
+    transform: scale(1.032);
+  }
+  100% {
+    transform: scale(1.057);
+  }
+}
+@keyframes radial-burst {
+  from {
+    transform: scale(1.37);
+    translate: -16% 0;
+  }
+}
+@keyframes dust-drift {
+  0% {
+    opacity: 0;
+    scale: 0.62;
+  }
+  22% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.18;
+    scale: 1.24;
+  }
+}
+@keyframes duel-rail {
+  from {
+    clip-path: inset(44% 0 56%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes duel-rail-tall {
+  from {
+    clip-path: inset(0 50%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes vertex-lock {
+  from {
+    scale: 0.21;
+    rotate: -105deg;
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+    scale: 1.1;
+  }
+  to {
+    scale: 1;
+    rotate: 27deg;
+  }
+}
+@keyframes versus-hit {
+  from {
+    scale: 2.14;
+    rotate: 19deg;
+    opacity: 0;
+  }
+  to {
+    scale: 1;
+    opacity: 1;
+  }
+}
+@keyframes pennant-lock {
+  from {
+    margin-left: calc(var(--from) * 18%);
+    opacity: 0;
+  }
+}
+@keyframes pennant-depart {
+  to {
+    margin-left: calc(var(--from) * 50%);
+    opacity: 0;
+  }
+}
+@keyframes note-up {
+  from {
+    margin-bottom: -2em;
+    opacity: 0;
+  }
+}
+@keyframes exit-sides {
+  to {
+    translate: calc(var(--from) * 67%) 0;
+  }
+}
+@keyframes exit-up {
+  to {
+    translate: 0 calc(var(--from) * 60%);
+  }
+}
+@keyframes crest-depart {
+  to {
+    opacity: 0;
+    scale: 1.74;
+  }
+}

@@ -5,21 +5,18 @@ import { defaultStageBackgroundUrl } from '../engine/stage-backgrounds';
 
 /** Desktop GAL, mobile GAL and the chat backdrop share one loading/fallback path. */
 export function useStageBackground(sceneView: ComputedRef<MobileStageSceneView>) {
-  const urls = ref<string[]>([]);
   const fallbackIndex = ref(0);
+  const version = computed<{ location: string; urls: string[] }>(previous => {
+    const { locationLabel: location, backgroundUrls } = sceneView.value;
+    if (previous?.location === location && previous.urls.length === backgroundUrls.length &&
+        previous.urls.every((url, index) => url === backgroundUrls[index])) return previous;
+    return { location, urls: [...backgroundUrls] };
+  });
+  watch(version, () => { fallbackIndex.value = 0; });
 
-  watch(
-    () => JSON.stringify([sceneView.value.locationLabel, sceneView.value.backgroundUrls]),
-    () => {
-      urls.value = sceneView.value.backgroundUrls;
-      fallbackIndex.value = 0;
-    },
-    { immediate: true, flush: 'sync' },
-  );
-
-  const stageSceneBackgroundUrl = computed(() => urls.value[fallbackIndex.value] ?? defaultStageBackgroundUrl);
+  const stageSceneBackgroundUrl = computed(() => version.value.urls[fallbackIndex.value] ?? defaultStageBackgroundUrl);
   function handleSceneBackgroundError() {
-    if (fallbackIndex.value < urls.value.length - 1) fallbackIndex.value += 1;
+    if (fallbackIndex.value < version.value.urls.length - 1) fallbackIndex.value += 1;
   }
   return { stageSceneBackgroundUrl, handleSceneBackgroundError };
 }

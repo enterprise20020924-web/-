@@ -127,6 +127,8 @@ const CANONICAL_CHARACTER_NAMES = [
   '天狗',
   '络新妇',
   '雪女',
+  '竹取赫映',
+  '威玛西娜',
 ] as const;
 
 const CHARACTER_NAME_ALIASES: Record<string, CharacterAliasTarget> = {
@@ -231,6 +233,10 @@ const CHARACTER_NAME_ALIASES: Record<string, CharacterAliasTarget> = {
   无常_双人: '无常',
   鬼童子: '夜叉娘',
   蛛娘: '络新妇',
+  竹取: '竹取赫映',
+  赫映: '竹取赫映',
+  威玛希娜: '威玛西娜',
+  白獒: '威玛西娜',
 };
 
 const CANONICAL_CHARACTER_NAME_MAP = new Map(

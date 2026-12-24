@@ -4,6 +4,10 @@ import type { OpeningFrameElement } from './embedded-context';
 const context = (window.frameElement as OpeningFrameElement).__bpOpeningContext!;
 try {
   Object.assign(window, context.initialize(window));
+  if (typeof context.loadAmamiVector === 'function') {
+    (globalThis as typeof globalThis & { __AMAMI_VECTOR_DATA_PROMISE__?: Promise<unknown> }).__AMAMI_VECTOR_DATA_PROMISE__ =
+      context.loadAmamiVector();
+  }
   const stopImages = context.bindImageCache?.(window);
   const { mountOpeningPage } = await import('./opening-page');
   const { root, unmount } = mountOpeningPage(context.imagePreloader);

@@ -1,90 +1,103 @@
-import { isEqual } from 'lodash';
-import { AMAMI_STATE_KEY, getAmamiState, readAmamiState } from './model';
-import { hydrateAmamiState, hydrateMessageAmamiState, inheritAmamiState } from './persistence';
+import { getHostSillyTavernContext, type HostChatMessage } from './host-context';
+import {
+  commitLedgerStateAt,
+  invalidateLedgerFrom,
+  migrateLegacyFloorStateToV2,
+  pruneOrphanLedgerEntries,
+  refreshLegacyShittimWorldbookNeed,
+  removeLedgerSwipe,
+  syncShittimChestState,
+  trackLedgerChat,
+} from './ledger-store';
+import { readAmamiState } from './model';
+import { hydrateAmamiState, inheritAmamiState } from './persistence';
 
-const SHITTIM_CHEST_MESSAGE_ID = 2;
-
-function grantShittimChest(data: Record<string, any>): boolean {
-  const state = getAmamiState(data);
-  if (state.什亭之匣 === true) return false;
-  state.什亭之匣 = true;
-  return true;
+function findTargetMessageForMvuCommit(chat: HostChatMessage[] | undefined, messageContent: string) {
+  if (!chat || chat.length === 0) return null;
+  for (let messageId = chat.length - 1; messageId >= 0; messageId -= 1) {
+    const entry = chat[messageId];
+    if (!entry) continue;
+    const swipeId = entry.swipe_id ?? 0;
+    const activeText =
+      Array.isArray(entry.swipes) && typeof entry.swipes[swipeId] === 'string'
+        ? entry.swipes[swipeId]
+        : (entry.mes ?? '');
+    if (activeText === messageContent) {
+      return { messageId, swipeId };
+    }
+  }
+  return null;
 }
 
 export function installAmamiStateRuntime(): () => void {
-  // MVU 自动提交只保存自己的字段，不保存 _amamiState。记录真实提交，
-  // 等其 stat_data 落盘后的渲染事件再补写同一楼层/同一 swipe 的脚本状态。
-  // parseMessage 的临时计算不触发 BEFORE_MESSAGE_UPDATE，不产生存档写入。
-  const pending: {
-    variables: Mvu.MvuData;
-    targets: { messageId: number; swipeId: number }[];
-  }[] = [];
-  const started = eventOn('mag_variable_update_started', (data: Mvu.MvuData) => {
+  // 1. 变量更新开始前先从 chatMetadata.amami_ledger_v2 注入内存账本，供 money/bank/progression 使用。
+  const started = eventMakeFirst('mag_variable_update_started', (data: Mvu.MvuData) => {
     hydrateAmamiState(data);
   });
-  const ended = eventOn('mag_variable_update_ended', (data: Mvu.MvuData, previous: Mvu.MvuData) => {
+
+  // 2. 变量更新结束时确保候选对象先继承前态内存账本。
+  const ended = eventMakeFirst('mag_variable_update_ended', (data: Mvu.MvuData, previous: Mvu.MvuData) => {
     inheritAmamiState(data, previous);
   });
-  const writing = eventOn('mag_before_message_update', ({ variables, message_content }) => {
-    hydrateAmamiState(variables);
-    const targets = getChatMessages('0-{{lastMessageId}}', { include_swipes: true })
-      .filter(message => message.swipes[message.swipe_id] === message_content)
-      .map(message => ({ messageId: message.message_id, swipeId: message.swipe_id }));
-    if (targets.length) pending.push({ variables, targets });
+
+  // 3. 在其他模块的 BEFORE_MESSAGE_UPDATE（如 bank 计息、money 结算、经验结算）全部完成后，
+  //    把最终账本直接以稀疏差量提交到 chatMetadata.amami_ledger_v2。
+  //    MVU 本身不写入外部根字段，因此楼层变量天然不背重型账本，也无需渲染后二次补写。
+  const writing = eventMakeLast('mag_before_message_update', ({ variables, message_content }) => {
+    const ctx = getHostSillyTavernContext();
+    const target = findTargetMessageForMvuCommit(ctx?.chat, message_content);
+    if (!target) return;
+    hydrateAmamiState(variables, target.messageId, target.swipeId, ctx);
+    commitLedgerStateAt(readAmamiState(variables), target.messageId, target.swipeId, ctx);
   });
-  const rendered = (messageId: number) => {
-    const message = getChatMessages(messageId, { include_swipes: true })[0];
-    if (!message) return;
-    const receivesShittimChest =
-      messageId === SHITTIM_CHEST_MESSAGE_ID &&
-      message.role === 'assistant' &&
-      !message.is_hidden &&
-      Boolean(message.swipes[message.swipe_id]?.trim());
-    const data = message.swipes_data[message.swipe_id] ?? {};
-    for (let i = pending.length - 1; i >= 0; i--) {
-      const commit = pending[i];
-      if (!commit.targets.some(target => target.messageId === messageId && target.swipeId === message.swipe_id))
-        continue;
-      if (!isEqual(data.stat_data, commit.variables.stat_data)) continue;
-      if (receivesShittimChest) grantShittimChest(commit.variables);
-      const state = readAmamiState(commit.variables);
-      if (state) {
-        updateVariablesWith(current => ({ ...current, [AMAMI_STATE_KEY]: structuredClone(state) }), {
-          type: 'message',
-          message_id: messageId,
-        });
-      }
-      pending.splice(i, 1);
-      return;
-    }
-    // 新楼层/新 swipe 第一次显示时，先继承上一个分支，避免流式生成期间的
-    // 手机或维护脚本把尚未携带账本的人物状态当作旧存档。
-    const hydrated = hydrateMessageAmamiState(data, messageId);
-    const granted = receivesShittimChest && grantShittimChest(data);
-    if (hydrated || granted) {
-      updateVariablesWith(current => ({ ...current, [AMAMI_STATE_KEY]: data[AMAMI_STATE_KEY] }), {
-        type: 'message',
-        message_id: messageId,
-      });
-    }
+
+  let loadRevision = 0;
+  const loadChat = () => {
+    const revision = ++loadRevision;
+    const ctx = getHostSillyTavernContext();
+    trackLedgerChat(ctx);
+    const store = migrateLegacyFloorStateToV2(ctx);
+    pruneOrphanLedgerEntries(ctx, true, store);
+    syncShittimChestState(ctx, store);
+    void refreshLegacyShittimWorldbookNeed(false).then(() => {
+      if (loadRevision === revision) syncShittimChestState();
+    });
   };
-  const renderedListeners = [tavern_events.CHARACTER_MESSAGE_RENDERED, tavern_events.USER_MESSAGE_RENDERED].map(event =>
-    eventMakeFirst(event, rendered),
-  );
-  const syncShittimChest = () => {
-    if (getLastMessageId() >= SHITTIM_CHEST_MESSAGE_ID) rendered(SHITTIM_CHEST_MESSAGE_ID);
-  };
-  const chatChanged = eventOn(tavern_events.CHAT_CHANGED, () => {
-    pending.length = 0;
-    syncShittimChest();
-  });
-  syncShittimChest();
+
+  const listeners = [
+    ...[tavern_events.MESSAGE_SENT, tavern_events.MESSAGE_RECEIVED, tavern_events.MESSAGE_UPDATED, tavern_events.MESSAGE_EDITED]
+      .map(event => eventMakeFirst(event, (id: number) => invalidateLedgerFrom(id))),
+    ...[tavern_events.CHARACTER_MESSAGE_RENDERED, tavern_events.USER_MESSAGE_RENDERED, tavern_events.MESSAGE_SWIPED]
+      .map(event => eventMakeFirst(event, (id: number) => {
+        const ctx = getHostSillyTavernContext();
+        invalidateLedgerFrom(id, ctx?.chat);
+        syncShittimChestState(ctx);
+      })),
+    eventMakeFirst(tavern_events.MESSAGE_SWIPE_DELETED ?? 'message_swipe_deleted', ({ messageId, swipeId }) => {
+      const ctx = getHostSillyTavernContext();
+      removeLedgerSwipe(messageId, swipeId, ctx);
+      syncShittimChestState(ctx);
+    }),
+    eventMakeFirst(tavern_events.MESSAGE_DELETED, () => {
+      const ctx = getHostSillyTavernContext();
+      // 部分宿主只报告删楼后的长度，中间楼也可能已经移动。
+      invalidateLedgerFrom(0, ctx?.chat);
+      pruneOrphanLedgerEntries(ctx, true);
+      syncShittimChestState(ctx);
+    }),
+    eventMakeFirst(tavern_events.CHAT_CHANGED, loadChat),
+    eventMakeFirst(tavern_events.MORE_MESSAGES_LOADED, () => trackLedgerChat(getHostSillyTavernContext())),
+    eventMakeFirst('chatLoaded', loadChat),
+  ];
+
+  loadChat();
+
   return () => {
     started.stop();
     ended.stop();
     writing.stop();
-    renderedListeners.forEach(listener => listener.stop());
-    chatChanged.stop();
-    pending.length = 0;
+    listeners.forEach(listener => listener.stop());
+    loadRevision++;
+    trackLedgerChat(undefined);
   };
 }

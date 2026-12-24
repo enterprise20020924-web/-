@@ -1,5 +1,15 @@
-import { resolveRelationshipAvatarUrl } from '../../../../assets/relationship-avatar';
+import {
+  getQAvatarAssetUrls,
+  getRelationshipAvatarUrl,
+  isChibiAvatarUrl,
+  resolveRelationshipAvatarUrl,
+  resolveTuotuoChibiUrl,
+  resolveTuotuoChibiUrls,
+} from '../../../../assets/relationship-avatar';
 import { resolveRegisteredCanonicalCharacterName } from '../../../../engine/character-name-registry';
+import { resolveIdentityPortraitProfile } from '../../../../identity/presentation';
+
+export { isChibiAvatarUrl };
 
 export type BackstreetAvatarMode = 'chibi' | 'normal';
 
@@ -40,6 +50,7 @@ const Q_AVATAR_NAMES = new Set([
   '墨柒',
   '夏洛特',
   '天宫院抚子',
+  '威玛西娜',
   '女主',
   '如月诗乃',
   '娜塔莎斯迈尔',
@@ -77,6 +88,7 @@ const Q_AVATAR_NAMES = new Set([
   '白川千夏',
   '白石响子',
   '神崎凛',
+  '竹取赫映',
   '米莉',
   '索亚伊万诺娃',
   '索菲亚',
@@ -128,8 +140,8 @@ function normalizeName(name: string): string {
 }
 
 export function getAvatarResourceName(name: string): string {
-  // 敌人库用下划线区分战斗阶段/形态，头像目录只按角色本名存放。
-  return normalizeName(name).replace(/_[^_]+$/u, '');
+  // 敌人库用下划线区分战斗阶段/形态，头像目录按角色本名存放且不带间隔号。
+  return normalizeName(name).replace(/[·・]/g, '').replace(/_[^_]+$/u, '');
 }
 
 export function normalizeBackstreetAvatarMode(value: unknown): BackstreetAvatarMode {
@@ -146,20 +158,88 @@ export function getNormalAvatarUrl(fullName: string): string {
 export function getChibiAvatarName(fullName: string): string | null {
   const name = getAvatarResourceName(fullName);
   if (!name) return null;
-  if (resolveRegisteredCanonicalCharacterName(name) === '橘美玲') return '橘美玲';
+  const canonicalName = resolveRegisteredCanonicalCharacterName(name);
+  if (resolveTuotuoChibiUrl(canonicalName)) return canonicalName;
+  if (resolveTuotuoChibiUrl(name)) return name;
 
   const candidates = [name, `${name}_1`, `${name}1`, name.replace(/\s+/g, '')];
   return candidates.find(candidate => Q_AVATAR_NAMES.has(candidate)) || null;
 }
 
-export function getChibiAvatarUrl(chibiName: string): string {
-  const galleryUrl = ['橘美玲', '神崎凛', '上杉亚衣'].includes(chibiName) ? resolveRelationshipAvatarUrl(chibiName) : null;
-  return galleryUrl ?? `https://img.vinsimage.org/性斗学园/Q版头像/${encodeURIComponent(chibiName)}.png`;
+export function getChibiAvatarUrls(chibiName: string): string[] {
+  const urls: string[] = [];
+  const pushUnique = (url: string | null | undefined) => {
+    const trimmed = String(url || '').trim();
+    if (trimmed && !urls.includes(trimmed)) urls.push(trimmed);
+  };
+
+  for (const url of resolveTuotuoChibiUrls(chibiName)) {
+    pushUnique(url);
+  }
+
+  const normalized = getAvatarResourceName(chibiName);
+  const legacyCandidates = [chibiName, normalized, `${normalized}_1`, `${normalized}1`, normalized.replace(/\s+/g, '')];
+  const legacyName = legacyCandidates.find(candidate => Q_AVATAR_NAMES.has(candidate));
+  if (legacyName) {
+    pushUnique(`https://img.vinsimage.org/性斗学园/Q版头像/${encodeURIComponent(legacyName)}.png`);
+  } else if (urls.length === 0 && chibiName) {
+    pushUnique(`https://img.vinsimage.org/性斗学园/Q版头像/${encodeURIComponent(chibiName)}.png`);
+  }
+
+  return urls;
 }
 
-export function getDefaultPlayerAvatarUrl(gender: unknown): string {
-  const avatarName = String(gender || '').trim() === '男' ? '男主' : '女主';
-  return getChibiAvatarUrl(avatarName);
+export function getChibiAvatarUrl(chibiName: string): string {
+  return (
+    getChibiAvatarUrls(chibiName)[0] ??
+    `https://img.vinsimage.org/性斗学园/Q版头像/${encodeURIComponent(chibiName)}.png`
+  );
+}
+
+export function getDefaultPlayerAvatarUrls(
+  gender: unknown,
+  playerName?: unknown,
+  identityId?: unknown,
+): string[] {
+  const urls: string[] = [];
+  const pushUnique = (url: string | null | undefined) => {
+    const trimmed = String(url || '').trim();
+    if (trimmed && !urls.includes(trimmed)) urls.push(trimmed);
+  };
+
+  const identity = String(identityId || '').trim();
+  if (identity) {
+    const profile = resolveIdentityPortraitProfile(identity);
+    if (profile?.displayName) {
+      for (const u of resolveTuotuoChibiUrls(profile.displayName)) pushUnique(u);
+    }
+    if (profile?.qAvatarUrl) pushUnique(profile.qAvatarUrl);
+    if (profile) {
+      pushUnique(getRelationshipAvatarUrl(profile));
+      if (profile.fileName) {
+        for (const u of getQAvatarAssetUrls(profile.fileName)) pushUnique(u);
+      }
+    }
+  }
+
+  const rawName = String(playerName || '').trim();
+  if (rawName) {
+    for (const u of resolveTuotuoChibiUrls(rawName)) pushUnique(u);
+    pushUnique(resolveRelationshipAvatarUrl(rawName));
+  }
+
+  const fallbackAvatarName = String(gender || '').trim() === '男' ? '男主' : '女主';
+  for (const u of getChibiAvatarUrls(fallbackAvatarName)) pushUnique(u);
+
+  return urls;
+}
+
+export function getDefaultPlayerAvatarUrl(
+  gender: unknown,
+  playerName?: unknown,
+  identityId?: unknown,
+): string {
+  return getDefaultPlayerAvatarUrls(gender, playerName, identityId)[0] || getChibiAvatarUrl('女主');
 }
 
 export function hasChibiAvatar(fullName: string): boolean {

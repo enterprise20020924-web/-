@@ -1,3 +1,6 @@
+import { normalizeCharacterDataName, resolveCharacterDataName } from '../character-name-runtime';
+import type { RelationshipContact, RelationshipSystemView } from '../mobile/relationship-runtime';
+import { getHostChatId, getHostSillyTavernContext } from '../state/host-context';
 import type { ChoiceOption } from '../types/content-renderer';
 
 const SEX_BATTLE_CHOICE_TEXT_PATTERN = /(?:性斗|发起性斗|进入性斗|开始性斗|进行性斗)/;
@@ -52,6 +55,40 @@ export interface JsonPatchAuditView {
   items: JsonPatchAuditItem[];
 }
 
+export function captureJsonPatchAuditFloor(messageId: number) {
+  const owner = getHostSillyTavernContext();
+  const chat = owner?.chat;
+  const chatId = getHostChatId(owner);
+  const message = chat?.[messageId];
+  const swipeId = message?.swipe_id ?? 0;
+  const swipe = message?.swipes?.[swipeId];
+
+  function isCurrent() {
+    const live = getHostSillyTavernContext();
+    return message !== undefined && live?.chat === chat && getHostChatId(live) === chatId &&
+      chat?.[messageId] === message && (message.swipe_id ?? 0) === swipeId && message.swipes?.[swipeId] === swipe;
+  }
+  return { messageId, swipeId, owner, isCurrent };
+}
+
+export function partitionRelationshipContacts(
+  { contacts, presentNames }: RelationshipSystemView,
+  createContact: (name: string, source: null) => RelationshipContact,
+) {
+  const keyOf = (name: string) => normalizeCharacterDataName(resolveCharacterDataName(name) ?? name);
+  const contactsByName = new Map<string, RelationshipContact>();
+  const presentNameKeys = presentNames.map(keyOf);
+  const presentKeys = new Set(presentNameKeys);
+  const known: RelationshipContact[] = [];
+  for (const contact of contacts) {
+    const key = keyOf(contact.name);
+    if (!contactsByName.has(key)) contactsByName.set(key, contact);
+    if (!presentKeys.has(key)) known.push(contact);
+  }
+  const present = presentNames.map((name, index) => contactsByName.get(presentNameKeys[index]) ?? createContact(name, null));
+  return { present, known };
+}
+
 export function partitionChoiceOptions(options: ChoiceOption[]): ChoiceOptionPartition {
   const regular: ChoiceOptionEntry[] = [];
   let sexBattle: ChoiceOptionEntry | null = null;
@@ -83,8 +120,18 @@ export function isSexBattleChoiceOption(option: ChoiceOption) {
   return option.label.trim().toUpperCase() === 'E' && SEX_BATTLE_CHOICE_TEXT_PATTERN.test(option.text);
 }
 
+let lastPatchBlock: string | null | undefined;
+let lastPatchPanel: JsonPatchPanelView | null = null;
+
 export function parseJsonPatchPanel(rawBlock: string | null | undefined): JsonPatchPanelView | null {
-  const rawText = rawBlock?.trim() ?? '';
+  if (rawBlock !== lastPatchBlock) {
+    lastPatchBlock = rawBlock;
+    lastPatchPanel = parsePatchBlock(rawBlock?.trim() ?? '');
+  }
+  return lastPatchPanel;
+}
+
+function parsePatchBlock(rawText: string): JsonPatchPanelView | null {
   if (rawText.length === 0) {
     return null;
   }
@@ -225,6 +272,7 @@ function formatJsonPatchOperationTitle(op: string, pathParts: string[], fallback
 
 function formatJsonPatchPathTrail(pathParts: string[], fallbackPath: string) {
   const usefulParts = pathParts.filter(part => part !== '-');
+  if (usefulParts[0] === 'stat_data' && usefulParts.length > 2) usefulParts.shift();
   if (usefulParts.length <= 1) {
     return usefulParts[0] ?? fallbackPath;
   }

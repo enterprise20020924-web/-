@@ -2,7 +2,8 @@ import type { RgbNameSpan } from '../engine/rgb-names';
 
 export type DialogueSegmentKind = 'user' | 'npc' | 'narration';
 export type DialogueSide = 'left' | 'right' | 'center';
-export type DialogueMood = 'neutral' | 'happy' | 'angry' | 'surprised';
+export const dialogueMoods = ['neutral', 'happy', 'angry', 'surprised', 'sad', 'shy', 'smug'] as const;
+export type DialogueMood = (typeof dialogueMoods)[number];
 export type DialogueMapKind = 'speech' | 'narration' | 'sfx' | 'action';
 export type DialogueSpeakerSource = 'fallback' | 'map' | 'tucao';
 export type DialogueSpeakerInferenceMode = 'normal' | 'conservative';
@@ -17,18 +18,13 @@ export interface DialogueMapEntry {
   speaker: string | null;
   focus: string | null;
   kind: DialogueMapKind;
+  mood?: DialogueMood;
 }
 
 export interface StoredDialogueMap {
   version: 1;
   sourceHash: string;
   entries: DialogueMapEntry[];
-}
-
-export interface DialogueSourceParagraphPart {
-  text: string;
-  rgbSpans?: RgbNameSpan[];
-  sourceIndex: number;
 }
 
 export interface DialogueSegment {
@@ -47,8 +43,6 @@ export interface DialogueSegment {
   moodConfidence: number;
   /** Zero-based blank-line-delimited source paragraph index before splitting; dialogue_map.p is sourceIndex + 1. */
   sourceIndex: number;
-  /** Original natural paragraphs retained when several narration segments share one compact GAL page. */
-  sourceParagraphParts?: DialogueSourceParagraphPart[];
 }
 
 export interface DialogueSource {
@@ -65,6 +59,7 @@ export interface DialogueSource {
 
 export interface DialogueSplitResult {
   segments: DialogueSegment[];
+  chatParagraphs: DialogueSegment[];
   sourceMessageId: string;
   sourceContentHash: string;
   knownCharacters: string[];

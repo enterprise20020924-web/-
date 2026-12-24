@@ -1,37 +1,33 @@
 // @no-production-source-map
-import { teleportStyle } from '@util/script';
+// @allow-async-chunks
+import { shallowReactive } from 'vue';
 import RootApp from './RootApp.vue';
-import { bindForkImageCache, disposeForkImagePreloader } from './assets/image-preload-runtime';
+import {
+  bindForkImageCache,
+  disposeForkImagePreloader,
+  ensureForkImageManifestReady,
+} from './assets/image-preload-runtime';
 import { installFloatingPhone, isPhoneGeneration } from './phone/runtime';
-import { installExperienceMaintenance } from './progression/maintenance-installer';
+import { installFullscreenWorkspace, type FullscreenWorkspaceHandle } from './fullscreen/fullscreen-host';
+import { readNarrativeFullscreenPreference, subscribeNarrativeFullscreenPreference } from './fullscreen/fullscreen-mode';
 import { installProgressionCleanup } from './progression/retention';
 import { installBankRuntime } from './bank/runtime';
+import { installAllowanceRuntime } from './money/allowance-runtime';
 import { installMoneyRuntime } from './money/runtime';
 import { installAmamiStateRuntime } from './state/runtime';
-import { readPlayerIdentityId } from './identity/selection';
-import {
-  destroyAllOpeningRenderers,
-  destroyOpeningRenderer,
-  pruneOpeningRenderers,
-  renderOpeningMessage,
-} from './opening/opening-renderer';
+import { readPlayerIdentityId, resolvePlayerIdentityId } from './identity/selection';
 import { isOpeningMessageText, mutationTouchesOpeningSlot } from './opening/opening-slot';
 import {
   clearInlineCombats,
   discardInlineCombat,
   getInlineCombatMessageIds,
-  isCombatNarrationInProgress,
   pruneInlineCombats,
+  reconcileInlineCombatIndices,
   refreshInlineCombatPlayers,
 } from './battle/inline-session';
-import {
-  destroyAllBattleRenderers,
-  destroyBattleRenderer,
-  mutationTouchesBattleSlot,
-  pruneBattleRenderers,
-  renderBattleMessage,
-} from './battle/battle-renderer';
-import { resolveHostDeviceMode } from './device-mode';
+import { mutationTouchesBattleSlot } from './battle/battle-slot';
+import { disposeStyleSync, registerIframeStyleTarget } from './engine/style-sync';
+import { resolveHostDeviceMode, subscribeDeviceModeChanges, type DeviceMode } from './device-mode';
 import { RGB_ROLE_OUTPUT_CONTRACT } from './engine/rgb-names';
 import {
   DIALOGUE_MAP_DATA_KEY,
@@ -41,9 +37,18 @@ import {
   createStoredDialogueMap,
   extractDialogueMapFromMessage,
   getCurrentSwipeVariableValue,
+  hashDialogueMapSource,
   isDialogueMapCompleteForSource,
   readStoredDialogueMap,
 } from './engine/dialogue-map';
+import {
+  createDialogueMigrationBatch,
+  persistDialogueMapToMessageExtra,
+  readArchivedDialogueMap,
+  readMessageDialogueMapFromExtra,
+  unpackDialogueMap,
+} from './engine/dialogue-map-store';
+import { batchHostSaves, getHostSillyTavernContext, readHostChat } from './state/host-context';
 import {
   extractChoiceAnalysis,
   extractChoiceOptions,
@@ -85,7 +90,6 @@ import {
   placeRendererHostInContentSlot,
   removeRendererHosts,
   restoreHiddenContent,
-  scheduleRendererHostHeightSync,
   setHiddenContentVisibleForRenderer,
   setRendererHostMinimized,
 } from './engine/renderer-host';
@@ -94,6 +98,7 @@ import {
   SECOND_USER_STORY_LEGACY_PROMPT_IDS,
   SECOND_USER_STORY_SOURCE_MESSAGE_ID,
   buildSecondUserStoryInput,
+  isBattleLogStoryMessage,
   resolveSecondUserStoryGenerationMessage,
   usesSecondUserStoryInput,
 } from './engine/second-user-story-prompt';
@@ -105,8 +110,9 @@ import './baipo-narrative-embed.css';
 const VARIABLE_REFRESH_POLL_INTERVAL_MS = 1500;
 const MAX_RENDERED_AI_MESSAGE_COUNT = 3;
 const AI_MESSAGE_SELECTOR = ".mes[is_user='false'][is_system='false']";
+let inlineLayoutMode = resolveHostDeviceMode(window);
 function resolveRendererLayoutMode() {
-  return resolveHostDeviceMode(window);
+  return readNarrativeFullscreenPreference(window) ? inlineLayoutMode : resolveHostDeviceMode(window);
 }
 
 function errorCatched<T extends unknown[], U>(fn: (...args: T) => U): (...args: T) => U | undefined {
@@ -125,18 +131,126 @@ function errorCatched<T extends unknown[], U>(fn: (...args: T) => U): (...args: 
 }
 
 const states = new Map<number, RendererState>();
+const openingEligibilityCache = new Map<number, { raw: string; isOpening: boolean }>();
+const fullscreenNarrativeCache = new Map<number, { raw: string; swipeId: number; eligible: boolean }>();
 const dialogueMapMemoryCache = new Map<number, ReturnType<typeof createStoredDialogueMap>>();
+const dialogueMapArchivePending = new Set<string>();
 const preparedMessageCache = new Map<
   number,
   { source: string; swipeId: number; value: ReturnType<typeof prepareRendererMessage> }
 >();
-const pendingObservedMessageIds = new Set<number>();
+interface FloorSnapshot {
+  elements: Map<number, HTMLElement>;
+  recent: Set<number>;
+  allowed: Set<number>;
+}
+let floorSnapshot: FloorSnapshot | undefined;
+let renderQueue: ReturnType<typeof createRenderQueue>;
+let chatRevision = 0;
+const pendingDialogueMigrations = new Set<number>();
+let dialogueMigrationTimer: number | undefined;
+let progressionCleanup: ReturnType<typeof installProgressionCleanup>;
+const postVariableRevisionTimers = new Map<string, number[]>();
 const stopList: Array<() => void> = [];
 let hasStopped = false;
 let generationStartIndex: number | null = null;
 let rendererChatId = SillyTavern.getCurrentChatId();
 let chatObserver: MutationObserver | null = null;
 let dialogueMapPromptInjection: { uninject: () => void } | null = null;
+let fullscreenWorkspace: FullscreenWorkspaceHandle | null = null;
+let refreshTimer: number | undefined;
+
+function clearPostVariableRevisionTimers(key?: string) {
+  if (key !== undefined) {
+    const timers = postVariableRevisionTimers.get(key);
+    if (timers !== undefined) {
+      timers.forEach(timerId => window.clearTimeout(timerId));
+      postVariableRevisionTimers.delete(key);
+    }
+    return;
+  }
+  postVariableRevisionTimers.forEach(timers => timers.forEach(timerId => window.clearTimeout(timerId)));
+  postVariableRevisionTimers.clear();
+}
+
+type OpeningRendererModule = typeof import('./opening/opening-renderer');
+type BattleRendererModule = typeof import('./battle/battle-renderer');
+let openingRendererModule: OpeningRendererModule | null = null;
+let openingRendererPromise: Promise<OpeningRendererModule> | null = null;
+let battleRendererModule: BattleRendererModule | null = null;
+let battleRendererPromise: Promise<BattleRendererModule> | null = null;
+
+function loadOpeningRendererModule(): Promise<OpeningRendererModule> {
+  if (openingRendererModule) return Promise.resolve(openingRendererModule);
+  openingRendererPromise ??= import(/* webpackChunkName: "opening-renderer" */ './opening/opening-renderer').then(
+    mod => {
+      openingRendererModule = mod;
+      return mod;
+    },
+    error => {
+      openingRendererPromise = null;
+      throw error;
+    },
+  );
+  return openingRendererPromise;
+}
+
+function loadBattleRendererModule(): Promise<BattleRendererModule> {
+  if (battleRendererModule) return Promise.resolve(battleRendererModule);
+  battleRendererPromise ??= import(/* webpackChunkName: "battle-renderer" */ './battle/battle-renderer').then(
+    mod => {
+      battleRendererModule = mod;
+      return mod;
+    },
+    error => {
+      battleRendererPromise = null;
+      throw error;
+    },
+  );
+  return battleRendererPromise;
+}
+
+function destroyOpeningRenderer(messageId: number) {
+  openingRendererModule?.destroyOpeningRenderer(messageId);
+}
+function destroyAllOpeningRenderers() {
+  openingRendererModule?.destroyAllOpeningRenderers();
+}
+function pruneOpeningRenderers(allowedMessageIds: Set<number>) {
+  openingRendererModule?.pruneOpeningRenderers(allowedMessageIds);
+}
+function renderOpeningMessage(messageId: number, mesText: HTMLElement, source: string, swipeId: number) {
+  if (openingRendererModule) {
+    openingRendererModule.renderOpeningMessage(messageId, mesText, source, swipeId);
+    return;
+  }
+  void loadOpeningRendererModule()
+    .then(mod => {
+      if (!hasStopped && mesText.isConnected) mod.renderOpeningMessage(messageId, mesText, source, swipeId);
+    })
+    .catch(error => console.error('[content-chat-renderer] failed to load opening renderer', error));
+}
+
+function destroyBattleRenderer(messageId: number) {
+  battleRendererModule?.destroyBattleRenderer(messageId);
+}
+function destroyAllBattleRenderers() {
+  battleRendererModule?.destroyAllBattleRenderers();
+}
+function pruneBattleRenderers(allowedMessageIds: Set<number>) {
+  battleRendererModule?.pruneBattleRenderers(allowedMessageIds);
+}
+function renderBattleMessage(messageId: number, mesText: HTMLElement, source: string, swipeId: number) {
+  if (battleRendererModule) {
+    battleRendererModule.renderBattleMessage(messageId, mesText, source, swipeId);
+    return;
+  }
+  void loadBattleRendererModule()
+    .then(mod => {
+      if (!hasStopped && mesText.isConnected) mod.renderBattleMessage(messageId, mesText, source, swipeId);
+    })
+    .catch(error => console.error('[content-chat-renderer] failed to load battle renderer', error));
+}
 
 type LegacyStoryPromptHost = typeof globalThis & {
   __bpSecondUserStoryPromptRuntimeV1?: { injection: { uninject: () => void } };
@@ -263,9 +377,7 @@ function updateRendererStateData(
     state.data.during_streaming = duringStreaming;
   }
 
-  if (!areDialogueMapsEqual(state.data.dialogue_map, dialogueMap)) {
-    state.data.dialogue_map = dialogueMap;
-  }
+  state.data.dialogue_map = dialogueMap;
 }
 
 function bumpRendererVariableRevision(messageId?: number) {
@@ -276,52 +388,119 @@ function bumpRendererVariableRevision(messageId?: number) {
 
     state.data.variable_revision += 1;
   });
+  fullscreenWorkspace?.bumpVariableRevision(messageId);
 }
 
 function setVariableRefreshNeededForRenderer(messageId: number, needed: boolean) {
   const state = states.get(messageId);
   if (state !== undefined && state.data.variable_refresh_needed !== needed) {
     state.data.variable_refresh_needed = needed;
+    syncVariableRefreshTimer();
   }
 }
 
-const scheduleVariableRevisionBump = _.debounce((messageId?: number) => {
-  if (hasStopped) {
+function syncVariableRefreshTimer() {
+  const latest = states.get(SillyTavern.chat.length - 1);
+  if (hasStopped || generationStartIndex !== null || !latest?.data.variable_refresh_needed ||
+      latest.host.ownerDocument.hidden) {
+    if (refreshTimer !== undefined) window.clearInterval(refreshTimer);
+    refreshTimer = undefined;
     return;
   }
-
-  bumpRendererVariableRevision(messageId);
-}, 80);
-
-function schedulePostVariableRevisionBump(messageId?: number) {
-  [0, 250, 900].forEach(delay => {
-    window.setTimeout(() => {
-      if (hasStopped) return;
-      scheduleVariableRevisionBump(messageId);
-      refreshInlineCombatPlayers(messageId);
-    }, delay);
-  });
+  refreshTimer ??= window.setInterval(() => {
+    const id = SillyTavern.chat.length - 1;
+    if (states.get(id)?.data.variable_refresh_needed) scheduleVariableRevisionBump(id);
+    else syncVariableRefreshTimer();
+  }, VARIABLE_REFRESH_POLL_INTERVAL_MS);
 }
 
-function destroyAllInvalid() {
-  pruneInlineCombats();
-  const allowedMessageIds = createLatestRenderableAiMessageIdSet();
-  pruneBattleRenderers(allowedMessageIds);
-  pruneOpeningRenderers(allowedMessageIds);
-  const minMessageId = Number($('#chat > .mes').first().attr('mesid'));
-  states.forEach((_state, messageId) => {
-    if (!_.inRange(messageId, minMessageId, SillyTavern.chat.length)) {
-      destroyState(messageId);
+function scheduleVariableRevisionBump(messageId?: number) {
+  renderQueue.variables(messageId);
+}
+
+const lastVariableFingerprints = new Map<number, string>();
+
+function readVariableFingerprint(messageId: number): string {
+  try {
+    const row = SillyTavern.chat[messageId];
+    const readVariables = getVariablesRuntime();
+    const vars = row?.variables?.[row.swipe_id ?? 0] ??
+      (typeof readVariables === 'function' ? readVariables({ type: 'message', message_id: messageId }) : null);
+    const stat = vars?.stat_data;
+    if (!stat || typeof stat !== 'object') return '';
+    const base = stat.角色基础;
+    const identity = Array.isArray(base?.身份) ? base.身份[0] : base?.身份;
+    const time = stat.时间系统;
+    const rel = stat.关系系统;
+    return JSON.stringify([
+      base?._姓名,
+      base?.姓名,
+      base?.性别,
+      base?.身份,
+      base?._等级,
+      base?.等级,
+      time?.日期,
+      time?.时间,
+      time?.当前地点,
+      stat.位置系统?.地点名称,
+      stat.地点,
+      stat.当前地点,
+      stat.物品系统?._天海信用点,
+      rel ? Object.keys(rel).length : 0,
+      resolvePlayerIdentityId(vars!, String(identity ?? '').trim() || !readVariables ? {} : readVariables({ type: 'chat' })),
+    ]);
+  } catch {
+    return String(Date.now());
+  }
+}
+
+function bumpIfVariablesChanged(messageId?: number) {
+  let anyChanged = false;
+  states.forEach((_state, stateMessageId) => {
+    if (messageId !== undefined && stateMessageId !== messageId) return;
+    const nextFp = readVariableFingerprint(stateMessageId);
+    if (lastVariableFingerprints.get(stateMessageId) !== nextFp) {
+      lastVariableFingerprints.set(stateMessageId, nextFp);
+      scheduleVariableRevisionBump(stateMessageId);
+      anyChanged = true;
     }
   });
+  return anyChanged;
+}
+
+function schedulePostVariableRevisionBump(messageId?: number) {
+  const key = messageId === undefined ? 'all' : String(messageId);
+  clearPostVariableRevisionTimers(key);
+  const timers = [0, 250, 900].map((delay, idx) =>
+    window.setTimeout(() => {
+      if (idx === 2) postVariableRevisionTimers.delete(key);
+      if (hasStopped) return;
+      if (idx === 0) {
+        states.forEach((_state, id) => {
+          if (messageId === undefined || id === messageId) {
+            lastVariableFingerprints.set(id, readVariableFingerprint(id));
+          }
+        });
+        scheduleVariableRevisionBump(messageId);
+        refreshInlineCombatPlayers(messageId);
+      } else if (bumpIfVariablesChanged(messageId)) {
+        refreshInlineCombatPlayers(messageId);
+      }
+    }, delay),
+  );
+  postVariableRevisionTimers.set(key, timers);
 }
 
 function isMessageEditing($messageElement: JQuery<HTMLElement>) {
   return $messageElement.find('#curEditTextarea').length > 0;
 }
 
-function prepareRendererMessage(messageId: number, message: string, chatMessage: ChatMessage | undefined) {
-  const structureMessage = stripCotBlocksForStructure(message);
+function prepareRendererMessage(
+  messageId: number,
+  message: string,
+  chatMessage: ChatMessage | undefined,
+  structureMessage = stripCotBlocksForStructure(message),
+) {
   const extractedDialogueMap = extractDialogueMapFromMessage(structureMessage);
   const cleanedMessage = extractedDialogueMap.cleanedMessage;
   const sourceText = getMessageDialogueMapSourceText(cleanedMessage);
@@ -331,76 +510,115 @@ function prepareRendererMessage(messageId: number, message: string, chatMessage:
     extractedDialogueMap.found && extractedDialogueMap.entries.length > 0
       ? createStoredDialogueMap(extractedDialogueMap.entries, sourceText)
       : null;
+
+  const hostChatMessage = readHostChat()?.[messageId] ?? SillyTavern.chat?.[messageId];
+  const swipeId = hostChatMessage?.swipe_id ?? 0;
+  const extraDialogueMapValue = unpackDialogueMap(
+    readMessageDialogueMapFromExtra(hostChatMessage, swipeId) ?? readMessageDialogueMapFromExtra(chatMessage, swipeId),
+  );
   const helperDialogueMapValue = chatMessage?.data?.[DIALOGUE_MAP_DATA_KEY];
   const helperSwipeDialogueMapValue = getCurrentSwipeVariableValue(chatMessage, DIALOGUE_MAP_DATA_KEY);
-  const swipeDialogueMapValue = getCurrentSwipeVariableValue(SillyTavern.chat?.[messageId], DIALOGUE_MAP_DATA_KEY);
-  const mergedMessageDialogueMapValue = getMessageVariableValue(messageId, DIALOGUE_MAP_DATA_KEY);
+  const swipeDialogueMapValue = getCurrentSwipeVariableValue(hostChatMessage, DIALOGUE_MAP_DATA_KEY);
+  const mergedMessageDialogueMapValue = hostChatMessage?.variables === undefined
+    ? getMessageVariableValue(messageId, DIALOGUE_MAP_DATA_KEY) : undefined;
+  const hasLegacyVariableMap =
+    helperDialogueMapValue !== undefined ||
+    helperSwipeDialogueMapValue !== undefined ||
+    swipeDialogueMapValue !== undefined ||
+    mergedMessageDialogueMapValue !== undefined;
+
   const storedDialogueMap =
-    readStoredDialogueMap(helperSwipeDialogueMapValue, sourceText, true) ??
-    readStoredDialogueMap(swipeDialogueMapValue, sourceText, true) ??
-    readStoredDialogueMap(mergedMessageDialogueMapValue, sourceText, true) ??
-    readStoredDialogueMap(helperDialogueMapValue, sourceText, true) ??
-    readStoredDialogueMap(dialogueMapMemoryCache.get(messageId), sourceText);
+    readStoredDialogueMap(extraDialogueMapValue, sourceText, true) ??
+    readStoredDialogueMap(dialogueMapMemoryCache.get(messageId), sourceText) ??
+    readStoredDialogueMap(unpackDialogueMap(helperSwipeDialogueMapValue), sourceText, true) ??
+    readStoredDialogueMap(unpackDialogueMap(swipeDialogueMapValue), sourceText, true) ??
+    readStoredDialogueMap(unpackDialogueMap(mergedMessageDialogueMapValue), sourceText, true) ??
+    readStoredDialogueMap(unpackDialogueMap(helperDialogueMapValue), sourceText, true);
+
   const normalizedStoredDialogueMap =
     storedDialogueMap === null ? null : createStoredDialogueMap(storedDialogueMap.entries, sourceText);
+  if (normalizedStoredDialogueMap !== null) {
+    dialogueMapMemoryCache.set(messageId, normalizedStoredDialogueMap);
+  } else if (!extractedDialogueMap.found && sourceText.length > 0) {
+    const sourceHash = hashDialogueMapSource(sourceText);
+    const pendingKey = `${messageId}:${swipeId}:${sourceHash}`;
+    if (!dialogueMapArchivePending.has(pendingKey)) {
+      dialogueMapArchivePending.add(pendingKey);
+      const revision = chatRevision;
+      const raw = hostChatMessage?.mes;
+      void readArchivedDialogueMap(sourceHash)
+        .then(archived => {
+          const valid = archived ? readStoredDialogueMap(archived, sourceText, true) : null;
+          if (!valid || hasStopped || revision !== chatRevision) return;
+          const live = readHostChat()?.[messageId] ?? SillyTavern.chat?.[messageId];
+          if (live !== hostChatMessage || live?.mes !== raw || (live?.swipe_id ?? 0) !== swipeId) {
+            dialogueMapArchivePending.delete(pendingKey);
+            return;
+          }
+          dialogueMapMemoryCache.set(messageId, createStoredDialogueMap(valid.entries, sourceText));
+          preparedMessageCache.delete(messageId);
+          queueObservedMessageRender(messageId);
+        })
+        .catch(error => console.warn('[台词归档] 读取失败', error))
+        .finally(() => {
+          if (revision === chatRevision) dialogueMapArchivePending.delete(pendingKey);
+        });
+    }
+  }
+
   const renderStoredDialogueMap =
     normalizedStoredDialogueMap === null
       ? []
       : calibrateDialogueMapEntriesForSource(normalizedStoredDialogueMap.entries, sourceText);
-  if (normalizedStoredDialogueMap !== null) {
-    dialogueMapMemoryCache.set(messageId, normalizedStoredDialogueMap);
-  }
   const dialogueMap = extractedDialogueMap.found ? renderExtractedDialogueMap : renderStoredDialogueMap;
   if (extractedDialogueMap.found && !hasCompleteExtractedDialogueMap) {
     console.warn(
       `[content-chat-renderer] incomplete dialogue_map for message ${messageId}; available P entries retained`,
     );
   }
-  if (
-    !extractedDialogueMap.found &&
-    storedDialogueMap === null &&
-    (helperDialogueMapValue !== undefined ||
-      helperSwipeDialogueMapValue !== undefined ||
-      swipeDialogueMapValue !== undefined ||
-      mergedMessageDialogueMapValue !== undefined)
-  ) {
+  if (!extractedDialogueMap.found && storedDialogueMap === null && (extraDialogueMapValue !== null || hasLegacyVariableMap)) {
     console.warn(`[content-chat-renderer] cached dialogue_map rejected for message ${messageId}`);
   }
-  const shouldCacheExtractedMap =
-    chatMessage !== undefined &&
-    extractedStoredMap !== null &&
-    (storedDialogueMap === null || !areDialogueMapsEqual(storedDialogueMap.entries, extractedStoredMap.entries));
-  const messageWithoutDialogueMap = extractedDialogueMap.found ? removeDialogueMapOutsideCot(message) : message;
-  if (
-    chatMessage !== undefined &&
+
+  const messageWithoutDialogueMap = extractedDialogueMap.found ? removeDialogueMapOutsideCot(message) : undefined;
+  const shouldPersistExtracted =
+    (hostChatMessage !== undefined || chatMessage !== undefined) &&
     extractedDialogueMap.found &&
-    (shouldCacheExtractedMap || messageWithoutDialogueMap !== message)
-  ) {
-    if (extractedStoredMap !== null) {
-      dialogueMapMemoryCache.set(messageId, extractedStoredMap);
+    (extractedStoredMap !== null || messageWithoutDialogueMap !== message);
+  const shouldMigrateLegacyToExtra =
+    !extractedDialogueMap.found &&
+    hasLegacyVariableMap &&
+    normalizedStoredDialogueMap !== null &&
+    extraDialogueMapValue === null;
+
+  if (shouldPersistExtracted || shouldMigrateLegacyToExtra) {
+    const mapToSave = shouldPersistExtracted ? extractedStoredMap : normalizedStoredDialogueMap;
+    if (mapToSave !== null) {
+      dialogueMapMemoryCache.set(messageId, mapToSave);
     }
-    const nextData =
-      extractedStoredMap === null
-        ? chatMessage.data
-        : {
-            ...(chatMessage.data ?? {}),
-            [DIALOGUE_MAP_DATA_KEY]: extractedStoredMap,
-          };
-    const setMessages = getSetChatMessagesRuntime();
-    if (typeof setMessages === 'function') {
-      // Save the speaker map and clean the message together; history sent to the model needs only the prose.
-      void setMessages([{ message_id: messageId, message: messageWithoutDialogueMap, data: nextData }], {
-        refresh: 'none',
-      }).catch(error => {
-        console.warn('[content-chat-renderer] failed to cache dialogue_map extraction', error);
-      });
+    // 写入 message.extra（绝不触碰 message.variables），避免与 MVU / 账本写盘产生覆盖竞态。
+    const savedDirectly = persistDialogueMapToMessageExtra(
+      messageId,
+      mapToSave,
+      messageWithoutDialogueMap,
+      swipeId,
+    );
+    if (!savedDirectly && messageWithoutDialogueMap !== undefined && messageWithoutDialogueMap !== message) {
+      const setMessages = getSetChatMessagesRuntime();
+      if (typeof setMessages === 'function') {
+        // 隔离测试环境无宿主 chat 时仅更新正文文本，不传 data 以保护楼层变量。
+        void setMessages([{ message_id: messageId, message: messageWithoutDialogueMap }], {
+          refresh: 'none',
+        }).catch(error => {
+          console.warn('[content-chat-renderer] failed to strip dialogue_map tags', error);
+        });
+      }
     }
   }
 
   const extractedContent = extractContent(cleanedMessage);
 
   return {
-    message,
     content:
       extractedContent === null ? null : stripGeneratedParagraphLabels(stripNarrativeDisplayBlocks(extractedContent)),
     thinkingContent: extractThinkingContent(message),
@@ -412,14 +630,18 @@ function prepareRendererMessage(messageId: number, message: string, chatMessage:
   };
 }
 
-function readPreparedRendererMessage(messageId: number) {
-  const chatMessage = getChatMessages(messageId)[0];
-  const source = chatMessage?.message ?? '';
-  const swipeId = SillyTavern.chat[messageId]?.swipe_id ?? 0;
+function readPreparedRendererMessage(messageId: number, chatMessage?: ChatMessage, structure?: string) {
+  pendingDialogueMigrations.delete(messageId);
+  const row = SillyTavern.chat[messageId];
+  if (row?.mes == null) chatMessage ??= getChatMessages(messageId)[0];
+  const source = row?.mes ?? chatMessage?.message ?? '';
+  const swipeId = row?.swipe_id ?? 0;
   const cached = preparedMessageCache.get(messageId);
   if (cached?.source === source && cached.swipeId === swipeId) return cached.value;
-  const value = prepareRendererMessage(messageId, source, chatMessage);
-  preparedMessageCache.set(messageId, { source, swipeId, value });
+  const value = prepareRendererMessage(messageId, source, chatMessage, structure);
+  const displayed = states.get(messageId)?.data.dialogue_map;
+  if (displayed && areDialogueMapsEqual(displayed, value.dialogueMap)) value.dialogueMap = displayed;
+  preparedMessageCache.set(messageId, { source: row?.mes ?? source, swipeId, value });
   return value;
 }
 
@@ -428,7 +650,6 @@ function isFightMessageText(message: string) {
 }
 
 function isFightGenerationContext() {
-  if (isCombatNarrationInProgress()) return true;
   const latestMessage = getChatMessagesRuntime()?.(-1)[0]?.message ?? '';
   return isFightMessageText(latestMessage);
 }
@@ -479,26 +700,45 @@ function clearLegacySecondUserStoryPrompts() {
   getUninjectPromptsRuntime()?.([...SECOND_USER_STORY_LEGACY_PROMPT_IDS]);
 }
 
-async function appendSecondUserStoryInput(sourceUserMessage: { message_id: number; message?: string }) {
+async function appendSecondUserStoryInput(sourceUserMessage: {
+  message_id: number;
+  message?: string;
+  extra?: Record<string, unknown>;
+}) {
   const messageId = sourceUserMessage.message_id;
+  if (isBattleLogStoryMessage(sourceUserMessage) || isBattleLogStoryMessage(SillyTavern.chat[messageId])) return;
   const identityId = readPlayerIdentityId(messageId);
   if (!usesSecondUserStoryInput(identityId)) return;
-  const message = buildSecondUserStoryInput(
+  const chatId = SillyTavern.getCurrentChatId();
+  const originalText = SillyTavern.chat[messageId]?.mes;
+  const message = await buildSecondUserStoryInput(
     sourceUserMessage.message ?? '',
     readCanonicalUserVariableName(messageId, 0),
     identityId,
   );
   if (message === null) return;
+  if (SillyTavern.getCurrentChatId() !== chatId || SillyTavern.chat[messageId]?.mes !== originalText) return;
   const setMessages = getSetChatMessagesRuntime();
   if (typeof setMessages !== 'function') return;
   await setMessages([{ message_id: messageId, message }], { refresh: 'affected' });
 }
 
 function syncSecondUserStoryInputForChat() {
-  const sourceUserMessage = getChatHistoryForSecondUserStoryInput().find(
-    message =>
-      message.message_id === SECOND_USER_STORY_SOURCE_MESSAGE_ID && message.role === 'user' && !message.is_hidden,
-  );
+  const getMessages = getChatMessagesRuntime();
+  if (typeof getMessages !== 'function') return;
+  let sourceUserMessage: ChatMessage | undefined;
+  try {
+    const candidates = getMessages(SECOND_USER_STORY_SOURCE_MESSAGE_ID, { hide_state: 'all' }) as ChatMessage[];
+    sourceUserMessage = candidates.find(
+      message =>
+        message.message_id === SECOND_USER_STORY_SOURCE_MESSAGE_ID &&
+        message.role === 'user' &&
+        !message.is_hidden &&
+        !isBattleLogStoryMessage(message),
+    );
+  } catch {
+    return;
+  }
   if (sourceUserMessage) {
     void appendSecondUserStoryInput(sourceUserMessage).catch(error => {
       console.warn('[content-chat-renderer] failed to append the identity story to user input', error);
@@ -529,8 +769,13 @@ function syncSecondUserStoryInputForGeneration(type: string, dryRun: boolean) {
     .trim()
     .toLowerCase();
   if (dryRun || generationType === 'quiet' || generationType === 'impersonate' || isPhoneGeneration()) return;
+  const chat = SillyTavern.chat;
+  if (Array.isArray(chat) && chat.length > SECOND_USER_STORY_SOURCE_MESSAGE_ID + 2) {
+    const tail = chat[chat.length - 1];
+    if (tail && !tail.is_system) return;
+  }
   const sourceUserMessage = resolveSecondUserStoryGenerationMessage(getChatHistoryForSecondUserStoryInput());
-  if (sourceUserMessage) return appendSecondUserStoryInput(sourceUserMessage);
+  return sourceUserMessage ? appendSecondUserStoryInput(sourceUserMessage) : undefined;
 }
 
 function destroyEditedMessageStates() {
@@ -574,36 +819,39 @@ function getGeneratingMessageId(): number | null {
   return message.is_user || message.is_system ? null : messageId;
 }
 
-function getLatestRenderableAiMessageIds() {
-  const displayedIds = getAiMessageElements()
-    .map(getMessageIdFromAiElement)
-    .filter(messageId => !Number.isNaN(messageId));
-  const generatingMessageId = getGeneratingMessageId();
-  const recentCompletedIds = displayedIds
-    .filter(messageId => messageId !== generatingMessageId)
-    .slice(-MAX_RENDERED_AI_MESSAGE_COUNT);
-  if (generatingMessageId !== null && displayedIds.includes(generatingMessageId)) {
-    recentCompletedIds.push(generatingMessageId);
+const INLINE_DIALOGUE_MARKERS = /<(?:台词\d+\b|dialogue_map\b)|<\/(?:content|maintext)>\s*\[/i;
+
+function isOpeningFloor(messageId: number) {
+  const raw = SillyTavern.chat[messageId]?.mes ?? '';
+  const cached = openingEligibilityCache.get(messageId);
+  if (cached?.raw === raw) return cached.isOpening;
+  const isOpening = raw.includes('【【】】') && isOpeningMessageText(stripCotBlocksForStructure(raw));
+  openingEligibilityCache.set(messageId, { raw, isOpening });
+  if (!isOpening && INLINE_DIALOGUE_MARKERS.test(raw)) {
+    pendingDialogueMigrations.add(messageId);
   }
-  return [
-    ...new Set([
-      ...recentCompletedIds,
-      ...getInlineCombatMessageIds().filter(messageId => displayedIds.includes(messageId)),
-      // The admission form can live on floor zero; later replies must not discard an in-progress dossier.
-      ...displayedIds.filter(messageId =>
-        isOpeningMessageText(stripCotBlocksForStructure(SillyTavern.chat[messageId]?.mes ?? '')),
-      ),
-    ]),
-  ];
+  return isOpening;
 }
 
-function createLatestRenderableAiMessageIdSet() {
-  return new Set(getLatestRenderableAiMessageIds());
+function readFloorSnapshot(generatingId: number | null): FloorSnapshot {
+  const elements = new Map<number, HTMLElement>();
+  const completed: number[] = [];
+  for (const element of getAiMessageElements()) {
+    const id = getMessageIdFromAiElement(element);
+    if (!SillyTavern.chat[id]) continue;
+    elements.set(id, element);
+    if (id !== generatingId) completed.push(id);
+  }
+  const recent = new Set(completed.slice(-MAX_RENDERED_AI_MESSAGE_COUNT));
+  if (generatingId !== null && elements.has(generatingId)) recent.add(generatingId);
+  const allowed = new Set(recent);
+  for (const id of getInlineCombatMessageIds()) if (elements.has(id)) allowed.add(id);
+  for (const id of elements.keys()) if (id !== generatingId && isOpeningFloor(id)) allowed.add(id);
+  return { elements, recent, allowed };
 }
 
 function removeRendererForMessage(messageId: number) {
   preparedMessageCache.delete(messageId);
-  pendingObservedMessageIds.delete(messageId);
   destroyState(messageId);
   destroyBattleRenderer(messageId);
   destroyOpeningRenderer(messageId);
@@ -619,7 +867,7 @@ function removeRendererForMessage(messageId: number) {
   releaseScriptMessageDisplay(messageId);
 }
 
-function pruneRenderersToLatestAiMessages(allowedMessageIds = createLatestRenderableAiMessageIdSet()) {
+function pruneRenderersToLatestAiMessages(allowedMessageIds: Set<number>) {
   pruneBattleRenderers(allowedMessageIds);
   pruneOpeningRenderers(allowedMessageIds);
   states.forEach((_state, messageId) => {
@@ -628,18 +876,25 @@ function pruneRenderersToLatestAiMessages(allowedMessageIds = createLatestRender
     }
   });
 
-  getAiMessageElements().forEach(element => {
-    const messageId = getMessageIdFromAiElement(element);
-    if (!Number.isNaN(messageId) && !allowedMessageIds.has(messageId)) {
-      removeRendererForMessage(messageId);
-    }
-  });
+  const chatElement = $('#chat')[0];
+  if (chatElement !== undefined) {
+    const orphanIds = new Set<number>();
+    chatElement
+      .querySelectorAll<HTMLElement>('iframe[id^="baipo-content-renderer-"], [data-baipo-content-renderer-hidden]')
+      .forEach(node => {
+        const messageId = getMessageIdFromElement(getMessageElementFromNode(node));
+        if (!Number.isNaN(messageId) && !allowedMessageIds.has(messageId)) {
+          orphanIds.add(messageId);
+        }
+      });
+    orphanIds.forEach(removeRendererForMessage);
+  }
   pruneScriptMessageDisplays(allowedMessageIds);
 }
 
 function setOriginalContentVisibleForRenderer(messageId: number, visible: boolean) {
   const state = states.get(messageId);
-  if (state === undefined || !isNodeConnectedToItsDocument(state.mesText)) {
+  if (state === undefined || state.originalContentVisible === visible || !isNodeConnectedToItsDocument(state.mesText)) {
     return;
   }
 
@@ -648,23 +903,8 @@ function setOriginalContentVisibleForRenderer(messageId: number, visible: boolea
   setRendererHostMinimized(state, visible);
 }
 
-function renderOneMessage(messageId: number) {
-  if (hasStopped || !_.inRange(messageId, 0, SillyTavern.chat.length)) {
-    return;
-  }
-  // Only the reply ST is writing must wait through the tokens after </content>.
-  if (messageId === getGeneratingMessageId()) return;
-
-  const layoutMode = resolveRendererLayoutMode();
-
-  const allowedMessageIds = createLatestRenderableAiMessageIdSet();
-  if (!allowedMessageIds.has(messageId)) {
-    removeRendererForMessage(messageId);
-    return;
-  }
-  pruneRenderersToLatestAiMessages(allowedMessageIds);
-
-  const $messageElement = $(`.mes[mesid='${messageId}']`);
+function renderOneMessage(messageId: number, element: HTMLElement, layoutMode: DeviceMode) {
+  const $messageElement = $(element);
   const $mesText = $messageElement.find('.mes_text').first() as JQuery<HTMLElement>;
   const mesText = $mesText[0];
   const existingState = states.get(messageId);
@@ -681,17 +921,25 @@ function renderOneMessage(messageId: number) {
     return;
   }
 
-  const rawMessage = getChatMessages(messageId)[0]?.message ?? '';
+  const row = SillyTavern.chat[messageId];
+  const chatMessage = row?.mes == null ? getChatMessages(messageId)[0] : undefined;
+  const rawMessage = row?.mes ?? chatMessage?.message ?? '';
+  const swipeId = row?.swipe_id ?? 0;
+  const structure = stripCotBlocksForStructure(rawMessage);
+  // 先迁出行内标记，显示副本与宿主使用同一份正文，下一次生成时可保留当前阅读位置。
+  const migrated = mesText && INLINE_DIALOGUE_MARKERS.test(structure) && /<\/(?:content|maintext)\s*>/i.test(structure)
+    ? readPreparedRendererMessage(messageId, chatMessage, structure)
+    : undefined;
   if (mesText !== undefined) {
-    prepareScriptMessageDisplay(messageId, mesText, rawMessage, SillyTavern.chat[messageId]?.swipe_id ?? 0);
+    prepareScriptMessageDisplay(messageId, mesText, row?.mes ?? rawMessage, swipeId);
   }
-  if (mesText !== undefined && isOpeningMessageText(stripCotBlocksForStructure(rawMessage))) {
-    renderOpeningMessage(messageId, mesText, rawMessage, SillyTavern.chat[messageId]?.swipe_id ?? 0);
+  if (mesText !== undefined && isOpeningMessageText(structure)) {
+    renderOpeningMessage(messageId, mesText, rawMessage, swipeId);
   } else {
     destroyOpeningRenderer(messageId);
   }
-  if (mesText !== undefined && isFightMessageText(stripCotBlocksForStructure(rawMessage))) {
-    renderBattleMessage(messageId, mesText, rawMessage, SillyTavern.chat[messageId]?.swipe_id ?? 0);
+  if (mesText !== undefined && isFightMessageText(structure)) {
+    renderBattleMessage(messageId, mesText, rawMessage, swipeId);
   } else {
     destroyBattleRenderer(messageId);
   }
@@ -705,7 +953,7 @@ function renderOneMessage(messageId: number) {
     return;
   }
 
-  const preparedMessage = readPreparedRendererMessage(messageId);
+  const preparedMessage = migrated ?? readPreparedRendererMessage(messageId, chatMessage, structure);
   const content = preparedMessage.content;
   if (content === null) {
     destroyState(messageId);
@@ -718,10 +966,11 @@ function renderOneMessage(messageId: number) {
     if (isNodeConnectedToItsDocument(existingState.host) && mesText.contains(existingState.host)) {
       const shouldRefreshHiddenContent =
         existingState.mesText !== mesText || !hasHiddenContentForRenderer(messageId, mesText);
-      if (shouldRefreshHiddenContent && !hideDisplayedContentForRenderer(messageId, mesText)) return;
-      existingState.mesText = mesText;
-      setHiddenContentVisibleForRenderer(messageId, mesText, existingState.originalContentVisible);
-      scheduleRendererHostHeightSync(existingState);
+      if (shouldRefreshHiddenContent) {
+        if (!hideDisplayedContentForRenderer(messageId, mesText)) return;
+        existingState.mesText = mesText;
+        setHiddenContentVisibleForRenderer(messageId, mesText, existingState.originalContentVisible);
+      }
       updateRendererStateData(
         existingState,
         content,
@@ -745,7 +994,7 @@ function renderOneMessage(messageId: number) {
 
   const $host = createRendererHost(messageId, layoutMode);
 
-  const data = reactive<ContentRendererContext>({
+  const data = shallowReactive<ContentRendererContext>({
     layout_mode: layoutMode,
     message_id: messageId,
     content,
@@ -762,12 +1011,14 @@ function renderOneMessage(messageId: number) {
     set_variable_refresh_needed: needed => setVariableRefreshNeededForRenderer(messageId, needed),
   });
 
-  const app = createApp(RootApp).provide('content_renderer_context', data);
+  let styles: ReturnType<typeof registerIframeStyleTarget> | undefined;
+  const app = createApp(RootApp, { onReady: () => styles!.ready.then(scheduleBackgroundStartup) })
+    .provide('content_renderer_context', data);
   let stopImageBindings: (() => void) | undefined;
   $host.on('load', function (this: HTMLIFrameElement) {
     stopImageBindings = bindForkImageCache(this.contentWindow!);
     this.contentDocument!.documentElement.dataset.bpLayout = layoutMode;
-    teleportStyle(this.contentDocument!.head);
+    styles = registerIframeStyleTarget(this.contentDocument!.head, layoutMode);
     app.mount(this.contentDocument!.body);
     const state = states.get(messageId);
     if (state !== undefined) {
@@ -791,6 +1042,7 @@ function renderOneMessage(messageId: number) {
         window.cancelAnimationFrame(state.resizeFrame);
       }
       app.unmount();
+      styles?.release();
       stopImageBindings?.();
       if (state !== undefined && isNodeConnectedToItsDocument(state.mesText)) {
         restoreHiddenContent(messageId, state.mesText);
@@ -798,27 +1050,141 @@ function renderOneMessage(messageId: number) {
       if (isNodeConnectedToItsDocument($host[0])) {
         $host[0].remove();
       }
+      lastVariableFingerprints.delete(messageId);
       states.delete(messageId);
+      if (state?.data.variable_refresh_needed) syncVariableRefreshTimer();
     },
   });
   // Register the load handler and state before insertion can start loading the iframe.
   if (!placeRendererHostInContentSlot($host[0], mesText)) destroyState(messageId);
 }
 
-function renderAllMessages() {
-  if (hasStopped) {
-    return;
-  }
+function isFullscreenNarrativeFloor(messageId: number) {
+  const entry = SillyTavern.chat[messageId];
+  const cached = fullscreenNarrativeCache.get(messageId);
+  const swipeId = entry?.swipe_id ?? 0;
+  if (cached && cached.raw === entry?.mes && cached.swipeId === swipeId) return cached.eligible;
+  const source = entry?.mes ?? getChatMessages(messageId)[0]?.message ?? '';
+  const structure = stripCotBlocksForStructure(source);
+  const prepared = preparedMessageCache.get(messageId);
+  const eligible = !isOpeningMessageText(structure) && !isFightMessageText(structure) &&
+    (prepared?.source === source && prepared.swipeId === swipeId
+      ? prepared.value.content !== null
+      : extractContent(extractDialogueMapFromMessage(structure).cleanedMessage) !== null);
+  fullscreenNarrativeCache.set(messageId, { raw: entry?.mes ?? source, swipeId, eligible });
+  return eligible;
+}
 
-  scheduleRenderObservedMessages.cancel();
-  pendingObservedMessageIds.clear();
-  destroyEditedMessageStates();
-  destroyAllInvalid();
-  const targetMessageIds = getLatestRenderableAiMessageIds();
-  pruneRenderersToLatestAiMessages(new Set(targetMessageIds));
-  targetMessageIds.forEach(messageId => {
-    renderOneMessage(messageId);
-  });
+function getFullscreenNarrativeMessageIds() {
+  const ids: number[] = [];
+  const generatingId = getGeneratingMessageId();
+  for (let el = $('#chat')[0]?.lastElementChild; el && ids.length < 4; el = el.previousElementSibling) {
+    if (!el.matches(AI_MESSAGE_SELECTOR)) continue;
+    const id = getMessageIdFromElement(el);
+    if (Number.isInteger(id) && id !== generatingId && isFullscreenNarrativeFloor(id)) ids.push(id);
+  }
+  return ids.reverse();
+}
+
+// 历史正文仍需把行内台词标签迁入 extra，每次让出主线程后处理一小批。
+function scheduleDialogueMigrations() {
+  if (!pendingDialogueMigrations.size || dialogueMigrationTimer !== undefined) return;
+  const revision = chatRevision;
+  const batch = createDialogueMigrationBatch();
+  function processSlice() {
+    dialogueMigrationTimer = undefined;
+    if (hasStopped || revision !== chatRevision) {
+      scheduleDialogueMigrations();
+      return;
+    }
+    const deadline = performance.now() + 2;
+    const generatingId = getGeneratingMessageId();
+    for (const id of pendingDialogueMigrations) {
+      pendingDialogueMigrations.delete(id);
+      if (id !== generatingId && floorSnapshot?.elements.get(id)?.isConnected) batch.prepare(id);
+      if (performance.now() >= deadline) break;
+    }
+    if (pendingDialogueMigrations.size) dialogueMigrationTimer = window.setTimeout(processSlice, 16);
+    else if (batch.commit()) progressionCleanup.schedule();
+  }
+  dialogueMigrationTimer = window.setTimeout(processSlice, 16);
+}
+
+function publishRenderBatch(structure: boolean, ids: Set<number>, allVariables: boolean, variables: Set<number>) {
+  if (hasStopped) return;
+  if (structure || ids.size) {
+    const generatingId = getGeneratingMessageId();
+    const layoutMode = resolveRendererLayoutMode();
+    let targets: Set<number>;
+    pruneInlineCombats();
+    if (structure || !floorSnapshot) {
+      destroyEditedMessageStates();
+      floorSnapshot = readFloorSnapshot(generatingId);
+      pruneRenderersToLatestAiMessages(floorSnapshot.allowed);
+      targets = floorSnapshot.allowed;
+    } else {
+      targets = ids;
+      const battles = new Set(getInlineCombatMessageIds());
+      for (const id of ids) {
+        if (!floorSnapshot.elements.has(id) || id === generatingId) continue;
+        if (floorSnapshot.recent.has(id) || battles.has(id) || isOpeningFloor(id)) floorSnapshot.allowed.add(id);
+        else if (floorSnapshot.allowed.delete(id)) removeRendererForMessage(id);
+      }
+    }
+    const { elements, allowed } = floorSnapshot;
+    const render = () => {
+      for (const id of targets) {
+        const el = elements.get(id);
+        if (el && id !== generatingId && allowed.has(id)) renderOneMessage(id, el, layoutMode);
+      }
+    };
+    const owner = targets.size > 1 ? getHostSillyTavernContext() : undefined;
+    if (owner) batchHostSaves(owner, render);
+    else render();
+    if (!states.size) scheduleBackgroundStartup();
+    fullscreenWorkspace?.sync();
+    syncVariableRefreshTimer();
+    scheduleDialogueMigrations();
+  }
+  if (allVariables) bumpRendererVariableRevision();
+  else variables.forEach(id => bumpRendererVariableRevision(id));
+}
+
+function createRenderQueue(host: Window, publish: typeof publishRenderBatch) {
+  let frame: number | undefined;
+  let structure = false;
+  let ids = new Set<number>();
+  let allVariables = false;
+  let variables = new Set<number>();
+  function schedule() {
+    frame ??= host.requestAnimationFrame(() => {
+      const batch = [structure, ids, allVariables, variables] as const;
+      frame = undefined;
+      structure = allVariables = false;
+      ids = new Set();
+      variables = new Set();
+      publish(...batch);
+    });
+  }
+  return {
+    add(id?: number) {
+      if (id === undefined) structure = true;
+      else ids.add(id);
+      schedule();
+    },
+    variables(id?: number) {
+      if (id === undefined) allVariables = true;
+      else variables.add(id);
+      schedule();
+    },
+    cancel() {
+      if (frame !== undefined) host.cancelAnimationFrame(frame);
+      frame = undefined;
+      structure = allVariables = false;
+      ids.clear();
+      variables.clear();
+    },
+  };
 }
 
 function scopedEventOn<T extends EventType>(event: T, listener: ListenerType[T], first?: true) {
@@ -861,65 +1227,46 @@ function installVariableRefreshSync() {
     tavern_events.CHARACTER_MESSAGE_RENDERED,
   ].forEach(event =>
     scopedEventOn(event, (messageId: number) => {
+      if (messageId === getGeneratingMessageId()) return;
       schedulePostVariableRevisionBump(messageId);
     }),
   );
 
-  const pollTimer = window.setInterval(() => {
-    const latestMessageId = getLastMessageId();
-    const latestState = Number.isNaN(latestMessageId) ? undefined : states.get(latestMessageId);
-    if (latestState?.data.variable_refresh_needed === true) {
-      scheduleVariableRevisionBump(latestMessageId);
-    }
-  }, VARIABLE_REFRESH_POLL_INTERVAL_MS);
-  stopList.push(() => window.clearInterval(pollTimer));
+  const host = $('#chat')[0].ownerDocument;
+  host.addEventListener('visibilitychange', syncVariableRefreshTimer);
+  stopList.push(() => {
+    host.removeEventListener('visibilitychange', syncVariableRefreshTimer);
+    window.clearInterval(refreshTimer);
+  });
 }
-
-const scheduleRenderAllMessages = _.debounce(() => {
-  renderAllMessages();
-}, 120);
 
 function installRendererLayoutModeSync() {
   const hostWindow = window.parent;
-  const scheduleLayoutModeSync = () => scheduleRenderAllMessages();
+  const scheduleLayoutModeSync = () => {
+    if (readNarrativeFullscreenPreference(window)) return;
+    const nextLayoutMode = resolveHostDeviceMode(window);
+    if (nextLayoutMode === inlineLayoutMode) return;
+    inlineLayoutMode = nextLayoutMode;
+    renderQueue.add();
+  };
 
-  hostWindow.addEventListener('resize', scheduleLayoutModeSync);
-  hostWindow.addEventListener('orientationchange', scheduleLayoutModeSync);
-  hostWindow.visualViewport?.addEventListener('resize', scheduleLayoutModeSync);
-  stopList.push(() => {
-    hostWindow.removeEventListener('resize', scheduleLayoutModeSync);
-    hostWindow.removeEventListener('orientationchange', scheduleLayoutModeSync);
-    hostWindow.visualViewport?.removeEventListener('resize', scheduleLayoutModeSync);
-  });
+  stopList.push(subscribeDeviceModeChanges(hostWindow, scheduleLayoutModeSync));
+  stopList.push(subscribeNarrativeFullscreenPreference(active => {
+    if (!active) scheduleLayoutModeSync();
+  }));
 }
-
-const scheduleRenderObservedMessages = _.debounce(() => {
-  if (hasStopped) {
-    return;
-  }
-
-  const messageIds = [...pendingObservedMessageIds];
-  pendingObservedMessageIds.clear();
-  destroyAllInvalid();
-  messageIds.forEach(messageId => {
-    const messageElement = $(`.mes[mesid='${messageId}']`)[0];
-    if (isRenderableMessageElement(messageElement)) {
-      renderOneMessage(messageId);
-    }
-  });
-}, 120);
 
 function queueObservedMessageRender(messageId: number) {
   if (Number.isNaN(messageId) || messageId === getGeneratingMessageId()) {
     return;
   }
 
-  pendingObservedMessageIds.add(messageId);
-  scheduleRenderObservedMessages();
+  renderQueue.add(messageId);
 }
 
-function getLastMessageId() {
-  return Number($('#chat').children('.mes.last_mes').attr('mesid'));
+function hasElementNode(nodes: NodeList) {
+  for (let i = 0; i < nodes.length; i++) if (nodes[i].nodeType === 1) return true;
+  return false;
 }
 
 function attachChatObserver() {
@@ -936,29 +1283,29 @@ function attachChatObserver() {
       return;
     }
 
-    const changedMessageIds = new Set<number>();
+    const generatingId = getGeneratingMessageId();
     for (const mutation of mutations) {
-      if (isInternalRendererMutation(mutation)) {
-        continue;
-      }
-
-      if (mutation.target === chatElement || mutationTouchesMessageList(mutation)) {
-        scheduleRenderAllMessages();
+      if (mutation.target === chatElement) {
+        renderQueue.add();
         return;
       }
-
       const messageElement = getMessageElementFromNode(mutation.target);
+      const messageId = getMessageIdFromElement(messageElement);
+      if (messageId === generatingId && (mutation.target as Element).closest?.('.mes_text')) continue;
+      if (isInternalRendererMutation(mutation)) continue;
+      if ((hasElementNode(mutation.addedNodes) || hasElementNode(mutation.removedNodes)) && mutationTouchesMessageList(mutation)) {
+        renderQueue.add();
+        return;
+      }
       if (
-        isRenderableMessageElement(messageElement) &&
+        messageId !== generatingId && isRenderableMessageElement(messageElement) &&
         (mutationTouchesNarrativeSlot(mutation) ||
           mutationTouchesBattleSlot(mutation) ||
           mutationTouchesOpeningSlot(mutation))
       ) {
-        changedMessageIds.add(getMessageIdFromElement(messageElement));
+        renderQueue.add(messageId);
       }
     }
-
-    changedMessageIds.forEach(queueObservedMessageRender);
   });
   chatObserver.observe(chatElement, {
     childList: true,
@@ -970,46 +1317,83 @@ function attachChatObserver() {
   });
 }
 
-async function init() {
+// A chat with ordinary floors starts background work after the first styled layout has painted.
+const scheduleBackgroundStartup = _.once(() => {
+  const host = $('#chat')[0].ownerDocument.defaultView!;
+  host.requestAnimationFrame(() => host.requestAnimationFrame(() => {
+    if (hasStopped) return;
+    ensureForkImageManifestReady();
+    void import(/* webpackChunkName: "amami-maintenance-installer" */ './progression/maintenance-installer')
+      .then(mod => mod.installExperienceMaintenance())
+      .then(stopMaintenance => {
+        if (hasStopped) stopMaintenance();
+        else stopList.push(stopMaintenance);
+      })
+      .catch(error => console.error('[成长与状态结算] 启动内置维护运行时失败', error));
+    fullscreenWorkspace?.warmDocument();
+  }));
+});
+
+function init() {
   clearLegacySecondUserStoryPrompts();
+  // Register the bundled MVU schema asynchronously off the first-render chunk group so opening does not wait on remote mvu_zod.js.
+  void import(/* webpackChunkName: "amami-mvu-schema" */ './engine/mvu-schema-registrar')
+    .then(mod => {
+      const stopSchema = mod.ensureV199MvuSchemaRegistered();
+      if (hasStopped) stopSchema();
+      else stopList.push(stopSchema);
+    })
+    .catch(error => console.warn('[性斗学园] 本地 MVU Schema 注册跳过:', error));
+  // Warm up only the active device layout chunk in parallel with startup checks.
+  void (resolveRendererLayoutMode() === 'desktop'
+    ? import(/* webpackChunkName: "desktop-app" */ './App.vue')
+    : import(/* webpackChunkName: "mobile-app" */ './mobile/MobileApp.vue')
+  ).catch(() => undefined);
   stopList.push(installAmamiStateRuntime());
-  stopList.push(installProgressionCleanup());
-  await installExperienceMaintenance();
+  progressionCleanup = installProgressionCleanup();
+  stopList.push(progressionCleanup.stop);
+  stopList.push(installAllowanceRuntime());
   stopList.push(installBankRuntime());
   stopList.push(installMoneyRuntime());
   uninjectPrompts(['amami-cumulative-experience-v1']);
   const imageHost = $('#chat')[0].ownerDocument.defaultView!;
+  renderQueue = createRenderQueue(imageHost, publishRenderBatch);
   // Script entries use the host's Vue renderer; its images are created in the host realm.
   bindForkImageCache(imageHost, imageHost);
   bindForkImageCache(window, imageHost);
   stopList.push(installFloatingPhone());
-  const migrateDisplayRules = errorCatched(async () => {
+  fullscreenWorkspace = installFullscreenWorkspace({
+    getLayoutMode: resolveRendererLayoutMode,
+    getNarrativeMessageIds: getFullscreenNarrativeMessageIds,
+    isNarrativeMessageId: id => id !== getGeneratingMessageId() &&
+      Boolean($('#chat')[0]?.querySelector(`${AI_MESSAGE_SELECTOR}[mesid='${id}']`)) && isFullscreenNarrativeFloor(id),
+    readPreparedMessage: readPreparedRendererMessage,
+    readRawMessage: messageId => SillyTavern.chat[messageId]?.mes ?? getChatMessages(messageId)[0]?.message ?? '',
+    isGenerating: () => generationStartIndex !== null || getGeneratingMessageId() !== null,
+  });
+  stopList.push(() => {
+    fullscreenWorkspace?.dispose();
+    fullscreenWorkspace = null;
+  });
+  const migrateDisplayRules = errorCatched(async (initial = false) => {
     await removeLegacyDisplayRules();
-    if (!hasStopped) scheduleRenderAllMessages();
+    if (hasStopped) return;
+    if (initial) publishRenderBatch(true, new Set(), false, new Set());
+    else renderQueue.add();
   });
   installDialogueMapPromptInjection();
   syncSecondUserStoryInputForChat();
   stopList.push(uninstallDialogueMapPromptInjection);
   installVariableRefreshSync();
   installRendererLayoutModeSync();
-  scopedEventOn('chatLoaded', () => {
-    clearLegacySecondUserStoryPrompts();
-    if (rendererChatId !== SillyTavern.getCurrentChatId()) {
-      clearInlineCombats();
-      rendererChatId = SillyTavern.getCurrentChatId();
-    }
-    installDialogueMapPromptInjection();
-    syncSecondUserStoryInputForChat();
-    generationStartIndex = null;
-    preparedMessageCache.clear();
-    dialogueMapMemoryCache.clear();
-    states.forEach(({ destroy }) => destroy());
-    destroyAllBattleRenderers();
-    destroyAllOpeningRenderers();
-    clearScriptMessageDisplays();
-    migrateDisplayRules();
-  });
-  scopedEventOn(tavern_events.CHAT_CHANGED, () => {
+  const resetChat = () => {
+    chatRevision++;
+    renderQueue.cancel();
+    clearPostVariableRevisionTimers();
+    pendingDialogueMigrations.clear();
+    floorSnapshot = undefined;
+    openingEligibilityCache.clear();
+    fullscreenNarrativeCache.clear();
     clearLegacySecondUserStoryPrompts();
     if (rendererChatId !== SillyTavern.getCurrentChatId()) {
       clearInlineCombats();
@@ -1018,32 +1402,43 @@ async function init() {
     generationStartIndex = null;
     preparedMessageCache.clear();
     dialogueMapMemoryCache.clear();
-    pendingObservedMessageIds.clear();
+    dialogueMapArchivePending.clear();
     states.forEach(({ destroy }) => destroy());
     destroyAllBattleRenderers();
     destroyAllOpeningRenderers();
     clearScriptMessageDisplays();
+    fullscreenWorkspace?.resetForChatChange();
     installDialogueMapPromptInjection();
     syncSecondUserStoryInputForChat();
     migrateDisplayRules();
-  });
+  };
+  scopedEventOn('chatLoaded', resetChat);
+  scopedEventOn(tavern_events.CHAT_CHANGED, resetChat);
   scopedEventOn(tavern_events.GENERATION_STARTED, (type, _options, dryRun) => {
     if (dryRun || type === 'quiet' || type === 'impersonate' || isPhoneGeneration()) return;
     const { chat } = SillyTavern;
     const reusesLastFloor = ['regenerate', 'swipe', 'continue', 'append', 'appendFinal'].includes(type);
     generationStartIndex = reusesLastFloor && chat.length > 0 && !chat.at(-1)?.is_user ? chat.length - 1 : chat.length;
+    fullscreenWorkspace?.setGenerating(true);
+    renderQueue.add();
   });
   const finishGeneration = () => {
     if (isPhoneGeneration()) return;
+    const finishedId = generationStartIndex !== null && SillyTavern.chat.length > generationStartIndex
+      ? SillyTavern.chat.length - 1 : undefined;
     generationStartIndex = null;
-    scheduleRenderAllMessages();
+    fullscreenWorkspace?.setGenerating(false);
+    renderQueue.add();
+    if (finishedId !== undefined) {
+      preparedMessageCache.delete(finishedId);
+      fullscreenNarrativeCache.delete(finishedId);
+      schedulePostVariableRevisionBump(finishedId);
+    }
   };
   scopedEventOn(tavern_events.GENERATION_ENDED, finishGeneration);
   scopedEventOn(tavern_events.GENERATION_STOPPED, finishGeneration);
   scopedEventOn(tavern_events.USER_MESSAGE_RENDERED, messageId => {
-    if (messageId === SECOND_USER_STORY_SOURCE_MESSAGE_ID) {
-      return syncSecondUserStoryInputForGeneration('normal', false);
-    }
+    return messageId === SECOND_USER_STORY_SOURCE_MESSAGE_ID ? syncSecondUserStoryInputForGeneration('normal', false) : undefined;
   });
   scopedEventOn(
     tavern_events.GENERATION_AFTER_COMMANDS,
@@ -1052,15 +1447,35 @@ async function init() {
   );
   scopedEventOn(tavern_events.CHARACTER_MESSAGE_RENDERED, messageId => {
     if (messageId === getGeneratingMessageId()) return;
-    destroyAllInvalid();
     queueObservedMessageRender(messageId);
   });
   [tavern_events.MESSAGE_EDITED, tavern_events.MESSAGE_DELETED, tavern_events.MESSAGE_SWIPED].forEach(event =>
     scopedEventOn(event, messageId => {
-      if (event === tavern_events.MESSAGE_DELETED || event === tavern_events.MESSAGE_SWIPED)
+      if (event === tavern_events.MESSAGE_DELETED) {
+        // Deletion can renumber all subsequent floors.
+        chatRevision++;
+        renderQueue.cancel();
+        renderQueue.variables();
+        clearPostVariableRevisionTimers();
+        lastVariableFingerprints.clear();
+        pendingDialogueMigrations.clear();
+        openingEligibilityCache.clear();
+        fullscreenNarrativeCache.clear();
+        preparedMessageCache.clear();
+        dialogueMapMemoryCache.clear();
+        dialogueMapArchivePending.clear();
+      } else {
+        openingEligibilityCache.delete(messageId);
+        fullscreenNarrativeCache.delete(messageId);
+        if (event === tavern_events.MESSAGE_SWIPED) dialogueMapMemoryCache.delete(messageId);
+      }
+      if (event === tavern_events.MESSAGE_DELETED) {
+        reconcileInlineCombatIndices();
+      } else if (event === tavern_events.MESSAGE_SWIPED) {
         discardInlineCombat(messageId);
+        schedulePostVariableRevisionBump(messageId);
+      }
       preparedMessageCache.delete(messageId);
-      destroyAllInvalid();
       destroyState(messageId);
       destroyBattleRenderer(messageId);
       destroyOpeningRenderer(messageId);
@@ -1068,31 +1483,39 @@ async function init() {
     }),
   );
   scopedEventOn(tavern_events.MESSAGE_UPDATED, messageId => {
+    if (messageId === getGeneratingMessageId()) return;
+    openingEligibilityCache.delete(messageId);
+    fullscreenNarrativeCache.delete(messageId);
     preparedMessageCache.delete(messageId);
     queueObservedMessageRender(messageId);
   });
   [tavern_events.MORE_MESSAGES_LOADED, tavern_events.MESSAGE_DELETED].forEach(event =>
-    scopedEventOn(event, () => scheduleRenderAllMessages()),
+    scopedEventOn(event, () => renderQueue.add()),
   );
   scopedEventOn(tavern_events.MESSAGE_DELETED, () => scheduleSecondUserStoryInputSync());
 
   attachChatObserver();
-  migrateDisplayRules();
+  migrateDisplayRules(true);
   console.info('[content-chat-renderer] V1.99 + 性斗（Battle Fuck） + SKYLINK + 入学档案 mounted');
 
   $(window).on('pagehide.content-chat-renderer', () => {
+    openingEligibilityCache.clear();
+    fullscreenNarrativeCache.clear();
     disposeForkImagePreloader();
     hasStopped = true;
-    scheduleRenderAllMessages.cancel();
-    scheduleRenderObservedMessages.cancel();
+    window.clearTimeout(dialogueMigrationTimer);
+    pendingDialogueMigrations.clear();
+    clearPostVariableRevisionTimers();
+    renderQueue.cancel();
     scheduleSecondUserStoryInputSync.cancel();
-    pendingObservedMessageIds.clear();
     preparedMessageCache.clear();
+    lastVariableFingerprints.clear();
     states.forEach(({ destroy }) => destroy());
     destroyAllBattleRenderers();
     destroyAllOpeningRenderers();
     clearScriptMessageDisplays(true);
     stopList.forEach(stop => stop());
+    disposeStyleSync();
     clearInlineCombats();
     console.info('[content-chat-renderer] unmounted');
   });

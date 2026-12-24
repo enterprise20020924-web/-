@@ -1,6 +1,8 @@
 import { creditMoney, debitMoney, getMoneyBalance, type MoneyData } from '../money/ledger';
 import { getAmamiState, readAmamiState } from '../state/model';
 import { hydrateAmamiState } from '../state/persistence';
+import { readBankLoans } from '../state/compact';
+export { countNarrativeFloors } from '../money/narrative-floor-index';
 export const BANK_STATE_KEY = 'bank';
 export const BANK_ANNUAL_RATE = 0.028;
 export const BANK_PERIOD_FLOORS = 30;
@@ -9,6 +11,7 @@ export const bankArtworkUrl = new URL(
   '如月银行.png',
   'https://raw.githubusercontent.com/enterprise20020924-web/-/main/llm1/天海附加背景/',
 ).href;
+export const fullscreenBankArtworkUrl = new URL('如月银行_2K.png', bankArtworkUrl).href;
 
 export type BankRepaymentMode = 'instalments' | 'maturity';
 export interface BankLoan {
@@ -30,15 +33,24 @@ export interface BankState {
   loans: BankLoan[];
 }
 export const money = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+function needsContractTerms(loan: BankLoan) {
+  return loan.annualRate == null || loan.periodFloors == null || loan.yearFloors == null;
+}
+
+function completeContract(loan: BankLoan): BankLoan {
+  loan.annualRate ??= BANK_ANNUAL_RATE;
+  loan.periodFloors ??= BANK_PERIOD_FLOORS;
+  loan.yearFloors ??= BANK_YEAR_FLOORS;
+  return loan;
+}
+
 export function getBankState(data: Record<string, any>): BankState {
   hydrateAmamiState(data);
-  const state: BankState = readAmamiState(data)?.bank ?? { version: 1, loans: [] };
-  for (const loan of state.loans) {
-    loan.annualRate ??= BANK_ANNUAL_RATE;
-    loan.periodFloors ??= BANK_PERIOD_FLOORS;
-    loan.yearFloors ??= BANK_YEAR_FLOORS;
-  }
-  return state;
+  const bank = readAmamiState(data)?.bank;
+  if (!bank) return { version: 1, loans: [] };
+  return bank.loans.some(needsContractTerms)
+    ? { ...bank, loans: bank.loans.map(loan => needsContractTerms(loan) ? completeContract({ ...loan }) : loan) }
+    : bank;
 }
 export function getBankWallet(data: Record<string, any>): number {
   return getMoneyBalance(data as MoneyData);
@@ -105,18 +117,6 @@ export function nextLoanPayment(loan: BankLoan, floor: number) {
   return { capital, interest, total: money(capital + interest), dueAt, remainingFloors: Math.max(0, dueAt - floor) };
 }
 
-/** 只统计已产生正文的 AI 楼层；输入、系统消息和同楼 swipe 不增加计息时间。 */
-export function countNarrativeFloors(messages: { message_id: number; role: string; message: string }[]) {
-  return messages.filter(message => {
-    if (message.role !== 'assistant' || message.message_id === 0) return false;
-    const text = message.message
-      .replace(/<(UpdateVariable|thinking|think|analysis|sum|option|w2p|dialogue_map)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
-      .replace(/<[^>]*>/g, '')
-      .trim();
-    return text.length > 0;
-  }).length;
-}
-
 function pay(data: Record<string, any>, loan: BankLoan, capital: number) {
   const interest = money(loan.interestDue);
   const total = money(capital + interest);
@@ -129,12 +129,28 @@ function pay(data: Record<string, any>, loan: BankLoan, capital: number) {
   return true;
 }
 
+export function needsBankSettlement(data: Record<string, any>, floor: number): boolean {
+  const bank = readAmamiState(data)?.bank;
+  return !!bank && readBankLoans(bank).some(loan => {
+    if (needsContractTerms(loan)) return true;
+    if (!isLoanOpen(loan) || floor < loan.settledFloor) return false;
+    if (floor > loan.settledFloor) return true;
+    const capital = duePrincipal(loan, floor);
+    return capital > 0 && getBankWallet(data) >= money(capital + money(loan.interestDue));
+  });
+}
+
 /** 每个到期边界先计息、再还本金；余额不足保留应还款，不另加罚息。 */
 export function settleBank(data: Record<string, any>, floor: number, autoPay = true) {
   const restored = hydrateAmamiState(data);
-  if (!readAmamiState(data)?.bank || !data.stat_data) return restored;
+  const bank = readAmamiState(data)?.bank;
+  if (!bank?.loans.length || !data.stat_data) return restored;
   let changed = restored;
-  for (const loan of getBankState(data).loans) {
+  for (const loan of bank.loans) {
+    if (needsContractTerms(loan)) {
+      completeContract(loan);
+      changed = true;
+    }
     if (!isLoanOpen(loan) || floor < loan.settledFloor) continue;
     while (loan.settledFloor < floor) {
       const boundary =

@@ -229,6 +229,11 @@
   }
 }
 
+.sda-ui[data-suspended='true'] *,
+.sda-ui[data-suspended='true'] *::before,
+.sda-ui[data-suspended='true'] *::after {
+  animation-play-state: paused !important;
+}
 .sda-ui[data-motion='reduced'] {
   *,
   *::before,

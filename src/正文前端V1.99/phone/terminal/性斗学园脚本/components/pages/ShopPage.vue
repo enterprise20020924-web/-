@@ -12,18 +12,15 @@
     :price-for="getDiscountedPrice"
   />
   <div v-else class="shop-page">
-    <SkylinkModuleHeader
-      code="09"
-      label="SUPPLY EXCHANGE"
-      title="学园补给站"
-      description="为下一场挑战，寻找合适的补给。"
-      icon="fas fa-box-open"
-    />
+    <SkylinkModuleHeader v-if="!selectedItem" title="学园补给站">
+      {{ activeCategory === 'wheel' ? currentWheelConfig.name : `装备 ${allEquipments.length} 种 · 消耗品 ${consumableCount} 种` }}
+    </SkylinkModuleHeader>
     <!-- 天海信用点显示 -->
     <div class="shop-header">
-      <div class="gold-card">
-        <i class="fas fa-coins"></i>
-        <div class="gold-info">
+      <component :is="isDocked ? ShittimCreditBanner : 'div'"
+        :class="{ 'gold-card': !isDocked }" v-bind="isDocked ? { amount: goldCoins } : {}">
+        <i v-if="!isDocked" class="fas fa-coins"></i>
+        <div v-if="!isDocked" class="gold-info">
           <span class="gold-label">天海信用点</span>
           <span class="gold-value">{{ goldCoins }}</span>
         </div>
@@ -33,11 +30,22 @@
           type="button"
           @click="unlockSpecialBattle"
         ></button>
+      </component>
+      <div v-if="hasAllPass" class="allpass-banner">
+        <svg class="allpass-banner-frame" viewBox="0 0 360 40" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M10 1H352L359 8V32L350 39H1V10Z" fill="#0f253c" fill-opacity=".92" stroke="#45c9ec" stroke-width="1.4" />
+          <path d="M1 10 10 1h42l-5 4H5v26H1Z" fill="#f2cf4e" />
+        </svg>
+        <svg class="allpass-banner-icon" viewBox="0 0 24 18" fill="none" aria-hidden="true">
+          <rect x="1" y="1" width="22" height="16" rx="2.5" stroke="#f2cf4e" stroke-width="1.6" />
+          <path d="M1 6h22M5 11.5h5.5M14.5 11.5h4.5" stroke="#45c9ec" stroke-width="1.6" stroke-linecap="round" />
+        </svg>
+        <span class="allpass-banner-text">天海一卡通生效中 · 全场商品与转盘刷卡免单</span>
       </div>
     </div>
 
     <!-- 分类标签 -->
-    <div class="category-tabs">
+    <div v-if="!selectedItem" class="category-tabs">
       <button
         v-for="cat in categories"
         :key="cat.id"
@@ -50,10 +58,25 @@
       </button>
     </div>
 
-    <!-- 筛选栏 -->
-    <div class="filter-bar" v-if="activeCategory === 'equipment'">
+    <div v-if="activeCategory !== 'wheel' && !selectedItem" ref="shelfTools" class="shelf-tools">
+      <TerminalSearch
+        v-model="query"
+        :hint="activeCategory === 'equipment' ? '按装备名查找' : '按名称或效果查找'"
+        :count="activeCategory === 'equipment' ? filteredEquipments.length : matchedConsumableCount"
+        @update:model-value="returnToSearch"
+      >
+        <button v-if="activeCategory === 'equipment'" type="button" :aria-expanded="filtersOpen" @click="toggleFilters">
+          <svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true" fill="currentColor">
+            <path d="M1 2H19V5L12 11V17L8 19V11L1 5Z" />
+          </svg>
+          筛选{{ activeFilterCount || '' }}
+        </button>
+        <button v-if="query || (activeCategory === 'equipment' && activeFilterCount)" type="button" @click="clearSearch">重置</button>
+      </TerminalSearch>
+    </div>
+    <div class="filter-bar" v-if="activeCategory === 'equipment' && filtersOpen && !selectedItem">
       <div class="filter-group">
-        <span class="filter-label">等级:</span>
+        <span class="filter-label">等级</span>
         <div class="filter-options">
           <button
             v-for="grade in gradeFilters"
@@ -67,7 +90,7 @@
         </div>
       </div>
       <div class="filter-group">
-        <span class="filter-label">部位:</span>
+        <span class="filter-label">部位</span>
         <div class="filter-options">
           <button
             v-for="slot in slotFilters"
@@ -81,7 +104,7 @@
         </div>
       </div>
       <div class="filter-group">
-        <span class="filter-label">性别:</span>
+        <span class="filter-label">性别</span>
         <div class="filter-options">
           <button
             v-for="gender in genderFilters"
@@ -95,7 +118,7 @@
         </div>
       </div>
       <div class="filter-group">
-        <span class="filter-label">属性偏好:</span>
+        <span class="filter-label">属性</span>
         <div class="filter-options">
           <button
             v-for="attr in attrFilters"
@@ -112,6 +135,17 @@
 
     <!-- 商品列表 -->
     <div v-if="!selectedItem && !(fetishDecisionModalVisible && pendingFetishDecision)" class="shop-content">
+      <svg width="0" height="0" class="merch-stamp" aria-hidden="true">
+        <defs>
+          <g :id="stamp">
+            <path d="M8 0H64L46 39 0 49Z" fill="currentColor" opacity=".15"/>
+            <path d="M26 6 50 13 44 44 15 39Z" fill="currentColor" opacity=".35"/>
+            <path d="M4 8H40L48 16V43H4Z" fill="none" stroke="currentColor" opacity=".64"/>
+            <path d="M1 1H16L1 16ZM54 23 60 33 54 43Z" fill="currentColor"/>
+            <path d="M7 44H30L23 50H4Z" fill="currentColor" opacity=".84"/>
+          </g>
+        </defs>
+      </svg>
       <!-- 装备类 -->
       <div v-if="activeCategory === 'equipment'" class="item-section">
         <div class="item-grid">
@@ -120,10 +154,15 @@
             :key="item.name"
             class="shop-item"
             :class="'grade-' + item.grade.toLowerCase()"
+            tabindex="0"
+            role="button"
+            @keydown.enter.prevent="selectItem(item)"
+            @keydown.space.prevent="selectItem(item)"
             @click="selectItem(item)"
           >
             <div class="item-icon">
-              <i :class="item.icon"></i>
+              <svg class="stock-frame" viewBox="0 0 64 50" aria-hidden="true"><use :href="'#' + stamp" /></svg>
+              <ProductGlyph :item="item"/>
             </div>
             <div class="item-info">
               <span class="item-name">{{ item.name }}</span>
@@ -134,7 +173,11 @@
             </div>
             <div class="item-price">
               <i class="fas fa-coins"></i>
-              <template v-if="getItemDiscount(item) > 0">
+              <template v-if="hasAllPass">
+                <span class="original-price">{{ item.price }}</span>
+                <span class="discounted-price">免费</span>
+              </template>
+              <template v-else-if="getItemDiscount(item) > 0">
                 <span class="original-price">{{ item.price }}</span>
                 <span class="discounted-price">{{ getDiscountedPrice(item) }}</span>
               </template>
@@ -152,7 +195,8 @@
 
       <!-- 消耗品 -->
       <div v-if="activeCategory === 'consumables'" class="item-section">
-        <div class="sub-category" v-for="subCat in visibleConsumableSubCategories" :key="subCat.type">
+        <div v-if="!matchedConsumableCount" class="empty-filter">没有符合条件的消耗品</div>
+        <div class="sub-category" v-for="subCat in matchedConsumables" :key="subCat.type">
           <h4 class="sub-title consumable-title">
             <i :class="subCat.icon"></i>
             {{ subCat.name }}
@@ -162,19 +206,29 @@
               v-for="item in subCat.items"
               :key="item.id"
               class="shop-item consumable-item"
-              :class="{ 'combat-only': item.combatOnly }"
+              :class="[{ 'combat-only': item.combatOnly }, isDocked ? 'grade-' + (item.grade || 'C').toLowerCase() : '']"
+              tabindex="0"
+              role="button"
+              @keydown.enter.prevent="selectItem(item)"
+              @keydown.space.prevent="selectItem(item)"
               @click="selectItem(item)"
             >
               <div class="item-icon">
-                <i :class="item.icon"></i>
+                <svg class="stock-frame" viewBox="0 0 64 50" aria-hidden="true"><use :href="'#' + stamp" /></svg>
+                <ProductGlyph :item="item"/>
               </div>
               <div class="item-info">
                 <span class="item-name">{{ item.name }}</span>
+                <span class="item-grade" v-if="isDocked">{{ item.grade || 'C' }}</span>
                 <span class="item-effect">{{ item.effectText }}</span>
               </div>
               <div class="item-price">
                 <i class="fas fa-coins"></i>
-                <template v-if="getItemDiscount(item) > 0">
+                <template v-if="hasAllPass">
+                  <span class="original-price">{{ item.price }}</span>
+                  <span class="discounted-price">免费</span>
+                </template>
+                <template v-else-if="getItemDiscount(item) > 0">
                   <span class="original-price">{{ item.price }}</span>
                   <span class="discounted-price">{{ getDiscountedPrice(item) }}</span>
                 </template>
@@ -215,13 +269,20 @@
         </div>
 
         <div class="wheel-stage">
+          <svg v-if="isDocked" class="shittim-wheel-orbit" viewBox="0 0 220 220" fill="none" aria-hidden="true">
+            <g class="shittim-orbit-spin">
+              <circle cx="110" cy="110" r="106" stroke="#45c9ec" stroke-dasharray="32 5 4 5" vector-effect="non-scaling-stroke" />
+              <path d="m110 1 2.5 4-2.5 4-2.5-4Z M110 211l2.5 4-2.5 4-2.5-4Z" fill="#e9b528" />
+            </g>
+            <circle cx="110" cy="110" r="101" stroke="#9ce6f6" stroke-width=".7" vector-effect="non-scaling-stroke" />
+          </svg>
           <div class="wheel-pointer">
             <i class="fas fa-caret-down"></i>
           </div>
           <div class="wheel-disc" :style="wheelDiscStyle">
             <svg class="wheel-svg" viewBox="0 0 200 200" aria-hidden="true">
               <defs>
-                <radialGradient id="wheelSurfaceLight" cx="34%" cy="28%" r="68%">
+                <radialGradient :id="wheelLightId" cx="34%" cy="28%" r="68%">
                   <stop offset="0%" stop-color="rgba(255,255,255,0.22)" />
                   <stop offset="46%" stop-color="rgba(255,255,255,0.06)" />
                   <stop offset="100%" stop-color="rgba(0,0,0,0.16)" />
@@ -244,7 +305,7 @@
                 :x2="line.x"
                 :y2="line.y"
               />
-              <circle class="wheel-surface-light" cx="100" cy="100" r="95" fill="url(#wheelSurfaceLight)" />
+              <circle class="wheel-surface-light" cx="100" cy="100" r="95" :fill="'url(#' + wheelLightId + ')'" />
               <circle class="wheel-outer-ring" cx="100" cy="100" r="96" />
               <circle class="wheel-inner-ring" cx="100" cy="100" r="31" />
             </svg>
@@ -351,9 +412,9 @@
       </div>
     </div>
 
-    <div v-else-if="selectedItem" class="shop-detail-view">
+    <div v-else-if="selectedItem" ref="purchaseView" class="shop-detail-view supply-receipt">
       <div class="detail-page-header">
-        <button class="detail-back-btn" @click="selectedItem = null">
+        <button class="detail-back-btn" :disabled="isPurchasing" @click="selectedItem = null">
           <i class="fas fa-arrow-left"></i>
           <span>返回商店</span>
         </button>
@@ -362,15 +423,19 @@
       <div class="modal-content shop-detail-card">
         <div class="modal-header">
           <h3>确认购买</h3>
+          <svg viewBox="0 0 100 18" class="receipt-bars" fill="currentColor" aria-hidden="true">
+            <path d="M0 0h3v18H0zm6 0h2v18H6zm5 0h5v18h-5zm8 0h1v18h-1zm4 0h4v18h-4zm7 0h2v18h-2zm5 0h5v18h-5zm8 0h1v18h-1zm4 0h3v18h-3zm7 0h5v18h-5zm8 0h2v18h-2zm5 0h4v18h-4zm7 0h5v18h-5zm8 0h1v18h-1zm5 0h3v18h-3zm6 0h1v18h-1zm4 0h3v18h-3z"/>
+          </svg>
         </div>
         <div class="modal-body shop-detail-body">
           <div class="selected-item-preview detail-preview">
             <div class="preview-icon" :class="selectedItem ? getItemGradeClass(selectedItem) : ''">
-              <i :class="selectedItem?.icon"></i>
+              <ProductGlyph :item="selectedItem"/>
             </div>
             <div class="preview-info">
               <span class="preview-name">{{ selectedItem?.name }}</span>
               <span class="preview-desc">{{ selectedItem?.description }}</span>
+              <strong v-if="selectedItem.effectText && selectedItem.effectText !== selectedItem.description" class="supply-effect">{{ selectedItem.effectText }}</strong>
             </div>
           </div>
 
@@ -387,17 +452,19 @@
           </div>
 
           <div class="quantity-selector" v-if="selectedItem?.category !== 'equipment'">
-            <span class="qty-label">数量:</span>
+            <span class="qty-label">数量</span>
             <div class="quantity-control">
               <button
                 class="qty-btn"
-                :disabled="isGoldInsufficient"
+                aria-label="减少购买数量"
+                :disabled="isGoldInsufficient || purchaseQuantity <= 1"
                 @click="purchaseQuantity = Math.max(1, purchaseQuantity - 1)"
               >
                 -
               </button>
               <input
                 v-model.number="purchaseQuantity"
+                aria-label="购买数量"
                 type="number"
                 min="1"
                 :max="maxPurchaseQuantity || 1"
@@ -406,6 +473,7 @@
               />
               <button
                 class="qty-btn"
+                aria-label="增加购买数量"
                 :disabled="isGoldInsufficient || purchaseQuantity >= maxPurchaseQuantity"
                 @click="purchaseQuantity = Math.min(maxPurchaseQuantity, purchaseQuantity + 1)"
               >
@@ -418,10 +486,15 @@
           </div>
 
           <div class="price-summary detail-price-summary">
-            <span>总价:</span>
+            <span>总价</span>
             <span class="total-price">
               <i class="fas fa-coins"></i>
-              <template v-if="selectedItem && getItemDiscount(selectedItem) > 0">
+              <template v-if="selectedItem && hasAllPass">
+                <span class="original-price">{{ (selectedItem?.price || 0) * purchaseQuantity }}</span>
+                <span class="discounted-price">0</span>
+                <span class="discount-tag">一卡通免单</span>
+              </template>
+              <template v-else-if="selectedItem && getItemDiscount(selectedItem) > 0">
                 <span class="original-price">{{ (selectedItem?.price || 0) * purchaseQuantity }}</span>
                 <span class="discounted-price">{{
                   selectedItem ? getDiscountedPrice(selectedItem) * purchaseQuantity : 0
@@ -438,11 +511,11 @@
           <button class="cancel-btn" :disabled="isPurchasing" @click="selectedItem = null">取消</button>
           <button
             class="confirm-btn"
-            :disabled="isPurchasing || !selectedItem || goldCoins < getDiscountedPrice(selectedItem) * purchaseQuantity"
+            :disabled="isPurchasing || !selectedItem || (!hasAllPass && goldCoins < getDiscountedPrice(selectedItem) * purchaseQuantity)"
             @click="purchaseItem"
           >
             <i class="fas fa-shopping-cart"></i>
-            购买
+            {{ hasAllPass ? '刷一卡通领取' : '购买' }}
           </button>
         </div>
       </div>
@@ -451,25 +524,42 @@
 </template>
 
 <script setup lang="ts">
+import { useShittimDockedContext } from '../shittim-ui/shittimContext';
+import ShittimCreditBanner from '../shittim-ui/ShittimCreditBanner.vue';
 import SkylinkModuleHeader from '../../../shared/SkylinkModuleHeader.vue';
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import TerminalSearch from '../TerminalSearch.vue';
+import ProductGlyph from '../../../../../shop/ProductGlyph.vue';
+import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue';
 import {
   isSpecialBattleUnlocked as getSpecialBattleUnlocked,
   saveSpecialBattleUnlocked,
 } from '../../../shared/localPreferences';
-import { getCombatConsumableEffects } from '../../../shared/combatConsumables';
-import { addPermanentNumericBonuses } from '../../../shared/permanentNumericBonuses';
 import { getLatestMvuData, replaceLatestMvuData, runLatestMvuTransaction } from '../../../shared/mvuStore';
+import { hasAmamiAllPass } from '../../../../../money/allowance';
 import { creditMoney, debitMoney } from '../../../../../money/ledger';
 import { grantExperience } from '../../../shared/experience';
-import { getPlayerDerivedStats } from '../../../shared/statSelectors';
+import { getPlayerDerivedStats } from '../../../shared/playerStatSelectors';
 import { GRAND_WHEEL_SSS_EQUIPMENT_ITEMS } from '../../../shared/legendaryEquipment';
 import { grandWheelFetishPool, type FetishEntry } from '../../data/fetishPool';
-import { getDailyTalentEffect } from '../../data/talentDatabase';
-
+import { allEquipments, consumableSubCategories } from '../../shop/storefrontCatalog';
+import {
+  BONUS_KEYS,
+  addConsumableToBackpack,
+  addEquipmentToBackpack,
+  addPermanentBonus,
+  buildStorefrontCatalog,
+  getCurrentTalentId,
+  getShopDiscountedPrice,
+  getShopItemDiscount,
+  purchaseStorefrontItem,
+  type BonusKey,
+} from '../../shop/storefrontCore';
+const { isDocked, triggerPulse } = useShittimDockedContext();
 const props = defineProps<{
   characterData: any;
 }>();
+
+const wheelLightId = 'shittim-wheel-' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
 
 type ShopCategory = 'equipment' | 'consumables' | 'wheel';
 type WheelType = 'basic' | 'advanced' | 'grand';
@@ -538,28 +628,8 @@ interface WheelSssEffectState {
 }
 
 type FetishDecision = 'keep' | 'reroll' | 'discard';
-type BonusKey =
-  | '魅力加成'
-  | '幸运加成'
-  | '基础性斗力加成'
-  | '基础性斗力成算'
-  | '基础忍耐力加成'
-  | '基础忍耐力成算'
-  | '闪避率加成'
-  | '暴击率加成';
-
 const RARE_WEIGHT_FACTOR = 0.5;
 const GRAND_WHEEL_SSS_BASE_WEIGHT = 3.285714285714286;
-const BONUS_KEYS: BonusKey[] = [
-  '魅力加成',
-  '幸运加成',
-  '基础性斗力加成',
-  '基础性斗力成算',
-  '基础忍耐力加成',
-  '基础忍耐力成算',
-  '闪避率加成',
-  '暴击率加成',
-];
 
 function createEmptyBonusStats(): Record<BonusKey, number> {
   return Object.fromEntries(BONUS_KEYS.map(key => [key, 0])) as Record<BonusKey, number>;
@@ -583,52 +653,15 @@ function ensurePermanentStatusContainer(statData: any): Record<string, any> {
 }
 
 // 获取当前天赋ID
-const currentTalentId = computed(() => {
-  const talents = props.characterData.技能系统?.$天赋;
-  if (!talents || Object.keys(talents).length === 0) return undefined;
-  // 返回第一个天赋的ID（玩家只能拥有一个天赋）
-  return Object.keys(talents)[0];
-});
+const currentTalentId = computed(() => getCurrentTalentId(props.characterData));
+const hasAllPass = computed(() => hasAmamiAllPass(props.characterData));
 
-// 计算商店折扣
 function getItemDiscount(item: any): number {
-  // 固定促销价（salePrice）视为有折扣
-  if (item.salePrice != null && item.price > 0) {
-    return Math.max(0, Math.min(99, Math.round(((item.price - item.salePrice) / item.price) * 100)));
-  }
-
-  const talentId = currentTalentId.value;
-  if (!talentId) return 0;
-
-  let discount = 0;
-
-  // 全局折扣
-  discount += getDailyTalentEffect(talentId, 'shop_discount_all');
-
-  // 回复类折扣
-  if (item.category === 'consumable' && (item.effect?.staminaRestore || item.effect?.pleasureReduce)) {
-    discount += getDailyTalentEffect(talentId, 'shop_discount_recovery');
-  }
-
-  // 装备折扣
-  if (item.category === 'equipment') {
-    discount += getDailyTalentEffect(talentId, 'shop_discount_equipment');
-  }
-
-  // 永久提升类折扣
-  if (item.category === 'consumable' && (item.effect?.permanent || item.effect?.permanentBonus)) {
-    discount += getDailyTalentEffect(talentId, 'shop_discount_permanent');
-  }
-
-  return Math.min(discount, 50); // 最大50%折扣
+  return getShopItemDiscount(item, currentTalentId.value, hasAllPass.value);
 }
 
-// 获取折扣后价格
 function getDiscountedPrice(item: any): number {
-  // 固定促销价优先
-  if (item.salePrice != null) return item.salePrice;
-  const discount = getItemDiscount(item);
-  return Math.floor((item.price * (100 - discount)) / 100);
+  return getShopDiscountedPrice(item, currentTalentId.value, hasAllPass.value);
 }
 
 // 天海信用点
@@ -638,9 +671,20 @@ const goldCoins = computed(() => {
 
 // 当前分类
 const activeCategory = ref<ShopCategory>('equipment');
+const stamp = 'stock-' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
 
 // 选中的物品
 const selectedItem = ref<any>(null);
+const purchaseView = ref<HTMLElement|null>(null);
+let shelfPosition = 0;
+watch(selectedItem,(selected,previous)=>{
+  const panel = (purchaseView.value ?? shelfTools.value)?.closest<HTMLElement>('.status-content');
+  if(panel && selected && !previous) shelfPosition=panel.scrollTop;
+});
+watch(selectedItem,selected=>{
+  const panel = (purchaseView.value ?? shelfTools.value)?.closest<HTMLElement>('.status-content');
+  if(panel) panel.scrollTop=selected?0:shelfPosition;
+},{flush:'post'});
 const purchaseQuantity = ref(1);
 
 type ShopModalDragTarget = 'purchase' | 'fetish';
@@ -955,2112 +999,48 @@ const selectedGrade = ref('');
 const selectedSlot = ref('');
 const selectedGender = ref('');
 const selectedAttr = ref('');
+const filtersOpen = ref(false);
+const activeFilterCount = computed(() =>
+  [selectedGrade.value, selectedSlot.value, selectedGender.value, selectedAttr.value].filter(Boolean).length,
+);
+const query = ref('');
+const matchText = computed(() => query.value.trim().toLowerCase());
+
+function clearSearch() {
+  query.value = '';
+  returnToSearch();
+  if (activeCategory.value !== 'equipment') return;
+  selectedGrade.value = selectedSlot.value = selectedGender.value = selectedAttr.value = '';
+}
+
+const shelfTools = ref<HTMLElement>();
+function returnToSearch() {
+  const bar = shelfTools.value!;
+  const panel = bar.closest<HTMLElement>('.status-content')!;
+  const offset = bar.previousElementSibling!.getBoundingClientRect().bottom - panel.getBoundingClientRect().top;
+  if (offset < 0) panel.scrollTop += offset;
+}
+
+function toggleFilters() {
+  filtersOpen.value = !filtersOpen.value;
+  if (filtersOpen.value) returnToSearch();
+}
+
+watch(activeCategory, () => {
+  query.value = '';
+  shelfPosition=0;
+});
 const gradeFilters = ['C', 'B', 'A', 'S', 'SS'];
 const slotFilters = ['主装备', '副装备', '饰品', '特殊装备'];
 const genderFilters = ['男', '女'];
 const attrFilters = ['性斗力', '忍耐力', '魅力', '幸运', '特殊'];
 
-// 所有装备列表（扁平化，突出性斗主题）
-const allEquipments = [
-  // C级装备（保持原有+增加一件饰品）
-  {
-    name: '情趣校服',
-    slot: '主装备',
-    icon: 'fas fa-shirt',
-    price: 500,
-    category: 'equipment',
-    grade: 'C',
-    gender: '女',
-    attrFocus: '忍耐力',
-    description: '经过特殊改良的校服，增加身体敏感度防护',
-    bonuses: { 基础忍耐力加成: 5, 闪避率加成: 2 },
-  },
-  {
-    name: '诱惑香囊',
-    slot: '饰品',
-    icon: 'fas fa-heart',
-    price: 600,
-    category: 'equipment',
-    grade: 'C',
-    gender: '女',
-    attrFocus: '魅力',
-    description: '散发迷人香气的小香囊',
-    bonuses: { 魅力加成: 4, 幸运加成: 2 },
-  },
-  {
-    name: '柔软皮鞭',
-    slot: '副装备',
-    icon: 'fas fa-fire',
-    price: 800,
-    category: 'equipment',
-    grade: 'C',
-    gender: '女',
-    attrFocus: '性斗力',
-    description: '入门级调教道具',
-    bonuses: { 基础性斗力加成: 6, 暴击率加成: 2 },
-  },
-  {
-    name: '丝绸手套',
-    slot: '特殊装备',
-    icon: 'fas fa-hand',
-    price: 550,
-    category: 'equipment',
-    grade: 'C',
-    gender: '女',
-    attrFocus: '魅力',
-    description: '触感极佳的丝绸手套',
-    bonuses: { 基础性斗力加成: 3, 魅力加成: 3 },
-  },
-  {
-    name: '蕾丝眼罩',
-    slot: '饰品',
-    icon: 'fas fa-eye-slash',
-    price: 450,
-    category: 'equipment',
-    grade: 'C',
-    gender: '女',
-    attrFocus: '幸运',
-    description: '增加神秘感的蕾丝眼罩',
-    bonuses: { 闪避率加成: 3, 幸运加成: 2 },
-  },
-  {
-    name: '束缚带',
-    slot: '特殊装备',
-    icon: 'fas fa-link',
-    price: 700,
-    category: 'equipment',
-    grade: 'C',
-    gender: '男',
-    attrFocus: '忍耐力',
-    description: '基础束缚道具',
-    bonuses: { 基础忍耐力加成: 4, 基础性斗力加成: 3 },
-  },
-  {
-    name: '幸运护符',
-    slot: '饰品',
-    icon: 'fas fa-clover',
-    price: 550,
-    category: 'equipment',
-    grade: 'C',
-    gender: '男',
-    attrFocus: '幸运',
-    description: '带来好运的护符',
-    bonuses: { 幸运加成: 4, 闪避率加成: 2 },
-  },
-
-  // B级装备（保持原有+增加一件饰品）
-  {
-    name: '紧身战斗服',
-    slot: '主装备',
-    icon: 'fas fa-vest',
-    price: 1500,
-    category: 'equipment',
-    grade: 'B',
-    gender: '女',
-    attrFocus: '忍耐力',
-    description: '凸显身材的紧身战斗服',
-    bonuses: { 基础忍耐力加成: 10, 魅力加成: 6, 闪避率加成: 4 },
-  },
-  {
-    name: '魅惑项圈',
-    slot: '饰品',
-    icon: 'fas fa-ring',
-    price: 1800,
-    category: 'equipment',
-    grade: 'B',
-    gender: '女',
-    attrFocus: '魅力',
-    description: '带有魔力的项圈',
-    bonuses: { 魅力加成: 10, 基础性斗力加成: 5, 暴击率加成: 3 },
-  },
-  {
-    name: '电击按摩棒',
-    slot: '副装备',
-    icon: 'fas fa-bolt',
-    price: 2000,
-    category: 'equipment',
-    grade: 'B',
-    gender: '女',
-    attrFocus: '性斗力',
-    description: '带有微电流的按摩道具',
-    bonuses: { 基础性斗力加成: 15, 暴击率加成: 5 },
-  },
-  {
-    name: '情趣内衣套装',
-    slot: '主装备',
-    icon: 'fas fa-heart',
-    price: 1600,
-    category: 'equipment',
-    grade: 'B',
-    gender: '女',
-    attrFocus: '魅力',
-    description: '精致的情趣内衣',
-    bonuses: { 魅力加成: 12, 闪避率加成: 5, 幸运加成: 4 },
-  },
-  {
-    name: '羽毛逗弄器',
-    slot: '副装备',
-    icon: 'fas fa-feather',
-    price: 1400,
-    category: 'equipment',
-    grade: 'B',
-    gender: '男',
-    attrFocus: '性斗力',
-    description: '柔软的羽毛道具',
-    bonuses: { 基础性斗力加成: 10, 魅力加成: 6 },
-  },
-  {
-    name: '震动戒指',
-    slot: '饰品',
-    icon: 'fas fa-circle',
-    price: 1700,
-    category: 'equipment',
-    grade: 'B',
-    gender: '男',
-    attrFocus: '幸运',
-    description: '带有震动功能的戒指',
-    bonuses: { 基础性斗力加成: 8, 暴击率加成: 4, 幸运加成: 3 },
-  },
-  {
-    name: '皮革束缚套装',
-    slot: '特殊装备',
-    icon: 'fas fa-lock',
-    price: 2200,
-    category: 'equipment',
-    grade: 'B',
-    gender: '男',
-    attrFocus: '忍耐力',
-    description: '高级皮革束缚道具',
-    bonuses: { 基础忍耐力加成: 12, 基础性斗力加成: 8 },
-  },
-  {
-    name: '强化护腕',
-    slot: '饰品',
-    icon: 'fas fa-hand-fist',
-    price: 1750,
-    category: 'equipment',
-    grade: 'B',
-    gender: '男',
-    attrFocus: '性斗力',
-    description: '增强力量的护腕',
-    bonuses: { 基础性斗力加成: 12, 暴击率加成: 4 },
-  },
-
-  // A级装备 - 女性性斗力系（主副饰品×2特殊）
-  {
-    name: '女王战甲',
-    slot: '主装备',
-    icon: 'fas fa-crown',
-    price: 4000,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '性斗力',
-    description: '彰显支配力的战斗装束',
-    bonuses: { 基础性斗力加成: 25, 基础忍耐力加成: 15, 暴击率加成: 8 },
-  },
-  {
-    name: '高级调教鞭',
-    slot: '副装备',
-    icon: 'fas fa-gavel',
-    price: 5000,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '性斗力',
-    description: '专业级调教道具',
-    bonuses: { 基础性斗力加成: 28, 暴击率加成: 10, 基础性斗力成算: 3 },
-  },
-  {
-    name: '淫纹刺青',
-    slot: '饰品',
-    icon: 'fas fa-fire-flame-curved',
-    price: 4800,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '性斗力',
-    description: '增强性斗力的魔法刺青',
-    bonuses: { 基础性斗力加成: 22, 基础性斗力成算: 5, 暴击率加成: 6 },
-  },
-  {
-    name: '欲望宝珠',
-    slot: '饰品',
-    icon: 'fas fa-gem',
-    price: 4600,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '性斗力',
-    description: '蕴含欲望之力的宝珠',
-    bonuses: { 基础性斗力加成: 20, 暴击率加成: 8, 基础性斗力成算: 4 },
-  },
-  {
-    name: '触手束缚器',
-    slot: '特殊装备',
-    icon: 'fas fa-spider',
-    price: 6000,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '性斗力',
-    description: '活体触手束缚道具',
-    bonuses: { 基础性斗力加成: 25, 基础忍耐力加成: 15, 暴击率加成: 8 },
-  },
-
-  // A级装备 - 女性忍耐力系
-  {
-    name: '坚韧战衣',
-    slot: '主装备',
-    icon: 'fas fa-shield',
-    price: 4200,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '忍耐力',
-    description: '极强防护的战斗服',
-    bonuses: { 基础忍耐力加成: 28, 基础性斗力加成: 12, 闪避率加成: 8 },
-  },
-  {
-    name: '防护法杖',
-    slot: '副装备',
-    icon: 'fas fa-wand-magic',
-    price: 4800,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '忍耐力',
-    description: '提供防护的魔法杖',
-    bonuses: { 基础忍耐力加成: 25, 基础忍耐力成算: 5, 闪避率加成: 6 },
-  },
-  {
-    name: '守护之心',
-    slot: '饰品',
-    icon: 'fas fa-heart-pulse',
-    price: 4500,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '忍耐力',
-    description: '守护之力的结晶',
-    bonuses: { 基础忍耐力加成: 22, 基础忍耐力成算: 4, 闪避率加成: 5 },
-  },
-  {
-    name: '坚韧护符',
-    slot: '饰品',
-    icon: 'fas fa-shield-heart',
-    price: 4400,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '忍耐力',
-    description: '增强忍耐的护符',
-    bonuses: { 基础忍耐力加成: 20, 闪避率加成: 8, 基础忍耐力成算: 3 },
-  },
-  {
-    name: '不屈锁链',
-    slot: '特殊装备',
-    icon: 'fas fa-link',
-    price: 5800,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '忍耐力',
-    description: '永不屈服的锁链',
-    bonuses: { 基础忍耐力加成: 26, 基础性斗力加成: 10, 基础忍耐力成算: 6 },
-  },
-
-  // A级装备 - 女性魅力系
-  {
-    name: '魅惑女王装',
-    slot: '主装备',
-    icon: 'fas fa-user-secret',
-    price: 4100,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '魅力',
-    description: '散发魅力的女王装束',
-    bonuses: { 魅力加成: 28, 基础性斗力加成: 12, 暴击率加成: 6 },
-  },
-  {
-    name: '诱惑之鞭',
-    slot: '副装备',
-    icon: 'fas fa-fire',
-    price: 4700,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '魅力',
-    description: '充满诱惑力的皮鞭',
-    bonuses: { 魅力加成: 25, 基础性斗力加成: 15, 暴击率加成: 5 },
-  },
-  {
-    name: '催情宝石吊坠',
-    slot: '饰品',
-    icon: 'fas fa-gem',
-    price: 4500,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '魅力',
-    description: '蕴含催情魔力的宝石',
-    bonuses: { 魅力加成: 22, 基础性斗力加成: 10, 暴击率加成: 8 },
-  },
-  {
-    name: '魅惑耳环',
-    slot: '饰品',
-    icon: 'fas fa-circle',
-    price: 4300,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '魅力',
-    description: '增强魅力的耳环',
-    bonuses: { 魅力加成: 20, 幸运加成: 8, 暴击率加成: 6 },
-  },
-  {
-    name: '诱惑丝带',
-    slot: '特殊装备',
-    icon: 'fas fa-ribbon',
-    price: 5600,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '魅力',
-    description: '充满诱惑的丝带',
-    bonuses: { 魅力加成: 26, 基础性斗力加成: 12, 闪避率加成: 8 },
-  },
-
-  // A级装备 - 女性幸运系
-  {
-    name: '幸运女神装',
-    slot: '主装备',
-    icon: 'fas fa-clover',
-    price: 4000,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '幸运',
-    description: '幸运女神的祝福',
-    bonuses: { 幸运加成: 25, 闪避率加成: 12, 魅力加成: 10 },
-  },
-  {
-    name: '命运之杖',
-    slot: '副装备',
-    icon: 'fas fa-wand-sparkles',
-    price: 4600,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '幸运',
-    description: '操控命运的魔杖',
-    bonuses: { 幸运加成: 22, 暴击率加成: 10, 闪避率加成: 8 },
-  },
-  {
-    name: '魅魔之翼',
-    slot: '特殊装备',
-    icon: 'fas fa-wind',
-    price: 5500,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '幸运',
-    description: '传说中魅魔的羽翼',
-    bonuses: { 幸运加成: 24, 闪避率加成: 12, 魅力加成: 10 },
-  },
-  {
-    name: '幸运星坠',
-    slot: '饰品',
-    icon: 'fas fa-star',
-    price: 4400,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '幸运',
-    description: '幸运之星的碎片',
-    bonuses: { 幸运加成: 20, 闪避率加成: 10, 暴击率加成: 6 },
-  },
-  {
-    name: '命运之环',
-    slot: '饰品',
-    icon: 'fas fa-ring',
-    price: 4200,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '幸运',
-    description: '改变命运的戒指',
-    bonuses: { 幸运加成: 18, 闪避率加成: 8, 暴击率加成: 8 },
-  },
-
-  // A级装备 - 男性性斗力系
-  {
-    name: '征服者战甲',
-    slot: '主装备',
-    icon: 'fas fa-user-ninja',
-    price: 4100,
-    category: 'equipment',
-    grade: 'A',
-    gender: '男',
-    attrFocus: '性斗力',
-    description: '征服者的强力战甲',
-    bonuses: { 基础性斗力加成: 26, 基础忍耐力加成: 14, 暴击率加成: 8 },
-  },
-  {
-    name: '支配之鞭',
-    slot: '副装备',
-    icon: 'fas fa-gavel',
-    price: 5100,
-    category: 'equipment',
-    grade: 'A',
-    gender: '男',
-    attrFocus: '性斗力',
-    description: '彰显支配力的皮鞭',
-    bonuses: { 基础性斗力加成: 29, 暴击率加成: 11, 基础性斗力成算: 3 },
-  },
-  {
-    name: '力量印记',
-    slot: '饰品',
-    icon: 'fas fa-fire',
-    price: 4700,
-    category: 'equipment',
-    grade: 'A',
-    gender: '男',
-    attrFocus: '性斗力',
-    description: '力量的象征',
-    bonuses: { 基础性斗力加成: 23, 基础性斗力成算: 5, 暴击率加成: 7 },
-  },
-  {
-    name: '战斗护腕',
-    slot: '饰品',
-    icon: 'fas fa-hand-fist',
-    price: 4500,
-    category: 'equipment',
-    grade: 'A',
-    gender: '男',
-    attrFocus: '性斗力',
-    description: '增强战斗力的护腕',
-    bonuses: { 基础性斗力加成: 21, 暴击率加成: 9, 基础性斗力成算: 4 },
-  },
-  {
-    name: '束缚锁链',
-    slot: '特殊装备',
-    icon: 'fas fa-link',
-    price: 6100,
-    category: 'equipment',
-    grade: 'A',
-    gender: '男',
-    attrFocus: '性斗力',
-    description: '强力的束缚锁链',
-    bonuses: { 基础性斗力加成: 26, 基础忍耐力加成: 16, 暴击率加成: 8 },
-  },
-
-  // A级装备 - 男性忍耐力系
-  {
-    name: '不屈战甲',
-    slot: '主装备',
-    icon: 'fas fa-shield',
-    price: 4300,
-    category: 'equipment',
-    grade: 'A',
-    gender: '男',
-    attrFocus: '忍耐力',
-    description: '永不屈服的战甲',
-    bonuses: { 基础忍耐力加成: 29, 基础性斗力加成: 13, 闪避率加成: 8 },
-  },
-  {
-    name: '守护之盾',
-    slot: '副装备',
-    icon: 'fas fa-shield-halved',
-    price: 4900,
-    category: 'equipment',
-    grade: 'A',
-    gender: '男',
-    attrFocus: '忍耐力',
-    description: '强力的防护盾牌',
-    bonuses: { 基础忍耐力加成: 26, 基础忍耐力成算: 5, 闪避率加成: 7 },
-  },
-  {
-    name: '坚韧徽章',
-    slot: '饰品',
-    icon: 'fas fa-medal',
-    price: 4600,
-    category: 'equipment',
-    grade: 'A',
-    gender: '男',
-    attrFocus: '忍耐力',
-    description: '坚韧不拔的徽章',
-    bonuses: { 基础忍耐力加成: 23, 基础忍耐力成算: 4, 闪避率加成: 6 },
-  },
-  {
-    name: '防护护符',
-    slot: '饰品',
-    icon: 'fas fa-shield-heart',
-    price: 4500,
-    category: 'equipment',
-    grade: 'A',
-    gender: '男',
-    attrFocus: '忍耐力',
-    description: '提供防护的护符',
-    bonuses: { 基础忍耐力加成: 21, 闪避率加成: 9, 基础忍耐力成算: 3 },
-  },
-  {
-    name: '钢铁意志',
-    slot: '特殊装备',
-    icon: 'fas fa-dumbbell',
-    price: 5900,
-    category: 'equipment',
-    grade: 'A',
-    gender: '男',
-    attrFocus: '忍耐力',
-    description: '钢铁般的意志',
-    bonuses: { 基础忍耐力加成: 27, 基础性斗力加成: 11, 基础忍耐力成算: 6 },
-  },
-
-  // A级装备 - 男性魅力系
-  {
-    name: '魅力绅士装',
-    slot: '主装备',
-    icon: 'fas fa-user-tie',
-    price: 4200,
-    category: 'equipment',
-    grade: 'A',
-    gender: '男',
-    attrFocus: '魅力',
-    description: '充满魅力的绅士装',
-    bonuses: { 魅力加成: 29, 基础性斗力加成: 13, 暴击率加成: 6 },
-  },
-  {
-    name: '诱惑之杖',
-    slot: '副装备',
-    icon: 'fas fa-wand-magic',
-    price: 4800,
-    category: 'equipment',
-    grade: 'A',
-    gender: '男',
-    attrFocus: '魅力',
-    description: '散发诱惑的魔杖',
-    bonuses: { 魅力加成: 26, 基础性斗力加成: 16, 暴击率加成: 5 },
-  },
-  {
-    name: '魅力宝石',
-    slot: '饰品',
-    icon: 'fas fa-gem',
-    price: 4600,
-    category: 'equipment',
-    grade: 'A',
-    gender: '男',
-    attrFocus: '魅力',
-    description: '增强魅力的宝石',
-    bonuses: { 魅力加成: 23, 基础性斗力加成: 11, 暴击率加成: 8 },
-  },
-  {
-    name: '诱惑戒指',
-    slot: '饰品',
-    icon: 'fas fa-ring',
-    price: 4400,
-    category: 'equipment',
-    grade: 'A',
-    gender: '男',
-    attrFocus: '魅力',
-    description: '充满诱惑的戒指',
-    bonuses: { 魅力加成: 21, 幸运加成: 9, 暴击率加成: 6 },
-  },
-  {
-    name: '魅惑披风',
-    slot: '特殊装备',
-    icon: 'fas fa-vest',
-    price: 5700,
-    category: 'equipment',
-    grade: 'A',
-    gender: '男',
-    attrFocus: '魅力',
-    description: '魅惑众生的披风',
-    bonuses: { 魅力加成: 27, 基础性斗力加成: 13, 闪避率加成: 8 },
-  },
-
-  // A级装备 - 男性幸运系
-  {
-    name: '幸运骑士装',
-    slot: '主装备',
-    icon: 'fas fa-chess-knight',
-    price: 4100,
-    category: 'equipment',
-    grade: 'A',
-    gender: '男',
-    attrFocus: '幸运',
-    description: '幸运骑士的装束',
-    bonuses: { 幸运加成: 26, 闪避率加成: 13, 魅力加成: 10 },
-  },
-  {
-    name: '幸运之剑',
-    slot: '副装备',
-    icon: 'fas fa-khanda',
-    price: 4700,
-    category: 'equipment',
-    grade: 'A',
-    gender: '男',
-    attrFocus: '幸运',
-    description: '带来好运的宝剑',
-    bonuses: { 幸运加成: 23, 暴击率加成: 11, 闪避率加成: 8 },
-  },
-  {
-    name: '幸运徽章',
-    slot: '饰品',
-    icon: 'fas fa-clover',
-    price: 4500,
-    category: 'equipment',
-    grade: 'A',
-    gender: '男',
-    attrFocus: '幸运',
-    description: '幸运的象征',
-    bonuses: { 幸运加成: 21, 闪避率加成: 11, 暴击率加成: 6 },
-  },
-  {
-    name: '命运护符',
-    slot: '饰品',
-    icon: 'fas fa-star',
-    price: 4300,
-    category: 'equipment',
-    grade: 'A',
-    gender: '男',
-    attrFocus: '幸运',
-    description: '改变命运的护符',
-    bonuses: { 幸运加成: 19, 闪避率加成: 9, 暴击率加成: 8 },
-  },
-  {
-    name: '幸运披风',
-    slot: '特殊装备',
-    icon: 'fas fa-wind',
-    price: 5600,
-    category: 'equipment',
-    grade: 'A',
-    gender: '男',
-    attrFocus: '幸运',
-    description: '幸运之风的披风',
-    bonuses: { 幸运加成: 25, 闪避率加成: 13, 魅力加成: 10 },
-  },
-
-  // S级装备 - 女性性斗力系
-  {
-    name: '淫魔女王套装',
-    slot: '主装备',
-    icon: 'fas fa-user-secret',
-    price: 10000,
-    category: 'equipment',
-    grade: 'S',
-    gender: '女',
-    attrFocus: '性斗力',
-    description: '淫魔女王的战斗装束',
-    bonuses: { 基础性斗力加成: 45, 基础忍耐力加成: 35, 魅力加成: 25, 基础性斗力成算: 8 },
-  },
-  {
-    name: '快感增幅器',
-    slot: '副装备',
-    icon: 'fas fa-wave-square',
-    price: 11000,
-    category: 'equipment',
-    grade: 'S',
-    gender: '女',
-    attrFocus: '性斗力',
-    description: '能够增幅快感的神器',
-    bonuses: { 基础性斗力加成: 50, 暴击率加成: 18, 基础性斗力成算: 10 },
-  },
-  {
-    name: '欲望烙印',
-    slot: '饰品',
-    icon: 'fas fa-fire-flame-curved',
-    price: 10500,
-    category: 'equipment',
-    grade: 'S',
-    gender: '女',
-    attrFocus: '性斗力',
-    description: '欲望的永恒烙印',
-    bonuses: { 基础性斗力加成: 42, 基础性斗力成算: 9, 暴击率加成: 14 },
-  },
-  {
-    name: '堕落宝珠',
-    slot: '饰品',
-    icon: 'fas fa-gem',
-    price: 10200,
-    category: 'equipment',
-    grade: 'S',
-    gender: '女',
-    attrFocus: '性斗力',
-    description: '堕落之力的结晶',
-    bonuses: { 基础性斗力加成: 40, 暴击率加成: 16, 基础性斗力成算: 8 },
-  },
-  {
-    name: '淫纹锁链',
-    slot: '特殊装备',
-    icon: 'fas fa-link',
-    price: 12000,
-    category: 'equipment',
-    grade: 'S',
-    gender: '女',
-    attrFocus: '性斗力',
-    description: '刻有淫纹的锁链',
-    bonuses: { 基础性斗力加成: 48, 基础忍耐力加成: 28, 暴击率加成: 15 },
-  },
-
-  // S级装备 - 女性忍耐力系
-  {
-    name: '不屈圣衣',
-    slot: '主装备',
-    icon: 'fas fa-shield',
-    price: 10200,
-    category: 'equipment',
-    grade: 'S',
-    gender: '女',
-    attrFocus: '忍耐力',
-    description: '永不屈服的圣衣',
-    bonuses: { 基础忍耐力加成: 48, 基础性斗力加成: 25, 闪避率加成: 15, 基础忍耐力成算: 8 },
-  },
-  {
-    name: '守护圣杖',
-    slot: '副装备',
-    icon: 'fas fa-wand-magic',
-    price: 11200,
-    category: 'equipment',
-    grade: 'S',
-    gender: '女',
-    attrFocus: '忍耐力',
-    description: '守护之力的圣杖',
-    bonuses: { 基础忍耐力加成: 45, 基础忍耐力成算: 10, 闪避率加成: 12 },
-  },
-  {
-    name: '永恒守护',
-    slot: '特殊装备',
-    icon: 'fas fa-shield-heart',
-    price: 13000,
-    category: 'equipment',
-    grade: 'S',
-    gender: '女',
-    attrFocus: '忍耐力',
-    description: '永恒的守护之力',
-    bonuses: { 基础忍耐力加成: 50, 基础性斗力加成: 20, 基础忍耐力成算: 11, 闪避率加成: 12 },
-  },
-  {
-    name: '坚韧之心',
-    slot: '饰品',
-    icon: 'fas fa-heart-pulse',
-    price: 10800,
-    category: 'equipment',
-    grade: 'S',
-    gender: '女',
-    attrFocus: '忍耐力',
-    description: '坚韧不拔之心',
-    bonuses: { 基础忍耐力加成: 43, 基础忍耐力成算: 9, 闪避率加成: 10 },
-  },
-  {
-    name: '不灭护符',
-    slot: '饰品',
-    icon: 'fas fa-shield-heart',
-    price: 10500,
-    category: 'equipment',
-    grade: 'S',
-    gender: '女',
-    attrFocus: '忍耐力',
-    description: '永不熄灭的护符',
-    bonuses: { 基础忍耐力加成: 40, 闪避率加成: 14, 基础忍耐力成算: 8 },
-  },
-
-  // S级装备 - 女性魅力系
-  {
-    name: '魅魔圣装',
-    slot: '主装备',
-    icon: 'fas fa-user-secret',
-    price: 10100,
-    category: 'equipment',
-    grade: 'S',
-    gender: '女',
-    attrFocus: '魅力',
-    description: '魅魔的圣洁装束',
-    bonuses: { 魅力加成: 48, 基础性斗力加成: 25, 暴击率加成: 12 },
-  },
-  {
-    name: '诱惑圣鞭',
-    slot: '副装备',
-    icon: 'fas fa-fire',
-    price: 11300,
-    category: 'equipment',
-    grade: 'S',
-    gender: '女',
-    attrFocus: '魅力',
-    description: '至高诱惑之鞭',
-    bonuses: { 魅力加成: 45, 基础性斗力加成: 28, 暴击率加成: 10 },
-  },
-  {
-    name: '堕落之心',
-    slot: '饰品',
-    icon: 'fas fa-heart-crack',
-    price: 12000,
-    category: 'equipment',
-    grade: 'S',
-    gender: '女',
-    attrFocus: '魅力',
-    description: '蕴含堕落力量的心形宝石',
-    bonuses: { 魅力加成: 43, 基础性斗力加成: 20, 暴击率加成: 15 },
-  },
-  {
-    name: '魅惑宝石',
-    slot: '饰品',
-    icon: 'fas fa-gem',
-    price: 10700,
-    category: 'equipment',
-    grade: 'S',
-    gender: '女',
-    attrFocus: '魅力',
-    description: '魅惑众生的宝石',
-    bonuses: { 魅力加成: 40, 幸运加成: 15, 暴击率加成: 12 },
-  },
-  {
-    name: '诱惑圣带',
-    slot: '特殊装备',
-    icon: 'fas fa-ribbon',
-    price: 12500,
-    category: 'equipment',
-    grade: 'S',
-    gender: '女',
-    attrFocus: '魅力',
-    description: '至高诱惑的圣带',
-    bonuses: { 魅力加成: 46, 基础性斗力加成: 22, 闪避率加成: 14 },
-  },
-
-  // S级装备 - 女性幸运系
-  {
-    name: '命运女神装',
-    slot: '主装备',
-    icon: 'fas fa-clover',
-    price: 10000,
-    category: 'equipment',
-    grade: 'S',
-    gender: '女',
-    attrFocus: '幸运',
-    description: '命运女神的祝福',
-    bonuses: { 幸运加成: 45, 闪避率加成: 20, 魅力加成: 18 },
-  },
-  {
-    name: '命运圣杖',
-    slot: '副装备',
-    icon: 'fas fa-wand-sparkles',
-    price: 11100,
-    category: 'equipment',
-    grade: 'S',
-    gender: '女',
-    attrFocus: '幸运',
-    description: '掌控命运的圣杖',
-    bonuses: { 幸运加成: 42, 暴击率加成: 18, 闪避率加成: 15 },
-  },
-  {
-    name: '幸运圣翼',
-    slot: '特殊装备',
-    icon: 'fas fa-wind',
-    price: 12800,
-    category: 'equipment',
-    grade: 'S',
-    gender: '女',
-    attrFocus: '幸运',
-    description: '幸运之神的羽翼',
-    bonuses: { 幸运加成: 44, 闪避率加成: 22, 魅力加成: 16 },
-  },
-  {
-    name: '命运之星',
-    slot: '饰品',
-    icon: 'fas fa-star',
-    price: 10900,
-    category: 'equipment',
-    grade: 'S',
-    gender: '女',
-    attrFocus: '幸运',
-    description: '命运之星的碎片',
-    bonuses: { 幸运加成: 40, 闪避率加成: 18, 暴击率加成: 12 },
-  },
-  {
-    name: '幸运圣环',
-    slot: '饰品',
-    icon: 'fas fa-ring',
-    price: 10600,
-    category: 'equipment',
-    grade: 'S',
-    gender: '女',
-    attrFocus: '幸运',
-    description: '幸运的圣环',
-    bonuses: { 幸运加成: 38, 闪避率加成: 16, 暴击率加成: 14 },
-  },
-
-  // S级装备 - 男性性斗力系
-  {
-    name: '征服者圣铠',
-    slot: '主装备',
-    icon: 'fas fa-chess-king',
-    price: 10500,
-    category: 'equipment',
-    grade: 'S',
-    gender: '男',
-    attrFocus: '性斗力',
-    description: '征服者的至高圣铠',
-    bonuses: { 基础性斗力加成: 46, 基础忍耐力加成: 36, 暴击率加成: 12, 基础性斗力成算: 8 },
-  },
-  {
-    name: '支配圣鞭',
-    slot: '副装备',
-    icon: 'fas fa-gavel',
-    price: 11400,
-    category: 'equipment',
-    grade: 'S',
-    gender: '男',
-    attrFocus: '性斗力',
-    description: '绝对支配之鞭',
-    bonuses: { 基础性斗力加成: 51, 暴击率加成: 19, 基础性斗力成算: 10 },
-  },
-  {
-    name: '力量圣印',
-    slot: '饰品',
-    icon: 'fas fa-fire',
-    price: 10800,
-    category: 'equipment',
-    grade: 'S',
-    gender: '男',
-    attrFocus: '性斗力',
-    description: '力量的圣印',
-    bonuses: { 基础性斗力加成: 44, 基础性斗力成算: 9, 暴击率加成: 15 },
-  },
-  {
-    name: '战神护腕',
-    slot: '饰品',
-    icon: 'fas fa-hand-fist',
-    price: 10600,
-    category: 'equipment',
-    grade: 'S',
-    gender: '男',
-    attrFocus: '性斗力',
-    description: '战神的护腕',
-    bonuses: { 基础性斗力加成: 42, 暴击率加成: 17, 基础性斗力成算: 8 },
-  },
-  {
-    name: '支配圣链',
-    slot: '特殊装备',
-    icon: 'fas fa-link',
-    price: 12300,
-    category: 'equipment',
-    grade: 'S',
-    gender: '男',
-    attrFocus: '性斗力',
-    description: '支配一切的圣链',
-    bonuses: { 基础性斗力加成: 49, 基础忍耐力加成: 30, 暴击率加成: 16 },
-  },
-
-  // S级装备 - 男性忍耐力系
-  {
-    name: '不灭圣铠',
-    slot: '主装备',
-    icon: 'fas fa-shield',
-    price: 10600,
-    category: 'equipment',
-    grade: 'S',
-    gender: '男',
-    attrFocus: '忍耐力',
-    description: '永不破灭的圣铠',
-    bonuses: { 基础忍耐力加成: 50, 基础性斗力加成: 26, 闪避率加成: 15, 基础忍耐力成算: 8 },
-  },
-  {
-    name: '守护圣盾',
-    slot: '副装备',
-    icon: 'fas fa-shield-halved',
-    price: 11500,
-    category: 'equipment',
-    grade: 'S',
-    gender: '男',
-    attrFocus: '忍耐力',
-    description: '至高守护之盾',
-    bonuses: { 基础忍耐力加成: 47, 基础忍耐力成算: 10, 闪避率加成: 13 },
-  },
-  {
-    name: '坚韧圣章',
-    slot: '饰品',
-    icon: 'fas fa-medal',
-    price: 11000,
-    category: 'equipment',
-    grade: 'S',
-    gender: '男',
-    attrFocus: '忍耐力',
-    description: '坚韧的圣章',
-    bonuses: { 基础忍耐力加成: 44, 基础忍耐力成算: 9, 闪避率加成: 11 },
-  },
-  {
-    name: '守护圣符',
-    slot: '饰品',
-    icon: 'fas fa-shield-heart',
-    price: 10800,
-    category: 'equipment',
-    grade: 'S',
-    gender: '男',
-    attrFocus: '忍耐力',
-    description: '守护的圣符',
-    bonuses: { 基础忍耐力加成: 42, 闪避率加成: 15, 基础忍耐力成算: 8 },
-  },
-  {
-    name: '绝对支配锁链',
-    slot: '特殊装备',
-    icon: 'fas fa-link',
-    price: 13000,
-    category: 'equipment',
-    grade: 'S',
-    gender: '男',
-    attrFocus: '忍耐力',
-    description: '无法挣脱的支配锁链',
-    bonuses: { 基础忍耐力加成: 52, 基础性斗力加成: 25, 基础忍耐力成算: 11, 暴击率加成: 10 },
-  },
-
-  // S级装备 - 男性魅力系
-  {
-    name: '魅惑帝王装',
-    slot: '主装备',
-    icon: 'fas fa-user-tie',
-    price: 10400,
-    category: 'equipment',
-    grade: 'S',
-    gender: '男',
-    attrFocus: '魅力',
-    description: '魅惑帝王的装束',
-    bonuses: { 魅力加成: 50, 基础性斗力加成: 26, 暴击率加成: 12 },
-  },
-  {
-    name: '诱惑圣杖',
-    slot: '副装备',
-    icon: 'fas fa-wand-magic',
-    price: 11600,
-    category: 'equipment',
-    grade: 'S',
-    gender: '男',
-    attrFocus: '魅力',
-    description: '至高诱惑的圣杖',
-    bonuses: { 魅力加成: 47, 基础性斗力加成: 30, 暴击率加成: 10 },
-  },
-  {
-    name: '魅惑之王冠',
-    slot: '饰品',
-    icon: 'fas fa-crown',
-    price: 12500,
-    category: 'equipment',
-    grade: 'S',
-    gender: '男',
-    attrFocus: '魅力',
-    description: '魅惑之王的王冠',
-    bonuses: { 魅力加成: 46, 基础性斗力加成: 22, 暴击率加成: 14 },
-  },
-  {
-    name: '魅力圣石',
-    slot: '饰品',
-    icon: 'fas fa-gem',
-    price: 11100,
-    category: 'equipment',
-    grade: 'S',
-    gender: '男',
-    attrFocus: '魅力',
-    description: '魅力的圣石',
-    bonuses: { 魅力加成: 44, 幸运加成: 16, 暴击率加成: 12 },
-  },
-  {
-    name: '魅惑圣袍',
-    slot: '特殊装备',
-    icon: 'fas fa-vest',
-    price: 12800,
-    category: 'equipment',
-    grade: 'S',
-    gender: '男',
-    attrFocus: '魅力',
-    description: '魅惑众生的圣袍',
-    bonuses: { 魅力加成: 48, 基础性斗力加成: 24, 闪避率加成: 14 },
-  },
-
-  // S级装备 - 男性幸运系
-  {
-    name: '幸运帝王装',
-    slot: '主装备',
-    icon: 'fas fa-chess-knight',
-    price: 10300,
-    category: 'equipment',
-    grade: 'S',
-    gender: '男',
-    attrFocus: '幸运',
-    description: '幸运帝王的装束',
-    bonuses: { 幸运加成: 47, 闪避率加成: 21, 魅力加成: 18 },
-  },
-  {
-    name: '命运主宰',
-    slot: '副装备',
-    icon: 'fas fa-dice',
-    price: 11500,
-    category: 'equipment',
-    grade: 'S',
-    gender: '男',
-    attrFocus: '幸运',
-    description: '主宰命运的神器',
-    bonuses: { 幸运加成: 44, 暴击率加成: 19, 闪避率加成: 16 },
-  },
-  {
-    name: '幸运圣章',
-    slot: '饰品',
-    icon: 'fas fa-clover',
-    price: 11200,
-    category: 'equipment',
-    grade: 'S',
-    gender: '男',
-    attrFocus: '幸运',
-    description: '幸运的圣章',
-    bonuses: { 幸运加成: 42, 闪避率加成: 19, 暴击率加成: 12 },
-  },
-  {
-    name: '命运圣符',
-    slot: '饰品',
-    icon: 'fas fa-star',
-    price: 10900,
-    category: 'equipment',
-    grade: 'S',
-    gender: '男',
-    attrFocus: '幸运',
-    description: '命运的圣符',
-    bonuses: { 幸运加成: 40, 闪避率加成: 17, 暴击率加成: 14 },
-  },
-  {
-    name: '幸运圣袍',
-    slot: '特殊装备',
-    icon: 'fas fa-wind',
-    price: 13100,
-    category: 'equipment',
-    grade: 'S',
-    gender: '男',
-    attrFocus: '幸运',
-    description: '幸运之风的圣袍',
-    bonuses: { 幸运加成: 46, 闪避率加成: 23, 魅力加成: 16 },
-  },
-
-  // S级装备 - 春节限定·女（特殊系）
-  {
-    name: '瑞雪霓裳·春华',
-    slot: '主装备',
-    icon: 'fas fa-snowflake',
-    price: 18888,
-    category: 'equipment',
-    grade: 'S',
-    gender: '女',
-    attrFocus: '特殊',
-    description: '春节限定——以瑞雪为纱、梅花为饰的华丽霓裳，传闻穿戴者可得新年福运加身',
-    bonuses: { 幸运加成: 88, 魅力加成: 18, 基础性斗力成算: 8 },
-  },
-  {
-    name: '红鸾折扇',
-    slot: '副装备',
-    icon: 'fas fa-fan',
-    price: 18888,
-    category: 'equipment',
-    grade: 'S',
-    gender: '女',
-    attrFocus: '特殊',
-    description: '春节限定——绘有鸾凤和鸣图案的朱红折扇，扇风可引来桃花运',
-    bonuses: { 幸运加成: 88, 魅力加成: 18, 基础性斗力成算: 8 },
-  },
-  {
-    name: '金玉如意玲珑璧',
-    slot: '饰品',
-    icon: 'fas fa-yin-yang',
-    price: 18888,
-    category: 'equipment',
-    grade: 'S',
-    gender: '女',
-    attrFocus: '特殊',
-    description: '春节限定——金镶玉如意花纹的玲珑玉璧，佩戴可化险为夷',
-    bonuses: { 幸运加成: 88, 魅力加成: 18, 基础性斗力成算: 8 },
-  },
-  {
-    name: '桃花结红绳',
-    slot: '饰品',
-    icon: 'fas fa-heart',
-    price: 18888,
-    category: 'equipment',
-    grade: 'S',
-    gender: '女',
-    attrFocus: '特殊',
-    description: '春节限定——以桃木珠与红绳编织的手链，据说能牵动桃花姻缘',
-    bonuses: { 幸运加成: 88, 魅力加成: 18, 基础性斗力成算: 8 },
-  },
-  {
-    name: '鞭炮缠腰带',
-    slot: '特殊装备',
-    icon: 'fas fa-fire',
-    price: 18888,
-    category: 'equipment',
-    grade: 'S',
-    gender: '女',
-    attrFocus: '特殊',
-    description: '春节限定——以迸溅焰火为灵感的腰饰，驱邪避凶、好运连连',
-    bonuses: { 幸运加成: 88, 魅力加成: 18, 基础性斗力成算: 8 },
-  },
-
-  // S级装备 - 春节限定·男（特殊系）
-  {
-    name: '麒麟战袍·岁寒',
-    slot: '主装备',
-    icon: 'fas fa-dragon',
-    price: 18888,
-    category: 'equipment',
-    grade: 'S',
-    gender: '男',
-    attrFocus: '特殊',
-    description: '春节限定——织入麒麟瑞兽纹的墨色战袍，据传可趋吉避凶',
-    bonuses: { 幸运加成: 88, 魅力加成: 18, 基础性斗力成算: 8 },
-  },
-  {
-    name: '爆竹焚天笏',
-    slot: '副装备',
-    icon: 'fas fa-wand-sparkles',
-    price: 18888,
-    category: 'equipment',
-    grade: 'S',
-    gender: '男',
-    attrFocus: '特殊',
-    description: '春节限定——唤起爆竹烈焰的金笏，一击之间驱散秽气',
-    bonuses: { 幸运加成: 88, 魅力加成: 18, 基础性斗力成算: 8 },
-  },
-  {
-    name: '祥龙衔珠扣',
-    slot: '饰品',
-    icon: 'fas fa-circle',
-    price: 18888,
-    category: 'equipment',
-    grade: 'S',
-    gender: '男',
-    attrFocus: '特殊',
-    description: '春节限定——龙形衔珠腰扣，龙气护体、逢凶化吉',
-    bonuses: { 幸运加成: 88, 魅力加成: 18, 基础性斗力成算: 8 },
-  },
-  {
-    name: '福字金锁链',
-    slot: '饰品',
-    icon: 'fas fa-lock',
-    price: 18888,
-    category: 'equipment',
-    grade: 'S',
-    gender: '男',
-    attrFocus: '特殊',
-    description: '春节限定——"福"字浮雕的长命金锁，锁住好运、百邪不侵',
-    bonuses: { 幸运加成: 88, 魅力加成: 18, 基础性斗力成算: 8 },
-  },
-  {
-    name: '年兽獠牙饰环',
-    slot: '特殊装备',
-    icon: 'fas fa-paw',
-    price: 18888,
-    category: 'equipment',
-    grade: 'S',
-    gender: '男',
-    attrFocus: '特殊',
-    description: '春节限定——以年兽之牙磨制的臂环，威慑魔物、福运滔天',
-    bonuses: { 幸运加成: 88, 魅力加成: 18, 基础性斗力成算: 8 },
-  },
-
-  // SS级装备 - 女性性斗力系
-  {
-    name: '魅魔女皇圣衣',
-    slot: '主装备',
-    icon: 'fas fa-sun',
-    price: 30000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '女',
-    attrFocus: '性斗力',
-    description: '魅魔女皇的至高圣衣',
-    bonuses: { 基础性斗力加成: 70, 基础忍耐力加成: 60, 魅力加成: 50, 基础性斗力成算: 15, 基础忍耐力成算: 12 },
-  },
-  {
-    name: '禁忌快感杖',
-    slot: '副装备',
-    icon: 'fas fa-wand-sparkles',
-    price: 40000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '女',
-    attrFocus: '性斗力',
-    description: '禁忌的快感魔杖',
-    bonuses: { 基础性斗力加成: 85, 暴击率加成: 28, 基础性斗力成算: 18, 魅力加成: 35 },
-  },
-  {
-    name: '终极欲望印记',
-    slot: '饰品',
-    icon: 'fas fa-fire-flame-curved',
-    price: 32000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '女',
-    attrFocus: '性斗力',
-    description: '终极欲望的烙印',
-    bonuses: { 基础性斗力加成: 68, 基础性斗力成算: 16, 暴击率加成: 24 },
-  },
-  {
-    name: '堕落神石',
-    slot: '饰品',
-    icon: 'fas fa-gem',
-    price: 31000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '女',
-    attrFocus: '性斗力',
-    description: '堕落神力的结晶',
-    bonuses: { 基础性斗力加成: 65, 暴击率加成: 26, 基础性斗力成算: 15 },
-  },
-  {
-    name: '淫纹神链',
-    slot: '特殊装备',
-    icon: 'fas fa-link',
-    price: 38000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '女',
-    attrFocus: '性斗力',
-    description: '刻有神级淫纹的锁链',
-    bonuses: { 基础性斗力加成: 75, 基础忍耐力加成: 50, 暴击率加成: 22, 基础性斗力成算: 14 },
-  },
-
-  // SS级装备 - 女性忍耐力系
-  {
-    name: '永恒圣衣',
-    slot: '主装备',
-    icon: 'fas fa-shield',
-    price: 31000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '女',
-    attrFocus: '忍耐力',
-    description: '永恒不灭的圣衣',
-    bonuses: { 基础忍耐力加成: 75, 基础性斗力加成: 45, 闪避率加成: 25, 基础忍耐力成算: 15 },
-  },
-  {
-    name: '守护神杖',
-    slot: '副装备',
-    icon: 'fas fa-wand-magic',
-    price: 35000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '女',
-    attrFocus: '忍耐力',
-    description: '守护神力的圣杖',
-    bonuses: { 基础忍耐力加成: 72, 基础忍耐力成算: 18, 闪避率加成: 22 },
-  },
-  {
-    name: '不灭圣盾',
-    slot: '特殊装备',
-    icon: 'fas fa-shield-heart',
-    price: 38000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '女',
-    attrFocus: '忍耐力',
-    description: '永不破灭的圣盾',
-    bonuses: { 基础忍耐力加成: 78, 基础性斗力加成: 40, 基础忍耐力成算: 19, 闪避率加成: 20 },
-  },
-  {
-    name: '永恒之心',
-    slot: '饰品',
-    icon: 'fas fa-heart-pulse',
-    price: 33000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '女',
-    attrFocus: '忍耐力',
-    description: '永恒不灭之心',
-    bonuses: { 基础忍耐力加成: 70, 基础忍耐力成算: 16, 闪避率加成: 18 },
-  },
-  {
-    name: '不灭神符',
-    slot: '饰品',
-    icon: 'fas fa-shield-heart',
-    price: 32000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '女',
-    attrFocus: '忍耐力',
-    description: '永不熄灭的神符',
-    bonuses: { 基础忍耐力加成: 68, 闪避率加成: 24, 基础忍耐力成算: 15 },
-  },
-
-  // SS级装备 - 女性魅力系
-  {
-    name: '魅魔神装',
-    slot: '主装备',
-    icon: 'fas fa-user-secret',
-    price: 30500,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '女',
-    attrFocus: '魅力',
-    description: '魅魔神级装束',
-    bonuses: { 魅力加成: 75, 基础性斗力加成: 45, 暴击率加成: 20 },
-  },
-  {
-    name: '诱惑神鞭',
-    slot: '副装备',
-    icon: 'fas fa-fire',
-    price: 36000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '女',
-    attrFocus: '魅力',
-    description: '神级诱惑之鞭',
-    bonuses: { 魅力加成: 72, 基础性斗力加成: 50, 暴击率加成: 18 },
-  },
-  {
-    name: '永恒欲望之环',
-    slot: '饰品',
-    icon: 'fas fa-star',
-    price: 35000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '女',
-    attrFocus: '魅力',
-    description: '永不熄灭的欲望之环',
-    bonuses: { 魅力加成: 70, 幸运加成: 30, 暴击率加成: 25 },
-  },
-  {
-    name: '魅惑神石',
-    slot: '饰品',
-    icon: 'fas fa-gem',
-    price: 33500,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '女',
-    attrFocus: '魅力',
-    description: '魅惑神力的宝石',
-    bonuses: { 魅力加成: 68, 幸运加成: 28, 暴击率加成: 22 },
-  },
-  {
-    name: '诱惑神带',
-    slot: '特殊装备',
-    icon: 'fas fa-ribbon',
-    price: 39000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '女',
-    attrFocus: '魅力',
-    description: '神级诱惑的圣带',
-    bonuses: { 魅力加成: 73, 基础性斗力加成: 42, 闪避率加成: 24 },
-  },
-
-  // SS级装备 - 女性幸运系
-  {
-    name: '命运女神冠',
-    slot: '主装备',
-    icon: 'fas fa-clover',
-    price: 30000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '女',
-    attrFocus: '幸运',
-    description: '命运女神的神冠',
-    bonuses: { 幸运加成: 72, 闪避率加成: 35, 魅力加成: 30 },
-  },
-  {
-    name: '命运神杖',
-    slot: '副装备',
-    icon: 'fas fa-wand-sparkles',
-    price: 34000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '女',
-    attrFocus: '幸运',
-    description: '掌控命运的神杖',
-    bonuses: { 幸运加成: 68, 暴击率加成: 30, 闪避率加成: 28 },
-  },
-  {
-    name: '幸运神翼',
-    slot: '特殊装备',
-    icon: 'fas fa-wind',
-    price: 40000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '女',
-    attrFocus: '幸运',
-    description: '幸运之神的神翼',
-    bonuses: { 幸运加成: 70, 闪避率加成: 38, 魅力加成: 28 },
-  },
-  {
-    name: '命运神星',
-    slot: '饰品',
-    icon: 'fas fa-star',
-    price: 34500,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '女',
-    attrFocus: '幸运',
-    description: '命运神星的碎片',
-    bonuses: { 幸运加成: 66, 闪避率加成: 32, 暴击率加成: 22 },
-  },
-  {
-    name: '幸运神环',
-    slot: '饰品',
-    icon: 'fas fa-ring',
-    price: 33000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '女',
-    attrFocus: '幸运',
-    description: '幸运的神环',
-    bonuses: { 幸运加成: 64, 闪避率加成: 30, 暴击率加成: 24 },
-  },
-
-  // SS级装备 - 男性性斗力系
-  {
-    name: '至高征服者',
-    slot: '主装备',
-    icon: 'fas fa-dragon',
-    price: 32000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '男',
-    attrFocus: '性斗力',
-    description: '至高征服者的战甲',
-    bonuses: { 基础性斗力加成: 72, 基础忍耐力加成: 62, 暴击率加成: 22, 基础性斗力成算: 15, 基础忍耐力成算: 12 },
-  },
-  {
-    name: '支配神鞭',
-    slot: '副装备',
-    icon: 'fas fa-gavel',
-    price: 37000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '男',
-    attrFocus: '性斗力',
-    description: '绝对支配的神鞭',
-    bonuses: { 基础性斗力加成: 87, 暴击率加成: 30, 基础性斗力成算: 18 },
-  },
-  {
-    name: '力量神印',
-    slot: '饰品',
-    icon: 'fas fa-fire',
-    price: 33500,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '男',
-    attrFocus: '性斗力',
-    description: '力量神力的圣印',
-    bonuses: { 基础性斗力加成: 70, 基础性斗力成算: 16, 暴击率加成: 26 },
-  },
-  {
-    name: '战神圣腕',
-    slot: '饰品',
-    icon: 'fas fa-hand-fist',
-    price: 32500,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '男',
-    attrFocus: '性斗力',
-    description: '战神的圣腕',
-    bonuses: { 基础性斗力加成: 68, 暴击率加成: 28, 基础性斗力成算: 15 },
-  },
-  {
-    name: '支配神链',
-    slot: '特殊装备',
-    icon: 'fas fa-link',
-    price: 39000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '男',
-    attrFocus: '性斗力',
-    description: '支配一切的神链',
-    bonuses: { 基础性斗力加成: 76, 基础忍耐力加成: 52, 暴击率加成: 24, 基础性斗力成算: 14 },
-  },
-
-  // SS级装备 - 男性忍耐力系
-  {
-    name: '不灭神铠',
-    slot: '主装备',
-    icon: 'fas fa-shield',
-    price: 32500,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '男',
-    attrFocus: '忍耐力',
-    description: '永不破灭的神铠',
-    bonuses: { 基础忍耐力加成: 78, 基础性斗力加成: 48, 闪避率加成: 26, 基础忍耐力成算: 15 },
-  },
-  {
-    name: '守护神盾',
-    slot: '副装备',
-    icon: 'fas fa-shield-halved',
-    price: 36500,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '男',
-    attrFocus: '忍耐力',
-    description: '至高守护的神盾',
-    bonuses: { 基础忍耐力加成: 75, 基础忍耐力成算: 18, 闪避率加成: 24 },
-  },
-  {
-    name: '坚韧神章',
-    slot: '饰品',
-    icon: 'fas fa-medal',
-    price: 34000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '男',
-    attrFocus: '忍耐力',
-    description: '坚韧神力的圣章',
-    bonuses: { 基础忍耐力加成: 72, 基础忍耐力成算: 16, 闪避率加成: 20 },
-  },
-  {
-    name: '守护神符',
-    slot: '饰品',
-    icon: 'fas fa-shield-heart',
-    price: 33000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '男',
-    attrFocus: '忍耐力',
-    description: '守护神力的圣符',
-    bonuses: { 基础忍耐力加成: 70, 闪避率加成: 26, 基础忍耐力成算: 15 },
-  },
-  {
-    name: '绝对服从项圈',
-    slot: '特殊装备',
-    icon: 'fas fa-crown',
-    price: 45000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '男',
-    attrFocus: '忍耐力',
-    description: '令对手绝对服从的神器',
-    bonuses: { 基础忍耐力加成: 80, 基础性斗力加成: 45, 魅力加成: 40, 基础忍耐力成算: 19, 暴击率加成: 20 },
-  },
-
-  // SS级装备 - 男性魅力系
-  {
-    name: '魅惑神皇装',
-    slot: '主装备',
-    icon: 'fas fa-user-tie',
-    price: 31500,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '男',
-    attrFocus: '魅力',
-    description: '魅惑神皇的装束',
-    bonuses: { 魅力加成: 78, 基础性斗力加成: 48, 暴击率加成: 20 },
-  },
-  {
-    name: '诱惑神杖',
-    slot: '副装备',
-    icon: 'fas fa-wand-magic',
-    price: 37500,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '男',
-    attrFocus: '魅力',
-    description: '至高诱惑的神杖',
-    bonuses: { 魅力加成: 75, 基础性斗力加成: 52, 暴击率加成: 18 },
-  },
-  {
-    name: '至尊魅力',
-    slot: '饰品',
-    icon: 'fas fa-gem',
-    price: 36000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '男',
-    attrFocus: '魅力',
-    description: '至高无上的魅力宝石',
-    bonuses: { 魅力加成: 73, 基础性斗力加成: 35, 暴击率加成: 24 },
-  },
-  {
-    name: '魅力神石',
-    slot: '饰品',
-    icon: 'fas fa-gem',
-    price: 34500,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '男',
-    attrFocus: '魅力',
-    description: '魅力神力的宝石',
-    bonuses: { 魅力加成: 70, 幸运加成: 30, 暴击率加成: 22 },
-  },
-  {
-    name: '魅惑神袍',
-    slot: '特殊装备',
-    icon: 'fas fa-vest',
-    price: 40000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '男',
-    attrFocus: '魅力',
-    description: '魅惑众生的神袍',
-    bonuses: { 魅力加成: 76, 基础性斗力加成: 44, 闪避率加成: 24 },
-  },
-
-  // SS级装备 - 男性幸运系
-  {
-    name: '幸运神皇装',
-    slot: '主装备',
-    icon: 'fas fa-chess-knight',
-    price: 31000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '男',
-    attrFocus: '幸运',
-    description: '幸运神皇的装束',
-    bonuses: { 幸运加成: 75, 闪避率加成: 36, 魅力加成: 30 },
-  },
-  {
-    name: '命运终结者',
-    slot: '副装备',
-    icon: 'fas fa-bolt',
-    price: 42000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '男',
-    attrFocus: '幸运',
-    description: '终结一切的命运之力',
-    bonuses: { 幸运加成: 70, 暴击率加成: 32, 闪避率加成: 30 },
-  },
-  {
-    name: '幸运神章',
-    slot: '饰品',
-    icon: 'fas fa-clover',
-    price: 35000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '男',
-    attrFocus: '幸运',
-    description: '幸运神力的圣章',
-    bonuses: { 幸运加成: 68, 闪避率加成: 34, 暴击率加成: 22 },
-  },
-  {
-    name: '命运神符',
-    slot: '饰品',
-    icon: 'fas fa-star',
-    price: 34000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '男',
-    attrFocus: '幸运',
-    description: '命运神力的圣符',
-    bonuses: { 幸运加成: 66, 闪避率加成: 32, 暴击率加成: 24 },
-  },
-  {
-    name: '幸运神袍',
-    slot: '特殊装备',
-    icon: 'fas fa-wind',
-    price: 41000,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '男',
-    attrFocus: '幸运',
-    description: '幸运之风的神袍',
-    bonuses: { 幸运加成: 72, 闪避率加成: 40, 魅力加成: 28 },
-  },
-
-  // 华夏新年 & 特色装备
-  {
-    name: '财运红内裤',
-    slot: '特殊装备',
-    icon: 'fas fa-socks',
-    price: 188,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '特殊',
-    description:
-      '用本命年大红色染就的丁字裤，剥开后露出的红色布料紧贴脚心和私处，吐息间透出隐秘的红色诱惑——据说能带来好运',
-    bonuses: { 幸运加成: 10, 基础忍耐力加成: 5 },
-  },
-  {
-    name: '恭喜发财铜钱乳夹',
-    slot: '饰品',
-    icon: 'fas fa-coins',
-    price: 666,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '特殊',
-    description:
-      '铜钱形状的金属夹子严密地夺住两粒敦起的乳尖，夹子下垂的红色流苏随身体摇曳而颤动，每一步都牵动乳尖带来酢麻快感，无比色情',
-    bonuses: { 魅力加成: 12, 幸运加成: 8, 基础忍耐力加成: -5 },
-  },
-  {
-    name: '金元宝跳蛋',
-    slot: '副装备',
-    icon: 'fas fa-egg',
-    price: 888,
-    category: 'equipment',
-    grade: 'S',
-    gender: '女',
-    attrFocus: '特殊',
-    description: '金元宝形状的冰凉跳蛋，浓厚的金属质感和沁入骨髓的冰凉在能够带来极致的刺激，振动模式可以让人瞒间崩溃',
-    bonuses: { 基础性斗力加成: 35, 幸运加成: 20, 基础性斗力成算: 5 },
-  },
-  {
-    name: '华夏色情僵尸服(带符咒版)',
-    slot: '主装备',
-    icon: 'fas fa-skull',
-    price: 6666,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '女',
-    attrFocus: '特殊',
-    description:
-      '色情的僵尸装只遮住乳尖和私处的最小面积，符咒纸贴在额头散发神秘的光芒，穿戴时胸部会不断膨胀，身体逐渐变得刺骨性感——似乎有小概率恶堕变成巨乳女僵尸',
-    bonuses: { 魅力加成: 50, 基础忍耐力加成: 40, 幸运加成: -10, 基础忍耐力成算: 10 },
-  },
-  {
-    name: '色情红绳旗袍',
-    slot: '主装备',
-    icon: 'fas fa-person-dress',
-    price: 8888,
-    category: 'equipment',
-    grade: 'S',
-    gender: '女',
-    attrFocus: '特殊',
-    description:
-      '高开叉的红色旗袍内藏红绳绑缚，红绳从胸前穿过胡桃夹住肯豆再通过膛间绕臀结系，每一步走动红绳都会摩擦敏感点，让穿戴者既兴奋又难耐',
-    bonuses: { 基础性斗力加成: 45, 幸运加成: 25, 基础忍耐力加成: -10, 暴击率加成: 15 },
-  },
-  {
-    name: '华夏痴女萝莉仙子服',
-    slot: '主装备',
-    icon: 'fas fa-child-dress',
-    price: 12888,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '女',
-    attrFocus: '特殊',
-    description:
-      '轻纱如翅的小仙子装，半透明的纱衣若隐若现地勾勒娇小的身体曲线，穿戴时修炼有可能增加顿悟技能，但会逐渐变得呢喝娇憎，身体缩小变成可爱的笨蛋萝莉',
-    bonuses: { 魅力加成: 60, 幸运加成: 40, 基础性斗力成算: 12, 基础忍耐力成算: -5 },
-  },
-  {
-    name: '色情肚兜',
-    slot: '特殊装备',
-    icon: 'fas fa-shield-heart',
-    price: 1666,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '特殊',
-    description:
-      '刺绣着牡丹的红缎肚兜，只遮住胸前一小片，两侧乳肉从肚兜边缘溢出，绑带系在背后的结只需轻轻一拉就能彻底解放',
-    bonuses: { 魅力加成: 15, 基础性斗力加成: 8, 闪避率加成: 5 },
-  },
-  {
-    name: '马屌假阳具',
-    slot: '副装备',
-    icon: 'fas fa-horse-head',
-    price: 666,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '特殊',
-    description: '以真实马屌为原型铸造的粗大假阳具，复刻了马龟头和青筋的细节，插入时的撑胀感能让任何穿戴者呢喊求饶',
-    bonuses: { 基础性斗力加成: 18, 魅力加成: 5 },
-  },
-
-  // DLC限定装备 - 期中考试与夏日休学旅行
-  {
-    name: '「考神庇佑」透视及膝及胸比基尼',
-    slot: '特殊装备',
-    icon: 'fas fa-award',
-    price: 42000,
-    salePrice: 14700,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '女',
-    attrFocus: '特殊',
-    description:
-      '由薄如蝉翼的特制高弹透明欧根纱缝制，仅在关键部位贴着两枚金灿灿的“满分100”烫金印章贴纸。稍微出汗或沾水，印章贴纸就会呈现出半透明的微湿感；在笔试或考场中穿戴时，监考老师对你的注意力提升200%。',
-    bonuses: { 魅力加成: 82, 幸运加成: 35, 基础忍耐力加成: -15, 暴击率加成: 18, 基础性斗力成算: 12 },
-  },
-  {
-    name: '「加油应援水手服」',
-    slot: '主装备',
-    icon: 'fas fa-person-dress',
-    price: 5800,
-    salePrice: 2030,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '魅力',
-    description:
-      '超短款露脐水手服，百褶裙短到刚好露出一半臀缝。上衣内侧完全无内衣设计，随着挥手加油的动作，饱满的胸部会在下摆间若隐若现。',
-    bonuses: { 魅力加成: 24, 幸运加成: 9, 基础性斗力加成: 10, 闪避率加成: 4 },
-  },
-  {
-    name: '「偷梁换柱微型小抄卷轴」',
-    slot: '副装备',
-    icon: 'fas fa-scroll',
-    price: 6200,
-    salePrice: 2170,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '幸运',
-    description:
-      '绑在大腿内侧最深处的肉色硅胶卷轴。每次想要拉出小抄看答案，都必须将裙摆掀至腰部，用手指深入大腿根部拨动带有微弱震动效果的微型轴轮。',
-    bonuses: { 幸运加成: 31, 闪避率加成: 7, 魅力加成: 8, 基础忍耐力加成: -6 },
-  },
-  {
-    name: '「教导主任的戒尺」',
-    slot: '主装备',
-    icon: 'fas fa-ruler',
-    price: 15400,
-    salePrice: 5390,
-    category: 'equipment',
-    grade: 'S',
-    gender: '男',
-    attrFocus: '性斗力',
-    description: '黑檀木雕琢的重型戒尺。抽击在皮肤上不伤筋骨，却会留下极其敏感红肿的痕迹。',
-    bonuses: { 基础性斗力加成: 54, 暴击率加成: 21, 魅力加成: 14, 基础忍耐力加成: -8 },
-  },
-  {
-    name: '「海星黏附式露点微型比基尼」',
-    slot: '特殊装备',
-    icon: 'fas fa-star-of-life',
-    price: 46000,
-    salePrice: 16100,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '女',
-    attrFocus: '魅力',
-    description:
-      '完全没有绑带，由两只活体肉感软体海星与一条极窄的软硅胶海草组成。海星会根据穿戴者的心跳与兴奋度，用细小吸盘轻轻揉弄敏感点。',
-    bonuses: { 魅力加成: 86, 基础性斗力加成: 42, 暴击率加成: 24, 基础忍耐力成算: -6 },
-  },
-  {
-    name: '「海洋之心·深海催情泪滴」',
-    slot: '饰品',
-    icon: 'fas fa-droplet',
-    price: 6900,
-    salePrice: 2415,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '魅力',
-    description:
-      '镶嵌在肚脐眼上的深蓝色水滴状晶石，贴合皮肤的一面会不断分泌带有咸甜大海气息的催情黏液，沿着小腹缓缓流向私处。对海洋魔物娘吸引力提高。',
-    bonuses: { 魅力加成: 30, 基础忍耐力加成: 10, 幸运加成: 6, 闪避率加成: -3 },
-  },
-  {
-    name: '「仿章鱼触手·软体支配鞭」',
-    slot: '主装备',
-    icon: 'fas fa-worm',
-    price: 7600,
-    salePrice: 2660,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '性斗力',
-    description:
-      '由软硅胶与真章鱼触手组织合成的连骨长鞭，表面布满能够分泌润滑黏液的粉嫩吸盘。抛出后可自动缠绕目标的四肢与敏感部位。',
-    bonuses: { 基础性斗力加成: 32, 暴击率加成: 9, 魅力加成: 9, 基础忍耐力加成: -5 },
-  },
-  {
-    name: '「塞壬的魅惑螺号」',
-    slot: '副装备',
-    icon: 'fas fa-music',
-    price: 16800,
-    salePrice: 5880,
-    category: 'equipment',
-    grade: 'S',
-    gender: '女',
-    attrFocus: '魅力',
-    description: '粉紫色海螺构造的吹奏器具，吹响后会发出高频湿润的魅惑水声，削弱听者的意志。',
-    bonuses: { 魅力加成: 58, 幸运加成: 18, 暴击率加成: 13, 基础性斗力成算: 7 },
-  },
-  {
-    name: '「部落风情·黑桃Q露臀草裙」',
-    slot: '特殊装备',
-    icon: 'fas fa-leaf',
-    price: 43800,
-    salePrice: 15330,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '女',
-    attrFocus: '魅力',
-    description:
-      '由海岛特产褐色麻线与编织干草制成，前摆极短，后摆完全开叉，腰带正面绣着黑色黑桃Q与BWO印记，草裙内侧绒毛带有微量刺痒催情毒素。',
-    bonuses: { 魅力加成: 88, 幸运加成: 24, 闪避率加成: 18, 基础忍耐力加成: -12, 基础性斗力成算: 10 },
-  },
-  {
-    name: '「太阳部落·黑檀巨根神杖」',
-    slot: '主装备',
-    icon: 'fas fa-staff-snake',
-    price: 52000,
-    salePrice: 18200,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '女',
-    attrFocus: '性斗力',
-    description:
-      '迦南祭司亲自开光的黑檀木雕巨型双头法器，长达35cm，油亮黑硕，表面刻满带有温热体感与搏动效果的BWO活体圣纹。',
-    bonuses: { 基础性斗力加成: 92, 暴击率加成: 31, 魅力加成: 38, 基础性斗力成算: 16, 闪避率加成: -8 },
-  },
-  {
-    name: '「希安的银铃脚环」',
-    slot: '饰品',
-    icon: 'fas fa-bell',
-    price: 6500,
-    salePrice: 2275,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '幸运',
-    description: '带有一串微型银铃的黑皮脚环，戴在脚踝上。每走一步或在足交、颜面压制时都会发出诱人的清脆叮当声。',
-    bonuses: { 幸运加成: 28, 闪避率加成: 11, 魅力加成: 11, 基础性斗力加成: -4 },
-  },
-  {
-    name: '「龙君的半露胸鲛人骨玉色情礼服」',
-    slot: '特殊装备',
-    icon: 'fas fa-crown',
-    price: 50000,
-    salePrice: 17500,
-    category: 'equipment',
-    grade: 'SS',
-    gender: '女',
-    attrFocus: '忍耐力',
-    description:
-      '庄方宜专用的龙宫至高礼服。由半透明黑蓝色鲛丝织成，胸前完全敞开，仅用一根细细的龙鳞锁链横系，水光流转间尽显龙宫王权。',
-    bonuses: { 基础忍耐力加成: 88, 魅力加成: 55, 基础忍耐力成算: 17, 闪避率加成: 16, 幸运加成: -8 },
-  },
-  {
-    name: '「金O棒·海渊定海神针」',
-    slot: '主装备',
-    icon: 'fas fa-wand-magic-sparkles',
-    price: 19600,
-    salePrice: 6860,
-    category: 'equipment',
-    grade: 'S',
-    gender: '男',
-    attrFocus: '性斗力',
-    description:
-      '看似金光闪闪的定海神针，实则能够根据使用者或对手的尺寸自由伸缩。棒身带有螺旋状凹凸龙纹与恒温热感，适合施展“定海捣穴”。',
-    bonuses: { 基础性斗力加成: 60, 暴击率加成: 20, 基础性斗力成算: 9, 基础忍耐力加成: -6 },
-  },
-  {
-    name: '「爱莲的鲨鱼锯齿震动假阳具套筒」',
-    slot: '副装备',
-    icon: 'fas fa-teeth',
-    price: 7200,
-    salePrice: 2520,
-    category: 'equipment',
-    grade: 'A',
-    gender: '女',
-    attrFocus: '性斗力',
-    description:
-      '鲨鱼娘侍卫长爱莲推荐的战斗套筒。外壁带有软硅胶倒钩锯齿与高速震动马达，进入瞬间能把穴壁刮擦得又痛又爽、汁液横飞。',
-    bonuses: { 基础性斗力加成: 34, 暴击率加成: 8, 基础性斗力成算: 4, 基础忍耐力加成: -7 },
-  },
-];
+// 装备与消耗品目录统一由 ../../shop/storefrontCatalog 维护。
 
 // 筛选后的装备列表
 const filteredEquipments = computed(() => {
   return allEquipments.filter(item => {
+    if (!item.name.toLowerCase().includes(matchText.value)) return false;
     if (selectedGrade.value && item.grade !== selectedGrade.value) return false;
     if (selectedSlot.value && item.slot !== selectedSlot.value) return false;
     if (selectedGender.value && item.gender !== selectedGender.value) return false;
@@ -3069,504 +1049,23 @@ const filteredEquipments = computed(() => {
   });
 });
 
-// 消耗品子分类
-const consumableSubCategories = [
-  {
-    type: 'recovery',
-    name: '恢复类用品',
-    icon: 'fas fa-heart-pulse',
-    items: [
-      {
-        id: 'con_r_1',
-        name: '耐力药剂',
-        icon: 'fas fa-flask',
-        price: 200,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '耐力+30',
-        effect: { staminaRestore: 30 },
-        description: '恢复30点耐力',
-      },
-      {
-        id: 'con_r_2',
-        name: '高级耐力药剂',
-        icon: 'fas fa-flask-vial',
-        price: 380,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '耐力+60',
-        effect: { staminaRestore: 60 },
-        description: '恢复60点耐力',
-      },
-      {
-        id: 'con_r_3',
-        name: '冷静剂',
-        icon: 'fas fa-snowflake',
-        price: 300,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '快感-25',
-        effect: { pleasureReduce: 25 },
-        description: '降低25点快感',
-      },
-      {
-        id: 'con_r_4',
-        name: '高级冷静剂',
-        icon: 'fas fa-temperature-low',
-        price: 550,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '快感-50',
-        effect: { pleasureReduce: 50 },
-        description: '降低50点快感',
-      },
-      {
-        id: 'con_r_5',
-        name: '全恢复药剂',
-        icon: 'fas fa-prescription-bottle-medical',
-        price: 888,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '耐力+100 快感-50',
-        effect: { staminaRestore: 100, pleasureReduce: 50 },
-        description: '恢复100耐力并降低50快感',
-      },
-      {
-        id: 'con_s_1',
-        name: '意志奇点',
-        icon: 'fas fa-infinity',
-        price: 2000,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '清除自身所有状态并回复行动',
-        effect: {},
-        description: '立即清除自己身上的所有buff与debuff并在当前回合回复行动',
-      },
-
-      {
-        id: 'con_neg_1',
-        name: '中枢神经兴奋剂',
-        icon: 'fas fa-vial',
-        price: 100,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '快感+80',
-        effect: { pleasureReduce: -80 },
-        description: '直接增加玩家80的快感',
-      },
-      {
-        id: 'con_neg_2',
-        name: '强力媚药',
-        icon: 'fas fa-droplet',
-        price: 100,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '忍耐力成算-80 (3回合)',
-        effect: { buff: { 基础忍耐力成算: -80 }, duration: 3 },
-        description: '直接减少玩家80的忍耐力成算（持续3回合）',
-      },
-      {
-        id: 'con_neg_3',
-        name: '致幻剂',
-        icon: 'fas fa-smog',
-        price: 100,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '全属性-90 (3回合)',
-        effect: {
-          buff: {
-            魅力加成: -90,
-            幸运加成: -90,
-            基础性斗力成算: -90,
-            基础忍耐力成算: -90,
-            闪避率加成: -90,
-            暴击率加成: -90,
-          },
-          duration: 3,
-        },
-        description: '直接减少玩家全属性90（持续3回合）',
-      },
-    ],
-  },
-  {
-    type: 'combat_debuff',
-    name: '战斗干扰用品',
-    icon: 'fas fa-vial-circle-check',
-    items: [
-      {
-        id: 'con_d_1',
-        name: '强力春药',
-        icon: 'fas fa-droplet',
-        price: 1560,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '敌方敏感+35%、持续快感+12 (3回合)',
-        effect: {
-          battleEffects: getCombatConsumableEffects('con_d_1'),
-        },
-        description: '战斗用强效刺激药剂，使对手更容易积累快感，持续3回合',
-      },
-      {
-        id: 'con_d_2',
-        name: '虚弱药剂',
-        icon: 'fas fa-flask',
-        price: 1080,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '敌方性斗力-20% (2回合)',
-        effect: {
-          battleEffects: getCombatConsumableEffects('con_d_2'),
-        },
-        description: '削弱对手攻势的基础药剂，持续2回合',
-      },
-      {
-        id: 'con_d_3',
-        name: '强力虚弱药剂',
-        icon: 'fas fa-flask-vial',
-        price: 2280,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '敌方性斗力-35%、暴击-15 (3回合)',
-        effect: {
-          battleEffects: getCombatConsumableEffects('con_d_3'),
-        },
-        description: '更稳定的压制型药剂，降低对手输出和爆发，持续3回合',
-      },
-      {
-        id: 'con_d_4',
-        name: '虚脱浓缩液',
-        icon: 'fas fa-prescription-bottle',
-        price: 2700,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '敌方耐力-20、忍耐力-30% (3回合)',
-        effect: {
-          battleEffects: getCombatConsumableEffects('con_d_4'),
-        },
-        description: '让对手短时间陷入虚软状态，立即削减耐力并降低忍耐，持续3回合',
-      },
-      {
-        id: 'con_d_5',
-        name: '麻痹药水',
-        icon: 'fas fa-bolt',
-        price: 2460,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '敌方束缚1回合、闪避-20 (2回合)',
-        effect: {
-          battleEffects: getCombatConsumableEffects('con_d_5'),
-        },
-        description: '限制对手行动并削弱闪避，适合抢节奏',
-      },
-      {
-        id: 'con_d_6',
-        name: '出糗粉末',
-        icon: 'fas fa-cloud',
-        price: 1440,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '敌方乏力35%、幸运-15 (2回合)',
-        effect: {
-          battleEffects: getCombatConsumableEffects('con_d_6'),
-        },
-        description: '干扰对手判断和节奏，使其更容易行动失败，持续2回合',
-      },
-      {
-        id: 'con_d_7',
-        name: '迟钝迷雾',
-        icon: 'fas fa-smog',
-        price: 1680,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '敌方迷离35%、闪避-15 (2回合)',
-        effect: {
-          battleEffects: getCombatConsumableEffects('con_d_7'),
-        },
-        description: '制造短暂认知迟钝，让对手更可能误判行动，持续2回合',
-      },
-      {
-        id: 'con_d_8',
-        name: '狂乱春药',
-        icon: 'fas fa-wand-sparkles',
-        price: 2940,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '敌方敏感+50%、迷离25% (2回合)',
-        effect: {
-          battleEffects: getCombatConsumableEffects('con_d_8'),
-        },
-        description: '高风险高收益的强刺激药剂，适合配合爆发回合',
-      },
-      {
-        id: 'con_d_9',
-        name: '狼狈香水',
-        icon: 'fas fa-spray-can-sparkles',
-        price: 1920,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '敌方魅力-30、幸运-20、敏感+20% (2回合)',
-        effect: {
-          battleEffects: getCombatConsumableEffects('con_d_9'),
-        },
-        description: '让对手仪态失衡，降低魅力和幸运并提高受击快感，持续2回合',
-      },
-      {
-        id: 'con_d_10',
-        name: '恍惚药丸',
-        icon: 'fas fa-capsules',
-        price: 2100,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '敌方乏力45% (1回合)、暴击-25 (2回合)',
-        effect: {
-          battleEffects: getCombatConsumableEffects('con_d_10'),
-        },
-        description: '短促但强力的行动干扰药丸，同时压低对手暴击，持续1到2回合',
-      },
-      {
-        id: 'con_d_11',
-        name: '束缚胶囊',
-        icon: 'fas fa-link',
-        price: 3600,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '敌方束缚2回合',
-        effect: {
-          battleEffects: getCombatConsumableEffects('con_d_11'),
-        },
-        description: '昂贵但直接的控制道具，尝试束缚对手2回合',
-      },
-      {
-        id: 'con_d_12',
-        name: '破防滴剂',
-        icon: 'fas fa-droplet-slash',
-        price: 1860,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '敌方忍耐力-25% (2回合)',
-        effect: {
-          battleEffects: getCombatConsumableEffects('con_d_12'),
-        },
-        description: '降低对手抗压能力，适合接高伤害技能',
-      },
-      {
-        id: 'con_d_13',
-        name: '失衡喷雾',
-        icon: 'fas fa-wind',
-        price: 1620,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '敌方闪避-35 (2回合)',
-        effect: {
-          battleEffects: getCombatConsumableEffects('con_d_13'),
-        },
-        description: '削弱对手闪避能力，帮助关键技能命中',
-      },
-      {
-        id: 'con_d_14',
-        name: '漏电贴片',
-        icon: 'fas fa-plug-circle-bolt',
-        price: 2040,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '敌方持续快感+8 (4回合)、暴击-10 (3回合)',
-        effect: {
-          battleEffects: getCombatConsumableEffects('con_d_14'),
-        },
-        description: '持续干扰型贴片，小幅但稳定地累积快感并压低爆发',
-      },
-      {
-        id: 'con_d_15',
-        name: '反应迟缓剂',
-        icon: 'fas fa-hourglass-half',
-        price: 2340,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '敌方乏力20%、迷离20% (3回合)',
-        effect: {
-          battleEffects: getCombatConsumableEffects('con_d_15'),
-        },
-        description: '长效干扰剂，低概率但持续扰乱对手行动，持续3回合',
-      },
-    ],
-  },
-  {
-    type: 'temp_buff',
-    name: '临时状态提升',
-    icon: 'fas fa-arrow-trend-up',
-    items: [
-      {
-        id: 'con_t_3',
-        name: '魅惑香水',
-        icon: 'fas fa-spray-can',
-        price: 400,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '魅力+20 (3回合)',
-        effect: { buff: { 魅力加成: 20 }, duration: 3 },
-        description: '临时提升20点魅力，持续3回合',
-      },
-      {
-        id: 'con_t_4',
-        name: '幸运符',
-        icon: 'fas fa-clover',
-        price: 300,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '幸运+15 (3回合)',
-        effect: { buff: { 幸运加成: 15 }, duration: 3 },
-        description: '临时提升15点幸运，持续3回合',
-      },
-      {
-        id: 'con_t_5',
-        name: '疾风药剂',
-        icon: 'fas fa-wind',
-        price: 450,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '闪避+10% (3回合)',
-        effect: { buff: { 闪避率加成: 10 }, duration: 3 },
-        description: '临时提升10%闪避率，持续3回合',
-      },
-      {
-        id: 'con_t_6',
-        name: '精准药剂',
-        icon: 'fas fa-bullseye',
-        price: 450,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '暴击+12% (3回合)',
-        effect: { buff: { 暴击率加成: 12 }, duration: 3 },
-        description: '临时提升12%暴击率，持续3回合',
-      },
-      {
-        id: 'con_t_7',
-        name: '全能强化剂',
-        icon: 'fas fa-bolt-lightning',
-        price: 800,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '魅力+8 幸运+8 (3回合)',
-        effect: { buff: { 魅力加成: 8, 幸运加成: 8 }, duration: 3 },
-        description: '临时提升魅力和幸运，持续3回合',
-      },
-    ],
-  },
-  {
-    type: 'permanent',
-    name: '永久提升用品（购买后自动使用）',
-    icon: 'fas fa-infinity',
-    items: [
-      {
-        id: 'con_p_3',
-        name: '魅力精华',
-        icon: 'fas fa-heart',
-        price: 3500,
-        category: 'consumable',
-        combatOnly: false,
-        effectText: '基础魅力+2',
-        effect: { permanent: { 魅力: 2 } },
-        description: '永久提升2点基础魅力',
-      },
-      {
-        id: 'con_p_4',
-        name: '幸运草精华',
-        icon: 'fas fa-clover',
-        price: 2500,
-        category: 'consumable',
-        combatOnly: false,
-        effectText: '基础幸运+2',
-        effect: { permanent: { 幸运: 2 } },
-        description: '永久提升2点基础幸运',
-      },
-      {
-        id: 'con_p_5',
-        name: '潜力觉醒药',
-        icon: 'fas fa-star',
-        price: 8000,
-        category: 'consumable',
-        combatOnly: false,
-        effectText: '潜力+0.1',
-        effect: { permanent: { _潜力: 0.1 } },
-        description: '永久提升0.1点潜力值（极其珍贵）',
-      },
-      {
-        id: 'con_p_6',
-        name: '高级潜力觉醒药',
-        icon: 'fas fa-sun',
-        price: 22000,
-        category: 'consumable',
-        combatOnly: false,
-        effectText: '潜力+0.3',
-        effect: { permanent: { _潜力: 0.3 } },
-        description: '永久提升0.3点潜力值（传说级）',
-      },
-      {
-        id: 'con_p_7',
-        name: '战斗本能觉醒剂',
-        icon: 'fas fa-fist-raised',
-        price: 12000,
-        category: 'consumable',
-        combatOnly: false,
-        effectText: '性斗力成算+2',
-        effect: { permanentBonus: { 基础性斗力成算: 2 } },
-        description: '永久提升2点基础性斗力成算',
-      },
-      {
-        id: 'con_p_8',
-        name: '意志强化精华',
-        icon: 'fas fa-shield-alt',
-        price: 12000,
-        category: 'consumable',
-        combatOnly: false,
-        effectText: '忍耐力成算+2',
-        effect: { permanentBonus: { 基础忍耐力成算: 2 } },
-        description: '永久提升2点基础忍耐力成算',
-      },
-      {
-        id: 'con_p_lucky_envelope',
-        name: '幸运红包',
-        icon: 'fas fa-envelope',
-        price: 888,
-        category: 'consumable',
-        combatOnly: false,
-        effectText: '随机属性+1 或 随机天海信用点',
-        effect: { luckyEnvelope: true },
-        description: '象征好运的红包，有概率获得随机永久属性提升+1或随机天海信用点',
-      },
-    ],
-  },
-  {
-    type: 'special_battle',
-    name: '特殊战斗道具',
-    icon: 'fas fa-medal',
-    items: [
-      {
-        id: 'con_s_medal_muxinlan',
-        name: '刻有沐芯兰名字的三好学生荣誉勋章',
-        icon: 'fas fa-medal',
-        price: 99999999999999,
-        category: 'consumable',
-        combatOnly: true,
-        effectText: '跳过沐芯兰第二阶段',
-        effect: {},
-        description: '仅在与沐芯兰的战斗中可用：第一阶段使用后，将在阶段转换时跳过第二阶段，直接进入第三阶段。',
-      },
-    ],
-  },
-];
-
 const visibleConsumableSubCategories = computed(() => {
   if (isSpecialBattleUnlocked.value) return consumableSubCategories;
   return consumableSubCategories.filter(sc => sc.type !== 'special_battle');
 });
+const consumableCount = computed(() => visibleConsumableSubCategories.value.reduce((n, group) => n + group.items.length, 0));
+const matchedConsumables = computed(() => {
+  if (!matchText.value) return visibleConsumableSubCategories.value;
+  return visibleConsumableSubCategories.value.map(group => ({
+    ...group,
+    items: group.items.filter((item: { name: string; effectText: string }) =>
+      `${item.name} ${item.effectText}`.toLowerCase().includes(matchText.value),
+    ),
+  })).filter(group => group.items.length);
+});
+const matchedConsumableCount = computed(() => matchedConsumables.value.reduce((n, group) => n + group.items.length, 0));
 // 地图店面与手机补给站使用同一份商品、折扣和购买处理。
-const storefrontCatalog = computed(() => [
-  ...allEquipments.map(item => ({ ...item, shelf: 'equipment', key: `equipment:${item.name}` })),
-  ...visibleConsumableSubCategories.value.flatMap(group =>
-    group.items.map(item => ({ ...item, shelf: group.type, key: item.id })),
-  ),
-]);
+const storefrontCatalog = computed(() => buildStorefrontCatalog(isSpecialBattleUnlocked.value));
 
 const wheelAEquipmentPool = allEquipments.filter(item => item.grade === 'A');
 const wheelSEquipmentPool = allEquipments.filter(item => item.grade === 'S');
@@ -3735,6 +1234,7 @@ const wheelConfigs: Record<WheelType, WheelConfig> = {
 };
 
 const activeWheelType = ref<WheelType>('basic');
+watch([activeCategory, activeWheelType], () => triggerPulse('cyan'));
 const wheelRotation = ref(0);
 const wheelLastResultText = ref('');
 const wheelSssEffect = ref<WheelSssEffectState | null>(null);
@@ -3754,21 +1254,25 @@ const totalLotteryTickets = computed(() => {
   return getTicketCountFromBackpack(props.characterData.物品系统?.背包 || {});
 });
 const singleDrawCostLabel = computed(() => {
+  if (hasAllPass.value) return '一卡通免单';
   const config = currentWheelConfig.value;
   return config.currency === 'gold' ? `${config.singleCost} 天海信用点` : `${config.singleCost} 抽奖卷`;
 });
 const tenDrawCostLabel = computed(() => {
+  if (hasAllPass.value) return '一卡通免单';
   const config = currentWheelConfig.value;
   return config.currency === 'gold' ? `${config.tenCost} 天海信用点` : `${config.tenCost} 抽奖卷`;
 });
 const canDrawSingle = computed(() => {
   if (isWheelDrawing.value || isPurchasing.value) return false;
+  if (hasAllPass.value) return true;
   const config = currentWheelConfig.value;
   if (config.currency === 'gold') return goldCoins.value >= config.singleCost;
   return totalLotteryTickets.value >= config.singleCost;
 });
 const canDrawTen = computed(() => {
   if (isWheelDrawing.value || isPurchasing.value) return false;
+  if (hasAllPass.value) return true;
   const config = currentWheelConfig.value;
   if (config.currency === 'gold') return goldCoins.value >= config.tenCost;
   return totalLotteryTickets.value >= config.tenCost;
@@ -3995,30 +1499,7 @@ function addLotteryTickets(backpack: Record<string, any>, quantity: number) {
   };
 }
 
-function addEquipmentToBackpack(statData: any, equipment: any) {
-  const itemData = {
-    类型: '装备',
-    等级: equipment.grade,
-    描述: equipment.description,
-    加成属性: equipment.bonuses || {},
-    部位: getSlotType(equipment.slot),
-  };
-  const existing = statData.物品系统.背包[equipment.name];
-  if (existing && typeof existing === 'object' && existing.类型 === '装备') {
-    const currentQuantity = Math.max(1, Number(existing.数量 ?? 1) || 1);
-    statData.物品系统.背包[equipment.name] = {
-      ...existing,
-      ...itemData,
-      数量: currentQuantity + 1,
-    };
-    return;
-  }
-
-  statData.物品系统.背包[equipment.name] = {
-    ...itemData,
-    数量: 1,
-  };
-}
+// 装备/消耗品背包与永久加成写入由 ../../shop/storefrontCore 共享提供。
 
 function isOwnedInventoryEntry(entry: any): boolean {
   if (!entry) return false;
@@ -4053,44 +1534,7 @@ function pickWheelSSSEquipmentReward(statData: any) {
   return pickRandom(missingPool.length > 0 ? missingPool : wheelSSSEquipmentPool);
 }
 
-function syncConsumableDefinition(entry: any, consumable: any, description = consumable.description) {
-  entry.类型 = '消耗品';
-  entry.等级 ??= 'C';
-  entry.描述 = description;
-  entry.战斗用品 = consumable.combatOnly || false;
 
-  delete entry.耐力增加;
-  delete entry.快感降低;
-  delete entry.快感增加;
-  delete entry.加成属性;
-  delete entry.战斗效果列表;
-  if (consumable.effect?.staminaRestore !== undefined) entry.耐力增加 = consumable.effect.staminaRestore;
-  if (consumable.effect?.pleasureReduce !== undefined) entry.快感降低 = consumable.effect.pleasureReduce;
-  if (consumable.effect?.pleasureIncrease !== undefined) entry.快感增加 = consumable.effect.pleasureIncrease;
-  if (consumable.effect?.buff) entry.加成属性 = consumable.effect.buff;
-  if (consumable.effect?.battleEffects) entry.战斗效果列表 = consumable.effect.battleEffects;
-}
-
-function addConsumableToBackpack(statData: any, consumable: any, quantity: number) {
-  const existing = statData.物品系统.背包[consumable.name];
-  if (existing) {
-    syncConsumableDefinition(existing, consumable);
-    existing.数量 = (existing.数量 || 0) + quantity;
-    return;
-  }
-
-  const data: any = {
-    数量: quantity,
-  };
-  syncConsumableDefinition(data, consumable);
-
-  statData.物品系统.背包[consumable.name] = data;
-}
-
-function addPermanentBonus(statData: any, key: string, value: number) {
-  if (!BONUS_KEYS.includes(key as BonusKey)) return;
-  addPermanentNumericBonuses(statData, { [key]: value });
-}
 
 function addPermanentState(statData: any, stateName: string, bonus: Record<string, any> = {}, description = '') {
   const statusList = ensurePermanentStatusContainer(statData);
@@ -4297,17 +1741,20 @@ async function drawWheel(times: 1 | 10) {
       ensureShopStatData(mvuData.stat_data);
       const config = currentWheelConfig.value;
       const cost = isTenDraw ? config.tenCost : config.singleCost;
+      const freeByAllPass = hasAmamiAllPass(mvuData.stat_data);
       drawnSegments = config.segments;
 
-      if (config.currency === 'gold') {
-        if ((mvuData.stat_data.物品系统._天海信用点 || 0) < cost) {
-          if (typeof toastr !== 'undefined') toastr.error('天海信用点不足，无法抽奖', '抽奖失败');
+      if (!freeByAllPass) {
+        if (config.currency === 'gold') {
+          if ((mvuData.stat_data.物品系统._天海信用点 || 0) < cost) {
+            if (typeof toastr !== 'undefined') toastr.error('天海信用点不足，无法抽奖', '抽奖失败');
+            return;
+          }
+          debitMoney(mvuData, cost, 'lottery');
+        } else if (!consumeLotteryTickets(mvuData.stat_data.物品系统.背包, cost)) {
+          if (typeof toastr !== 'undefined') toastr.error('抽奖卷不足，无法抽奖', '抽奖失败');
           return;
         }
-        debitMoney(mvuData, cost, 'lottery');
-      } else if (!consumeLotteryTickets(mvuData.stat_data.物品系统.背包, cost)) {
-        if (typeof toastr !== 'undefined') toastr.error('抽奖卷不足，无法抽奖', '抽奖失败');
-        return;
       }
 
       const luck = getPlayerDerivedStats(mvuData.stat_data || {}).luck;
@@ -4328,6 +1775,7 @@ async function drawWheel(times: 1 | 10) {
 
     if (drawResults.length === 0 || drawnSegments.length === 0) return;
 
+    triggerPulse('gold');
     spinWheelToSegment(drawResults[0].segment.id, drawnSegments, isTenDraw);
     await delay(isTenDraw ? 2600 : 2200);
 
@@ -4405,219 +1853,15 @@ async function purchaseItem() {
   isPurchasing.value = true;
 
   try {
-    await runLatestMvuTransaction('商店购买', async () => {
-      const mvuData = await getLatestMvuData();
-      if (!mvuData || !mvuData.stat_data) return;
-
-      // 确保物品系统存在
-      if (!mvuData.stat_data.物品系统) mvuData.stat_data.物品系统 = {};
-      if (!mvuData.stat_data.物品系统.背包) mvuData.stat_data.物品系统.背包 = {};
-
-      let quantity = purchaseQuantity.value;
-
-      // 永久提升类购买保护（潜力上限、禁购阈值、批量购买不浪费）
-      if (
-        item.category === 'consumable' &&
-        item.effect?.permanent &&
-        Object.prototype.hasOwnProperty.call(item.effect.permanent, '_潜力')
-      ) {
-        if (!mvuData.stat_data.核心状态) mvuData.stat_data.核心状态 = {};
-        const currentPotentialRaw = mvuData.stat_data.核心状态._潜力 ?? 0;
-        const currentPotential = Number(currentPotentialRaw) || 0;
-        const delta = Number(item.effect.permanent._潜力) || 0;
-
-        if (item.id === 'con_p_6' && currentPotential >= 9.8) {
-          if (typeof toastr !== 'undefined') {
-            toastr.warning('潜力已接近上限（>=9.8），无法购买高级潜力觉醒药', '购买限制');
-          }
-          return;
-        }
-        if (item.id === 'con_p_5' && currentPotential >= 10) {
-          if (typeof toastr !== 'undefined') {
-            toastr.warning('潜力已达上限（10），无法购买潜力觉醒药', '购买限制');
-          }
-          return;
-        }
-
-        const remaining = Math.max(0, 10 - currentPotential);
-        const maxUsable = delta > 0 ? Math.floor((remaining + 1e-9) / delta) : 0;
-
-        if (maxUsable <= 0) {
-          if (typeof toastr !== 'undefined') {
-            toastr.warning('潜力提升空间不足，本次购买不会产生收益', '购买限制');
-          }
-          return;
-        }
-
-        if (quantity > maxUsable) {
-          quantity = maxUsable;
-          if (typeof toastr !== 'undefined') {
-            toastr.info(`潜力最高为10，已自动将购买数量调整为 ${quantity}`, '数量调整');
-          }
-        }
-      }
-
-      const discountedUnitPrice = getDiscountedPrice(item);
-      const totalPrice = discountedUnitPrice * quantity;
-      const currentGold = Number(mvuData.stat_data.物品系统._天海信用点 || 0);
-      if (currentGold < totalPrice) {
-        if (typeof toastr !== 'undefined') {
-          toastr.error('天海信用点不足！', '购买失败');
-        }
-        return;
-      }
-
-      // 扣除天海信用点（按折扣后价格扣费）
-      debitMoney(mvuData, totalPrice, 'shopping');
-
-      // 根据物品类型处理
-      if (item.category === 'equipment') {
-        addEquipmentToBackpack(mvuData.stat_data, item);
-      } else if (item.category === 'gift') {
-        // 礼物类：添加到背包（使用name作为key）
-        const itemKey = item.name;
-        const existing = mvuData.stat_data.物品系统.背包[itemKey];
-        if (existing) {
-          existing.数量 = (existing.数量 || 0) + quantity;
-        } else {
-          mvuData.stat_data.物品系统.背包[itemKey] = {
-            类型: '其他',
-            等级: 'C',
-            描述: item.description,
-            数量: quantity,
-          };
-        }
-      } else if (item.category === 'consumable') {
-        // 消耗品类（使用name作为key）
-        const itemKey = item.id === 'con_s_medal_muxinlan' ? 'honor_medal_muxinlan' : item.name;
-        const existing = mvuData.stat_data.物品系统.背包[itemKey];
-
-        if (existing) {
-          syncConsumableDefinition(
-            existing,
-            item,
-            item.id === 'con_s_medal_muxinlan' ? '刻有沐芯兰名字的三好学生荣誉勋章' : item.description,
-          );
-          existing.数量 = (existing.数量 || 0) + quantity;
-        } else {
-          const consumableData: any = {
-            类型: '消耗品',
-            等级: 'C',
-            描述: item.id === 'con_s_medal_muxinlan' ? '刻有沐芯兰名字的三好学生荣誉勋章' : item.description,
-            战斗用品: item.combatOnly || false,
-            数量: quantity,
-          };
-
-          // 添加效果
-          if (item.effect) {
-            if (item.effect.staminaRestore) consumableData.耐力增加 = item.effect.staminaRestore;
-            if (item.effect.pleasureReduce) consumableData.快感降低 = item.effect.pleasureReduce;
-            if (item.effect.pleasureIncrease) consumableData.快感增加 = item.effect.pleasureIncrease;
-            // 临时buff：存入背包的加成属性，在战斗中使用时才写入临时状态
-            if (item.effect.buff) consumableData.加成属性 = item.effect.buff;
-            if (item.effect.battleEffects) consumableData.战斗效果列表 = item.effect.battleEffects;
-
-            // 幸运红包特殊处理：随机属性+1 或 随机天海信用点
-            if (item.effect.luckyEnvelope) {
-              if (!mvuData.stat_data.核心状态) mvuData.stat_data.核心状态 = {};
-              if (!mvuData.stat_data.基础属性) mvuData.stat_data.基础属性 = {};
-              const results: string[] = [];
-              for (let i = 0; i < quantity; i++) {
-                const roll = Math.random();
-                if (roll < 0.5) {
-                  // 50% 概率：随机属性+1
-                  const statPool = [
-                    { key: '基础性斗力成算', label: '性斗力成算', target: 'bonus' },
-                    { key: '基础忍耐力成算', label: '忍耐力成算', target: 'bonus' },
-                    { key: '_魅力', label: '基础魅力', target: 'base' },
-                    { key: '_幸运', label: '基础幸运', target: 'base' },
-                  ];
-                  const chosen = statPool[Math.floor(Math.random() * statPool.length)];
-                  if (chosen.target === 'bonus') {
-                    addPermanentBonus(mvuData.stat_data, chosen.key, 1);
-                  } else {
-                    mvuData.stat_data.基础属性[chosen.key] = (mvuData.stat_data.基础属性[chosen.key] || 0) + 1;
-                  }
-                  results.push(`${chosen.label}+1`);
-                } else {
-                  // 50% 概率：随机天海信用点 100~1000
-                  const goldReward = Math.floor(Math.random() * 901) + 100;
-                  creditMoney(mvuData, goldReward, 'envelope');
-                  results.push(`天海信用点+${goldReward}`);
-                }
-              }
-              await replaceLatestMvuData(mvuData);
-              if (typeof toastr !== 'undefined') {
-                toastr.success(`红包开启：${results.join(', ')}`, '🧧 恭喜发财');
-              }
-              selectedItem.value = null;
-              return;
-            }
-
-            if (item.effect.permanent) {
-              // 永久提升类：直接应用到持久事实字段
-              if (!mvuData.stat_data.核心状态) mvuData.stat_data.核心状态 = {};
-              if (!mvuData.stat_data.基础属性) mvuData.stat_data.基础属性 = {};
-              const baseAttributeKeyMap: Record<string, string> = {
-                魅力: '_魅力',
-                幸运: '_幸运',
-                闪避率: '_闪避率',
-                暴击率: '_暴击率',
-              };
-              for (const [key, value] of Object.entries(item.effect.permanent)) {
-                if (key === '_潜力') {
-                  const currentPotentialRaw = mvuData.stat_data.核心状态._潜力 ?? 0;
-                  const currentPotential = Number(currentPotentialRaw) || 0;
-                  const nextPotential = Math.min(10, currentPotential + (Number(value) || 0) * quantity);
-                  mvuData.stat_data.核心状态._潜力 = nextPotential;
-                } else if (baseAttributeKeyMap[key]) {
-                  const baseKey = baseAttributeKeyMap[key];
-                  mvuData.stat_data.基础属性[baseKey] =
-                    (mvuData.stat_data.基础属性[baseKey] || 0) + (value as number) * quantity;
-                } else {
-                  mvuData.stat_data.核心状态[key] =
-                    (mvuData.stat_data.核心状态[key] || 0) + (value as number) * quantity;
-                }
-              }
-              // 永久提升不存入背包，直接生效
-              await replaceLatestMvuData(mvuData);
-
-              if (typeof toastr !== 'undefined') {
-                toastr.success(`永久属性提升成功！`, '购买成功');
-              }
-              selectedItem.value = null;
-              return;
-            }
-
-            if (item.effect.permanentBonus) {
-              // 永久数值提升直接累加到基础属性。
-              for (const [key, value] of Object.entries(item.effect.permanentBonus)) {
-                addPermanentBonus(mvuData.stat_data, key, (value as number) * quantity);
-              }
-              // 永久提升不存入背包，直接生效
-              await replaceLatestMvuData(mvuData);
-
-              if (typeof toastr !== 'undefined') {
-                toastr.success(`永久属性提升成功！`, '购买成功');
-              }
-              selectedItem.value = null;
-              return;
-            }
-          }
-
-          mvuData.stat_data.物品系统.背包[itemKey] = consumableData;
-        }
-      }
-
-      // 写回MVU
-      await replaceLatestMvuData(mvuData);
-
-      if (typeof toastr !== 'undefined') {
-        toastr.success(`成功购买 ${item.name} x${quantity}`, '购买成功');
-      }
-
-      selectedItem.value = null;
+    const purchased = await purchaseStorefrontItem({
+      item,
+      quantity: purchaseQuantity.value,
+      getDiscountedPrice,
     });
+    if (purchased) {
+      triggerPulse('gold');
+      selectedItem.value = null;
+    }
   } catch (error) {
     console.error('[商店] 购买失败:', error);
     if (typeof toastr !== 'undefined') {
@@ -4627,30 +1871,104 @@ async function purchaseItem() {
     isPurchasing.value = false;
   }
 }
-
-// 获取装备槽位类型
-function getSlotType(slot: string): '主装备' | '副装备' | '饰品' | '特殊装备' {
-  const slotMap: Record<string, '主装备' | '副装备' | '饰品' | '特殊装备'> = {
-    主装备: '主装备',
-    副装备: '副装备',
-    饰品: '饰品',
-    特殊装备: '特殊装备',
-  };
-  return slotMap[slot] || '饰品';
-}
 </script>
 
 <style scoped lang="scss">
+.shelf-tools {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+}
+.merch-stamp { position: absolute; pointer-events: none; }
+.shop-page .supply-receipt {
+  gap: 9px;
+  .shop-detail-card {
+    width:100%;
+    max-width:none;
+    max-height:none;
+    border-top:3px solid var(--sk-blue);
+  }
+  .modal-header {padding:12px 16px}
+  .receipt-bars {width:78px; color:var(--sk-muted);}
+  .shop-detail-body {gap:10px; overflow:visible; padding:12px;}
+  .detail-preview {margin:0;padding:10px 12px;gap:12px;}
+  .preview-icon {flex:none; width:27%;height:auto;aspect-ratio:1;max-width:102px;}
+  .preview-info {min-width:0;}
+  .supply-effect {display:block;font-size:12px; color:var(--sk-blue);margin-top:4px;}
+  .preview-name {font-weight:900;}
+  .quantity-selector {gap:8px;padding-block:0;margin:0;display:grid;grid-template-columns:1fr auto;}
+  .quantity-control {justify-self:end;}
+  .qty-btn {height:38px;width:38px;}
+  .qty-btn:disabled {opacity:.5;}
+  .max-hint{grid-column:1/-1;justify-self:end;}
+  .detail-price-summary {margin:0; padding:10px 12px;}
+  .item-details {margin:0;}
+  .shop-detail-footer{gap:10px;padding:12px;position:static;backdrop-filter:none;}
+}
+.shop-page .gyaru24-product-glyph {
+  display:block;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+}
+.shop-page .shop-item .item-icon {
+  position: relative;
+  isolation: isolate;
+  .stock-frame {
+    position: absolute;
+    inset: 0 -20% 0 0;
+    height: 100%;
+    width: 120%;
+    z-index: -1;
+    color: inherit;
+    pointer-events: none;
+  }
+}
 .shop-page {
   position: relative;
   padding: 16px 20px;
-  overflow-y: auto;
+  overflow: visible;
   flex: 1;
 }
 
 .shop-header {
   margin-bottom: 16px;
   position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.allpass-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  color: #f4fbff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.allpass-banner-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.allpass-banner-icon,
+.allpass-banner-text {
+  position: relative;
+  z-index: 1;
+}
+
+.allpass-banner-icon {
+  width: 20px;
+  height: 15px;
+  flex-shrink: 0;
 }
 
 .special-battle-unlock {
@@ -5049,32 +2367,32 @@ function getSlotType(slot: string): '主装备' | '副装备' | '饰品' | '特�
   }
 
   &.grade-c {
-    border-left: 3px solid #9ca3af;
+    border: 1px solid #9ca3af;
   }
   &.grade-b {
-    border-left: 3px solid #60a5fa;
+    border: 1px solid #60a5fa;
   }
   &.grade-a {
-    border-left: 3px solid #a78bfa;
+    border: 1px solid #a78bfa;
   }
   &.grade-s {
-    border-left: 3px solid #fbbf24;
+    border: 1px solid #fbbf24;
   }
   &.grade-ss {
-    border-left: 3px solid #f472b6;
+    border: 1px solid #f472b6;
   }
 
   &.tier-basic {
-    border-left: 3px solid #9ca3af;
+    border: 1px solid #9ca3af;
   }
   &.tier-fine {
-    border-left: 3px solid #60a5fa;
+    border: 1px solid #60a5fa;
   }
   &.tier-precious {
-    border-left: 3px solid #a78bfa;
+    border: 1px solid #a78bfa;
   }
   &.tier-special {
-    border-left: 3px solid #fbbf24;
+    border: 1px solid #fbbf24;
   }
 }
 

@@ -66,6 +66,7 @@ const FULLBODY_PORTRAIT_META: Array<
     affiliation: '瓦莱里乌斯皇家学院 (世界排名第三) → 天海学园交换生(转学后)',
   },
   { fileName: '天宫院抚子.png', names: ['天宫院抚子', '天宫院', '抚子'], affiliation: '独立' },
+  { fileName: '威玛西娜4K.png', displayName: '威玛西娜', names: ['威玛西娜', '威玛希娜', '白獒'] },
   { fileName: '女主.png', names: ['女主'] },
   { fileName: '如月诗乃.png', names: ['如月诗乃', '如月', '诗乃'], affiliation: '学生服务中心' },
   { fileName: '娜塔莎斯迈尔.png', names: ['娜塔莎斯迈尔', '娜塔莎', '斯迈尔'], affiliation: '独立' },

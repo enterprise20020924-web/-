@@ -12,50 +12,64 @@
         :key="group.location.id"
         :style="{ '--place-index': Math.min(index, 5) }"
       >
-        <button
-          type="button"
-          class="amami-map-place-card"
-          :data-location-id="group.location.id"
-          :aria-label="`查看地点：${group.location.name}`"
-          @click="emit('open-location', group.location.id)"
-        >
-          <span class="amami-map-place-heading">
-            <span class="amami-map-place-number">{{ String(group.location.id).padStart(2, '0') }}</span>
-            <strong>{{ group.location.name }}</strong
-            ><MapIcon name="chevron" />
-          </span>
-          <span v-if="group.preview.length" class="amami-map-place-people">
-            <span class="amami-map-place-avatars" aria-hidden="true">
-              <span v-for="entry in group.preview.slice(0, 3)" :key="entry.person.name" class="amami-map-place-avatar">
-                <img
-                  v-if="avatarUrl(entry)"
-                  :src="avatarUrl(entry) ?? undefined"
-                  alt=""
-                  width="42"
-                  height="42"
-                  loading="lazy"
-                  decoding="async"
-                  draggable="false"
-                  @error="onAvatarError(entry)"
-                />
-                <span v-else>{{ entry.person.name.slice(0, 1) }}</span>
+        <div class="amami-map-place-row">
+          <button
+            type="button"
+            class="amami-map-place-card"
+            :data-location-id="group.location.id"
+            :aria-label="`查看地点：${group.location.name}`"
+            @click="emit('open-location', group.location.id)"
+          >
+            <span class="amami-map-place-heading">
+              <span class="amami-map-place-number">{{ String(group.location.id).padStart(2, '0') }}</span>
+              <strong>{{ group.location.name }}</strong
+              ><MapIcon name="chevron" />
+            </span>
+            <span v-if="group.preview.length" class="amami-map-place-people">
+              <span class="amami-map-place-avatars" aria-hidden="true">
+                <span
+                  v-for="entry in group.preview.slice(0, 3)"
+                  :key="entry.person.name"
+                  class="amami-map-place-avatar"
+                >
+                  <img
+                    v-if="avatarUrl(entry)"
+                    :src="avatarUrl(entry) ?? undefined"
+                    alt=""
+                    width="42"
+                    height="42"
+                    loading="lazy"
+                    decoding="async"
+                    draggable="false"
+                    @error="onAvatarError(entry)"
+                  />
+                  <span v-else>{{ entry.person.name.slice(0, 1) }}</span>
+                </span>
+              </span>
+              <span class="amami-map-place-roster">
+                <span class="amami-map-place-roster-label"
+                  >{{ group.label }} <b>{{ group.preview.length }}</b></span
+                >
+                <span
+                  >{{
+                    group.preview
+                      .slice(0, 3)
+                      .map(entry => entry.person.name)
+                      .join(' · ')
+                  }}{{ group.preview.length > 3 ? '…' : '' }}</span
+                >
               </span>
             </span>
-            <span class="amami-map-place-roster">
-              <span class="amami-map-place-roster-label"
-                >{{ group.label }} <b>{{ group.preview.length }}</b></span
-              >
-              <span
-                >{{
-                  group.preview
-                    .slice(0, 3)
-                    .map(entry => entry.person.name)
-                    .join(' · ')
-                }}{{ group.preview.length > 3 ? '…' : '' }}</span
-              >
-            </span>
-          </span>
-        </button>
+          </button>
+          <button
+            type="button"
+            class="amami-map-place-go"
+            :aria-label="'前往' + group.location.name"
+            @click="emit('travel', group.location.id, $event)"
+          >
+            前往<MapIcon name="send" />
+          </button>
+        </div>
       </li>
     </ul>
     <details
@@ -106,7 +120,7 @@ const props = defineProps<{
   focusPlace?: string | null;
   period?: CampusSchedulePeriod;
 }>();
-const emit = defineEmits<{ 'open-location': [id: number] }>();
+const emit = defineEmits<{ 'open-location': [id: number]; travel: [id: number, event: MouseEvent] }>();
 const headingId = `map-place-directory-${useId()}`;
 const avatarAttempts = ref<Record<string, number>>({});
 const openedPlaces = ref<Record<string, boolean>>({});

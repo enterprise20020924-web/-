@@ -1,9 +1,10 @@
 import { getEmbeddedCombatContext } from '../integration/embedded-context';
 import { migrateTestSkillData } from './skillSaveMigration';
+import { settleExperience } from '../../正文前端V1.99/progression/experience';
 import { creditMoney, settleMoney, type MoneyIncome } from '../../正文前端V1.99/money/ledger';
-import { commitAmamiStateForMessage, hydrateAmamiState } from '../../正文前端V1.99/state/persistence';
+import { commitAmamiStateForMessage, hydrateMessageAmamiState } from '../../正文前端V1.99/state/persistence';
+import { runSharedLatestMvuTransaction } from '../../正文前端V1.99/state/mvu-transaction-lock';
 const LATEST_MESSAGE_OPTION: VariableOption = { type: 'message', message_id: 'latest' };
-let latestMvuTransactionTail: Promise<void> = Promise.resolve();
 
 /**
  * Serialize read-modify-write operations on the latest MVU data.
@@ -12,27 +13,8 @@ let latestMvuTransactionTail: Promise<void> = Promise.resolve();
  * concurrently therefore allows a later write based on an older snapshot to
  * overwrite the earlier mutation. Interactive mutations must use this helper.
  */
-export async function runLatestMvuTransaction<T>(operationName: string, operation: () => T | Promise<T>): Promise<T> {
-  const previousTransaction = latestMvuTransactionTail;
-  const transaction = previousTransaction
-    .catch(() => undefined)
-    .then(async () => {
-      const startedAt = performance.now();
-      try {
-        return await operation();
-      } finally {
-        const elapsed = Math.round(performance.now() - startedAt);
-        if (elapsed >= 250) {
-          console.info(`[性斗学园] MVU事务完成：${operationName}（${elapsed}ms）`);
-        }
-      }
-    });
-
-  latestMvuTransactionTail = transaction.then(
-    () => undefined,
-    () => undefined,
-  );
-  return transaction;
+export function runLatestMvuTransaction<T>(operationName: string, operation: () => T | Promise<T>): Promise<T> {
+  return runSharedLatestMvuTransaction(operationName, operation);
 }
 
 export const FORBIDDEN_MVU_PATHS = [
@@ -138,8 +120,9 @@ export function isForbiddenMvuPath(path: string): boolean {
 }
 
 export function sanitizeMvuData(mvuData: Mvu.MvuData): string[] {
-  hydrateAmamiState(mvuData);
+  hydrateMessageAmamiState(mvuData);
   settleMoney(mvuData);
+  settleExperience(mvuData);
   migrateTestSkillData(mvuData?.stat_data);
   const statData = mvuData?.stat_data;
   if (!statData) {
@@ -184,7 +167,7 @@ export async function getLatestMvuData(): Promise<Mvu.MvuData | null> {
     return null;
   }
   const data = Mvu.getMvuData(LATEST_MESSAGE_OPTION);
-  hydrateAmamiState(data);
+  hydrateMessageAmamiState(data);
   settleMoney(data);
   migrateTestSkillData(data?.stat_data);
   return data;
@@ -209,9 +192,14 @@ export async function replaceLatestMvuData(mvuData: Mvu.MvuData): Promise<void> 
     return;
   }
   sanitizeMvuData(mvuData);
-  const writePayload = getEmbeddedCombatContext()?.presentation === 'inline'
-    ? mvuData
-    : commitAmamiStateForMessage(mvuData, 'latest');
+  const targetMessageId: number | 'latest' =
+    typeof getCurrentMessageId === 'function' && Number.isInteger(getCurrentMessageId()) && getCurrentMessageId() >= 0
+      ? getCurrentMessageId()
+      : 'latest';
+  const writePayload =
+    getEmbeddedCombatContext()?.presentation === 'inline'
+      ? mvuData
+      : commitAmamiStateForMessage(mvuData, targetMessageId);
   await Mvu.replaceMvuData(writePayload, LATEST_MESSAGE_OPTION);
 }
 

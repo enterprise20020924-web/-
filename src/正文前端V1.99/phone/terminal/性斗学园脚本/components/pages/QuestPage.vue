@@ -1,12 +1,8 @@
 <template>
   <div class="quest-page">
-    <SkylinkModuleHeader
-      code="05"
-      label="MISSION CONTROL"
-      title="行动任务台"
-      description="每一个目标，都是新的可能。"
-      icon="fas fa-crosshairs"
-    />
+    <SkylinkModuleHeader title="行动记录">
+      任务 {{ tasks.length }} 项 · 已完成 {{ completedQuests.length }} 项
+    </SkylinkModuleHeader>
     <!-- 主线任务 -->
     <div class="quest-section" v-if="mainQuest && mainQuest.名称">
       <div class="section-header">
@@ -14,6 +10,7 @@
         <span>主线任务</span>
       </div>
       <div class="quest-card main">
+        <ShittimGlassPlate v-if="isDocked" variant="hero" show-halo />
         <div class="quest-badge">MAIN</div>
         <div class="quest-content">
           <div class="quest-title">{{ mainQuest.名称 }}</div>
@@ -87,7 +84,9 @@
 
     <!-- 已完成任务记录 -->
     <div class="quest-section" v-if="completedQuests.length > 0">
-      <div class="section-header collapsible" @click="showCompleted = !showCompleted">
+      <div class="section-header collapsible" role="button" tabindex="0" :aria-expanded="showCompleted"
+        @keydown.enter.prevent="showCompleted = !showCompleted" @keydown.space.prevent="showCompleted = !showCompleted"
+        @click="showCompleted = !showCompleted">
         <i class="fas fa-check-double"></i>
         <span>已完成</span>
         <span class="quest-count">{{ completedQuests.length }}</span>
@@ -103,20 +102,39 @@
 
     <!-- 空状态 -->
     <div class="empty-state" v-if="!hasQuests">
-      <div class="empty-icon">
-        <i class="fas fa-scroll"></i>
-      </div>
-      <p class="empty-title">暂无任务</p>
-      <p class="empty-desc">探索学园获取新任务</p>
+      <svg class="empty-voyage" viewBox="0 0 296 156" fill="none" aria-hidden="true">
+        <circle cx="159" cy="77" r="70" fill="#0b4de3"/>
+        <path d="M48 76Q77 36 128 61 155 21 202 56 228 41 238 75L216 87 57 84Z" fill="#87ecff"/>
+        <path d="M52 71C87 66 79 36 124 60 153 19 181 52 212 52 150 41 144 86 52 71" fill="#fff"/>
+        <path d="M20 91 257 78 192 106 228 109 107 138 77 122 127 105Z" fill="#061e75" />
+        <path d="M4 91 247 81 120 96 196 97 17 125 116 99Z" fill="#43dafa"/>
+        <path d="M110 142 273 105 129 148 149 138Z" fill="#47e9ff"/>
+        <path d="M21 50C162 184 261 38 67 60" stroke="white" stroke-dasharray="4 4" />
+        <g class="quest-boat" stroke="#0637a4" stroke-linejoin="round">
+          <path d="M101 70 201 81 161 99 125 93Z" fill="#fff" />
+          <path d="M101 70 125 93 142 84Z" fill="#71cafa"/>
+          <path d="M144 82 154 11 192 81Z" fill="#fff"/>
+          <path d="M112 65 154 11 139 72Z" fill="#fffa9f"/>
+          <path d="M154 11 170 40 148 53Z" fill="#ff4f72"/>
+          <path d="M151 57 181 61 182 66 149 63Z" fill="#1c77e8" stroke="none"/>
+        </g>
+        <path d="M59 13 62 29 76 31 62 34 59 51 56 34 41 31 56 29ZM242 40 245 51 256 54 245 56 242 67 239 56 229 54 239 51Z" fill="#ffca3b" />
+        <path d="M165 133 234 117M67 129 153 110M182 106 253 91" stroke="#a2ecff" stroke-width="2"/>
+      </svg>
+      <p class="empty-title">暂无进行中的任务</p>
+      <p class="empty-desc">探索学园可以接取新任务</p>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useShittimDockedContext } from '../shittim-ui/shittimContext';
+import ShittimGlassPlate from '../shittim-ui/ShittimGlassPlate.vue';
 import SkylinkModuleHeader from '../../../shared/SkylinkModuleHeader.vue';
 import { computed, ref } from 'vue';
 import { collectMoneyTasks, formatTaskReward } from '../../../../../money/tasks';
 
+const { isDocked } = useShittimDockedContext();
 const props = defineProps<{
   characterData: any;
 }>();
@@ -204,6 +222,22 @@ function formatObjectiveValue(value: any): string {
 </script>
 
 <style scoped lang="scss">
+.empty-voyage {
+  display: block;
+  width: min(270px, 95%);
+  margin: 0 auto 10px;
+  filter: drop-shadow(0 7px 6px #002d8340);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .quest-boat {
+    transform-origin: 155px 88px;
+    animation: boat-swell 4.5s ease-in-out infinite alternate;
+  }
+}
+@keyframes boat-swell {
+  0% { transform: translate(-5px, -5px) rotate(-4deg); }
+  100% { transform: translate(6px, 1px) rotate(3deg); }
+}
 .quest-page {
   padding: 16px 20px;
   overflow-y: auto;

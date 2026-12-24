@@ -3,6 +3,9 @@
     v-if="isFunctionPageOpen"
     ref="functionPageOverlay"
     class="bp-shittim-page"
+    role="dialog"
+    aria-modal="true"
+    aria-label="什亭之匣"
     tabindex="-1"
     @keydown="handleFunctionPageKeydown"
   >
@@ -14,7 +17,7 @@
       @close="emit('close-function')"
       @back="emit('close-contact')"
       @select="emit('open-contact', $event)"
-      @start="emit('start-sex-battle')"
+      @start="emit('start-sex-battle', $event)"
     />
   </div>
 
@@ -29,40 +32,7 @@
     @click.self="emit('close-thinking')"
     @keydown="handleThinkingPageKeydown"
   >
-    <section class="bp-function-page-card bp-thinking-page-card">
-      <template v-for="corner in ['top-left', 'top-right', 'bottom-left', 'bottom-right']" :key="corner">
-        <span class="bp-ba-frame-corner" :class="corner" aria-hidden="true"></span>
-        <span class="bp-ba-frame-cross" :class="corner" aria-hidden="true"></span>
-      </template>
-      <button type="button" class="bp-function-page-close" aria-label="关闭思维链" @click="emit('close-thinking')">
-        返回
-      </button>
-      <header class="bp-function-page-header">
-        <div class="bp-function-page-heading">
-          <p class="bp-function-page-kicker">Thinking Trace</p>
-          <h3 id="bp-thinking-page-title" class="bp-function-page-title">
-            思维链<span class="bp-title-decorator" aria-hidden="true"></span>
-          </h3>
-        </div>
-      </header>
-      <section class="bp-function-page-content bp-thinking-page-content" aria-live="polite">
-        <div class="bp-thinking-page-head">
-          <p class="bp-manual-battle-kicker">RAW THINK BLOCK <span class="bp-kicker-dots">....</span></p>
-          <span :class="['bp-thinking-page-status', { 'is-empty': !hasThinkingContent }]">{{
-            hasThinkingContent ? '已读取' : '未检出'
-          }}</span>
-        </div>
-        <pre
-          v-if="hasThinkingContent"
-          class="bp-thinking-page-text"
-          role="region"
-          aria-label="思维链原始文本"
-          tabindex="0"
-          >{{ thinkingContent }}</pre
-        >
-        <p v-else class="bp-thinking-page-empty">当前楼层没有读取到 &lt;think&gt; / &lt;thinking&gt; 标签内容。</p>
-      </section>
-    </section>
+    <TraceNotebook :text="thinkingContent" :compact="phonePresentation" @close="emit('close-thinking')" />
   </div>
 
   <div
@@ -76,32 +46,33 @@
     @click.self="emit('close-portrait')"
     @keydown="handlePortraitPreviewKeydown"
   >
-    <div class="bp-portrait-preview-card" tabindex="-1">
-      <button type="button" class="bp-portrait-preview-close" aria-label="关闭立绘预览" @click="emit('close-portrait')">
-        关闭</button
-      ><img
-        class="bp-portrait-preview-image"
-        :src="portraitPreview.src"
-        :alt="`${portraitPreview.label} 立绘预览`"
-        decoding="sync"
-        loading="eager"
-      />
-    </div>
+    <PortraitGallery :src="portraitPreview.src" :name="portraitPreview.label" :line="portraitPreview.line" @close="emit('close-portrait')" />
   </div>
 </template>
 
 <script setup lang="ts">
+import { usePhonePresentation } from '../../fullscreen/fullscreen-controller';
 import { ref, watch } from 'vue';
-import ShittimBattlePanel from '../../modules/ShittimBattlePanel.vue';
+import { defineSyncedAsyncComponent } from '../../engine/style-sync';
 import type { ContactFaction, RelationshipContact } from '../../mobile/relationship-runtime';
+const ShittimBattlePanel = defineSyncedAsyncComponent(
+  () => import(/* webpackChunkName: "shittim-panel" */ '../../modules/ShittimBattlePanel.vue'),
+);
 import { focusOverlayAfterRender, trapFocusWithin } from '../overlay-focus';
 import type { PortraitPreview } from '../types';
+
+const phonePresentation = usePhonePresentation();
+const TraceNotebook = defineSyncedAsyncComponent(
+  () => import(/* webpackChunkName: "trace-notebook" */ '../../stage/TraceNotebook.vue'),
+);
+const PortraitGallery = defineSyncedAsyncComponent(
+  () => import(/* webpackChunkName: "portrait-gallery" */ '../../stage/PortraitGallery.vue'),
+);
 
 const props = defineProps<{
   isFunctionPageOpen: boolean;
   isThinkingPageOpen: boolean;
   thinkingContent: string;
-  hasThinkingContent: boolean;
   presentRelationshipContacts: RelationshipContact[];
   contactFactions: ContactFaction[];
   selectedRelationshipContact: RelationshipContact | null;
@@ -113,7 +84,7 @@ const emit = defineEmits<{
   'close-thinking': [];
   'open-contact': [contact: RelationshipContact];
   'close-contact': [];
-  'start-sex-battle': [];
+  'start-sex-battle': [challengeNote?: string];
   'close-portrait': [];
 }>();
 const functionPageOverlay = ref<HTMLElement | null>(null);

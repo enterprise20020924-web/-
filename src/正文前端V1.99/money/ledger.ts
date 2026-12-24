@@ -1,18 +1,28 @@
-import { AMAMI_STATE_KEY, getAmamiState, readAmamiState } from '../state/model';
-import { inheritAmamiState } from '../state/persistence';
+import { getAmamiState, readAmamiState } from '../state/model';
+import { hydrateAmamiState, inheritAmamiState } from '../state/persistence';
+import { compactValuesEqual, getTaskHistory, hasPaidTask } from '../state/compact';
 import { MONEY_FIELD, LEGACY_MONEY_FIELDS, readMoneySnapshot, syncMoneySnapshot } from './currency';
 export { MONEY_FIELD } from './currency';
 import {
   collectMoneyTasks,
+  completedTaskName,
   completedTaskNames,
-  completionIncludes,
+  taskNameKey,
   readTaskMoneyReward,
   taskIsComplete,
   type MoneyTaskKind,
 } from './tasks';
 
 export const MONEY_STATE_KEY = 'money';
-export type MoneyIncome = 'experience' | 'redemption' | 'sales' | 'lottery' | 'envelope' | 'loans' | MoneyTaskKind;
+export type MoneyIncome =
+  | 'experience'
+  | 'redemption'
+  | 'sales'
+  | 'lottery'
+  | 'envelope'
+  | 'loans'
+  | 'allowance'
+  | MoneyTaskKind;
 export type MoneyExpense = 'shopping' | 'lottery' | 'skills' | 'battle' | 'bankPrincipal' | 'bankInterest';
 export type MoneyData = { stat_data: Record<string, any>; [key: string]: any };
 export interface TaskMoneyRecord {
@@ -30,6 +40,8 @@ export interface MoneyState {
   income: Partial<Record<MoneyIncome, number>>;
   expense: Partial<Record<MoneyExpense, number>>;
   tasks: Record<string, TaskMoneyRecord>;
+  /** 最近一次已结算天海学生津贴的 AI 正文楼层计数。 */
+  allowanceFloor?: number;
 }
 export const roundMoney = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 const amountOf = (value: unknown) => Math.max(0, Number.isFinite(Number(value)) ? Number(value) : 0);
@@ -45,11 +57,59 @@ export function moneyBalance(state: MoneyState) {
   );
 }
 function syncBalance(data: MoneyData, state: MoneyState) {
-  state.totalIncome = roundMoney(Object.values(state.income).reduce((a, b) => a + b, 0));
-  state.totalEarned = roundMoney(state.totalIncome - (state.income.loans ?? 0));
-  state.totalSpent = roundMoney(Object.values(state.expense).reduce((a, b) => a + b, 0));
-  syncMoneySnapshot(data, moneyBalance(state));
+  const income = Object.values(state.income).reduce((a, b) => a + b, 0);
+  const expense = Object.values(state.expense).reduce((a, b) => a + b, 0);
+  const totals = {
+    totalIncome: roundMoney(income),
+    totalEarned: roundMoney(roundMoney(income) - (state.income.loans ?? 0)),
+    totalSpent: roundMoney(expense),
+  };
+  let changed = false;
+  for (const key of ['totalIncome', 'totalEarned', 'totalSpent'] as const) {
+    if (state[key] === totals[key]) continue;
+    state[key] = totals[key];
+    changed = true;
+  }
+  const balance = roundMoney(state.starting + income - expense);
+  const items = data.stat_data.物品系统;
+  const schema = data.schema?.properties?.物品系统?.properties;
+  if (items?.[MONEY_FIELD] !== balance || (schema && schema[MONEY_FIELD] == null) ||
+      LEGACY_MONEY_FIELDS.some(key => Object.hasOwn(items ?? {}, key) || (schema && Object.hasOwn(schema, key)))) {
+    syncMoneySnapshot(data, balance);
+    changed = true;
+  }
+  return changed;
 }
+
+function addCompletionKey(keys: Set<string>, name: string) {
+  if (!name) return;
+  keys.add(name);
+  for (let i = 0; i < name.length; i++) {
+    if (name[i] === '(' || name[i] === ':') keys.add(name.slice(0, i));
+  }
+}
+
+// MVU 每次返回新副本。逐项对照原名，追加时只解析新增的记录，改名、回退或换分支时重建。
+const lastCompletions = { names: [] as string[], keys: new Set<string>() };
+function completionIndex(stat: MoneyData['stat_data']) {
+  const records = stat.任务系统?.已完成记录;
+  const { names, keys } = lastCompletions;
+  const length = Array.isArray(records) ? records.length : 0;
+  let i = 0;
+  while (i < names.length && i < length && names[i] === completedTaskName(records[i])) i++;
+  if (i < names.length) {
+    names.length = 0;
+    keys.clear();
+    i = 0;
+  }
+  for (; i < length; i++) {
+    const raw = completedTaskName(records[i]);
+    names.push(raw);
+    addCompletionKey(keys, taskNameKey(raw));
+  }
+  return keys;
+}
+
 function createMoneyState(data: MoneyData): MoneyState {
   const items = data.stat_data.物品系统 ?? {};
   const state: MoneyState = {
@@ -63,42 +123,50 @@ function createMoneyState(data: MoneyData): MoneyState {
     tasks: {},
   };
   const completed = completedTaskNames(data.stat_data);
+  const completedKeys = new Set<string>();
+  for (const name of completed) addCompletionKey(completedKeys, name);
   for (const task of collectMoneyTasks(data.stat_data)) {
     state.tasks[task.key] = {
       name: task.name,
       kind: task.kind,
       amount: readTaskMoneyReward(task.value),
-      paid: taskIsComplete(task.value) || completionIncludes(completed, task.name),
+      paid: taskIsComplete(task.value) || completedKeys.has(taskNameKey(task.name)),
     };
   }
   for (const name of completed) state.tasks['name:' + name] ??= { name, kind: 'freeTasks', amount: null, paid: true };
   return state;
 }
+function installMoneyState(data: MoneyData, previous?: MoneyData) {
+  const inherited = readMoneyState(previous);
+  const state = inherited ? structuredClone(inherited) : createMoneyState(previous?.stat_data ? previous : data);
+  getAmamiState(data).money = state;
+  return state;
+}
 export function ensureMoney(data: MoneyData, previous?: MoneyData): MoneyState {
   inheritAmamiState(data, previous);
-  let state = readMoneyState(data);
-  if (!state) {
-    state = readMoneyState(previous)
-      ? structuredClone(readMoneyState(previous)!)
-      : createMoneyState(previous?.stat_data ? previous : data);
-    getAmamiState(data).money = state;
-  }
+  const state = readMoneyState(data) ?? installMoneyState(data, previous);
   syncBalance(data, state);
   return state;
 }
 export function getMoneyBalance(data: MoneyData): number {
-  return moneyBalance(ensureMoney(data));
+  hydrateAmamiState(data);
+  const state = readMoneyState(data);
+  return state ? moneyBalance(state) : roundMoney(readMoneySnapshot(data.stat_data.物品系统 ?? {}));
 }
-export function creditMoney(data: MoneyData, value: number, source: MoneyIncome): number {
-  const state = ensureMoney(data);
+function addIncome(state: MoneyState, value: number, source: MoneyIncome) {
   const amount = roundMoney(amountOf(value));
   state.income[source] = roundMoney((state.income[source] ?? 0) + amount);
+  return amount;
+}
+export function creditMoney(data: MoneyData, value: number, source: MoneyIncome): number {
+  const state = readMoneyState(data) ?? ensureMoney(data);
+  const amount = addIncome(state, value, source);
   syncBalance(data, state);
   return amount;
 }
 /** 扣实际持有额；整笔付款仍沿用调用方原有的余额判断。 */
 export function debitMoney(data: MoneyData, value: number, source: MoneyExpense): number {
-  const state = ensureMoney(data);
+  const state = readMoneyState(data) ?? ensureMoney(data);
   const amount = roundMoney(Math.min(amountOf(value), Math.max(0, moneyBalance(state))));
   state.expense[source] = roundMoney((state.expense[source] ?? 0) + amount);
   syncBalance(data, state);
@@ -106,54 +174,60 @@ export function debitMoney(data: MoneyData, value: number, source: MoneyExpense)
 }
 export function settleMoney(data: MoneyData, previous?: MoneyData): boolean {
   if (!data?.stat_data) return false;
-  const snapshot = () =>
-    JSON.stringify([
-      data[AMAMI_STATE_KEY],
-      ...[MONEY_FIELD, ...LEGACY_MONEY_FIELDS].map(key => data.stat_data.物品系统?.[key]),
-      data.schema?.properties?.物品系统?.properties,
-    ]);
-  const before = snapshot();
-  const state = ensureMoney(data, previous);
-  const completed = completedTaskNames(data.stat_data);
+  let changed = inheritAmamiState(data, previous);
+  let state = readMoneyState(data);
+  if (!state) {
+    state = installMoneyState(data, previous);
+    changed = true;
+  }
+  const history = getTaskHistory(state);
+  const tasks = history?.pending ?? state.tasks;
+  let completedKeys: Set<string> | undefined;
+  const isCompleted = (name: string) =>
+    (completedKeys ??= completionIndex(data.stat_data)).has(taskNameKey(name));
   for (const task of collectMoneyTasks(data.stat_data)) {
-    const record = (state.tasks[task.key] ??= {
-      name: task.name,
-      kind: task.kind,
-      amount: readTaskMoneyReward(task.value),
-      paid: false,
-    });
-    // 未识别的旧文案允许后来补出确定金额；一旦识别，金额锁定。
-    if (record.amount === null && !record.paid) record.amount = readTaskMoneyReward(task.value);
+    let record = tasks[task.key];
+    if (!record) {
+      if (history && hasPaidTask(history, task.key)) continue;
+      record = tasks[task.key] = {
+        name: task.name, kind: task.kind, amount: readTaskMoneyReward(task.value), paid: false,
+      };
+      changed = true;
+    } else if (record.amount === null && !record.paid) {
+      const amount = readTaskMoneyReward(task.value);
+      if (amount !== null) {
+        record.amount = amount;
+        changed = true;
+      }
+    }
     if (
       !record.paid &&
       record.amount !== null &&
-      (taskIsComplete(task.value) || completionIncludes(completed, task.name))
+      (taskIsComplete(task.value) || isCompleted(task.name))
     ) {
-      creditMoney(data, record.amount, record.kind);
+      addIncome(state, record.amount, record.kind);
+      changed = true;
       record.paid = true;
     }
   }
   // 完成时移出任务列表、只追加完成记录的旧输出也能结算。
-  for (const record of Object.values(state.tasks)) {
-    if (!record.paid && record.amount !== null && completionIncludes(completed, record.name)) {
-      creditMoney(data, record.amount, record.kind);
+  for (const record of Object.values(tasks)) {
+    if (!record.paid && record.amount !== null && isCompleted(record.name)) {
+      addIncome(state, record.amount, record.kind);
+      changed = true;
       record.paid = true;
     }
   }
-  syncBalance(data, state);
-  return before !== snapshot();
+  return syncBalance(data, state) || changed;
 }
 
 /** 战斗只提交自身收支差额，保留期间的银行与商店交易。 */
 export function mergeMoneyChanges(target: MoneyData, next: MoneyData, previous: MoneyData): boolean {
-  const current = ensureMoney(target);
   const before = readMoneyState(previous);
   const after = readMoneyState(next);
-  if (!after || JSON.stringify(after) === JSON.stringify(before)) return false;
-  if (JSON.stringify(current) === JSON.stringify(after)) {
-    syncBalance(target, current);
-    return false;
-  }
+  if (!after || compactValuesEqual(after, before)) return false;
+  const current = readMoneyState(target) ?? ensureMoney(target);
+  if (compactValuesEqual(current, after)) return false;
   const duplicateTaskIncome: Record<string, number> = {};
   for (const [key, record] of Object.entries(after.tasks)) {
     if (record.paid && !before?.tasks[key]?.paid && current.tasks[key]?.paid && record.amount !== null) {
@@ -178,8 +252,17 @@ export function mergeMoneyChanges(target: MoneyData, next: MoneyData, previous: 
     }
   }
   for (const [key, record] of Object.entries(after.tasks)) {
-    if (JSON.stringify(record) === JSON.stringify(before?.tasks[key])) continue;
-    if (!current.tasks[key]?.paid) current.tasks[key] = structuredClone(record);
+    if (current.tasks[key]?.paid || compactValuesEqual(record, before?.tasks[key]) || compactValuesEqual(record, current.tasks[key])) continue;
+    current.tasks[key] = { ...record };
+    changed = true;
+  }
+  if (
+    typeof after.allowanceFloor === 'number' &&
+    Number.isFinite(after.allowanceFloor) &&
+    (current.allowanceFloor === undefined || after.allowanceFloor > current.allowanceFloor)
+  ) {
+    current.allowanceFloor = Math.max(0, Math.floor(after.allowanceFloor));
+    changed = true;
   }
   syncBalance(target, current);
   return changed;

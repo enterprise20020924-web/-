@@ -141,11 +141,65 @@ function readDeviceModePreference(targetWindow: Window): DeviceModePreference {
   return 'auto';
 }
 
-export function resolveDeviceMode(targetWindow: Window = window): DeviceMode {
-  const navigator = targetWindow.navigator as NavigatorWithUserAgentData;
+interface DeviceModeCache {
+  coarse: MediaQueryList;
+  hoverNone: MediaQueryList;
+  fine: MediaQueryList;
+  observers: number;
+  mode?: DeviceMode;
+  preference?: DeviceModePreference;
+}
+const windowModes = new WeakMap<Window, DeviceModeCache>();
 
-  return detectDeviceMode({
-    preference: readDeviceModePreference(targetWindow),
+function deviceCache(win: Window): DeviceModeCache {
+  let cached = windowModes.get(win);
+  if (!cached) {
+    cached = {
+      coarse: win.matchMedia('(pointer: coarse)'),
+      hoverNone: win.matchMedia('(hover: none)'),
+      fine: win.matchMedia('(any-pointer: fine)'),
+      observers: 0,
+    };
+    windowModes.set(win, cached);
+  }
+  return cached;
+}
+
+export function subscribeDeviceModeChanges(win: Window, listener: () => void): () => void {
+  const cached = deviceCache(win);
+  const refresh = () => {
+    cached.mode = undefined;
+    listener();
+  };
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === DEVICE_MODE_STORAGE_KEY || event.key === null) refresh();
+  };
+  const media = [cached.coarse, cached.hoverNone, cached.fine];
+  cached.observers++;
+  cached.mode = undefined;
+  for (const query of media) query.addEventListener('change', refresh);
+  win.addEventListener('resize', refresh);
+  win.addEventListener('orientationchange', refresh);
+  win.visualViewport?.addEventListener('resize', refresh);
+  win.addEventListener('storage', onStorage);
+  return () => {
+    cached.observers--;
+    for (const query of media) query.removeEventListener('change', refresh);
+    win.removeEventListener('resize', refresh);
+    win.removeEventListener('orientationchange', refresh);
+    win.visualViewport?.removeEventListener('resize', refresh);
+    win.removeEventListener('storage', onStorage);
+  };
+}
+
+export function resolveDeviceMode(targetWindow: Window = window): DeviceMode {
+  const cached = deviceCache(targetWindow);
+  const preference = readDeviceModePreference(targetWindow);
+  if (cached.observers && cached.mode && cached.preference === preference) return cached.mode;
+  const navigator = targetWindow.navigator as NavigatorWithUserAgentData;
+  cached.preference = preference;
+  return cached.mode = detectDeviceMode({
+    preference,
     userAgent: navigator.userAgent,
     platform: navigator.platform,
     maxTouchPoints: navigator.maxTouchPoints ?? 0,
@@ -155,9 +209,9 @@ export function resolveDeviceMode(targetWindow: Window = window): DeviceMode {
     screenWidth: targetWindow.screen.width,
     screenHeight: targetWindow.screen.height,
     devicePixelRatio: targetWindow.devicePixelRatio,
-    pointerCoarse: targetWindow.matchMedia('(pointer: coarse)').matches,
-    hoverNone: targetWindow.matchMedia('(hover: none)').matches,
-    anyPointerFine: targetWindow.matchMedia('(any-pointer: fine)').matches,
+    pointerCoarse: cached.coarse.matches,
+    hoverNone: cached.hoverNone.matches,
+    anyPointerFine: cached.fine.matches,
   });
 }
 

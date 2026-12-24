@@ -7,6 +7,7 @@ const OPENING_PORTRAIT_NAMES: Record<string, string> = {
   // The existing boss definition starts Eden asleep, before her second portrait is revealed.
   伊甸芙宁: '伊甸芙宁_1',
 };
+const FULLBODY_ONLY_ENTRANCE_PORTRAITS = new Set(['阿洛娜', '女主', '男主_黑西装校服_普通学生', '堕落铃音', '竹取赫映', '威玛西娜']);
 
 function findExactPortrait(name: string) {
   const normalized = normalizeCharacterDataName(name);
@@ -30,6 +31,9 @@ export function resolveEntrancePortrait(name: string, fallback = ''): string {
   const portrait = findExactPortrait(trimmed);
   const canonical = resolveCharacterDataName(trimmed) ?? portrait?.displayName;
   if (!canonical) return fallback;
+  if (FULLBODY_ONLY_ENTRANCE_PORTRAITS.has(canonical)) {
+    return portrait?.portraitUrl || fallback;
+  }
   const fileName = OPENING_PORTRAIT_NAMES[canonical] ?? canonical;
   return `${BATTLE_PORTRAIT_BASE}${encodeURIComponent(fileName)}.png`;
 }

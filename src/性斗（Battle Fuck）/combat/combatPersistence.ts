@@ -1,6 +1,6 @@
 import _ from 'lodash';
 import { debitMoney } from '../../正文前端V1.99/money/ledger';
-import { deductExperience } from '../../正文前端V1.99/progression/experience';
+import { deductExperience, getSettledExperience } from '../../正文前端V1.99/progression/experience';
 import {
   grantOpponentVictoryExperience,
   resolveOpponentExperienceEntry,
@@ -130,24 +130,15 @@ export async function persistBossBattleRecord(bossId: 'yamadaHanako', escapedDis
 }
 
 export async function persistPlayerCombatState(params: {
-  items: Item[];
+  items?: Item[];
   stamina: number;
   pleasure: number;
   enemyName: string;
   maxClimaxCount: number;
 }): Promise<void> {
   await updateCombatStatData(statData => {
-    params.items.forEach(item => {
-      const backpackPath = `物品系统.背包.${item.id}`;
-      if (!_.has(statData, backpackPath)) return;
-
-      if (item.quantity > 0) {
-        _.set(statData, `${backpackPath}.数量`, item.quantity);
-      } else {
-        _.unset(statData, backpackPath);
-      }
-    });
-
+    // 战斗中消耗道具已由 decrementBackpackItem 实时原子扣减，此处不再用旧内存 items 覆写背包，
+    // 防止战斗锁定期用户在 SKYLINK 手机购买的新道具被回合末旧快照回滚吞没。
     _.set(statData, PLAYER_STAMINA_PATH, params.stamina);
     _.set(statData, PLAYER_PLEASURE_PATH, params.pleasure);
     _.set(statData, COMBAT_ENEMY_NAME_PATH, params.enemyName);
@@ -190,8 +181,8 @@ export async function getPlayerSkillRarity(skillId: string, fallback = 'C'): Pro
   return typeof rarity === 'string' && rarity ? rarity : fallback;
 }
 
-export async function decrementBackpackItem(itemName: string): Promise<boolean> {
-  let changed = false;
+export async function decrementBackpackItem(itemName: string): Promise<number | null> {
+  let remaining: number | null = null;
 
   await updateCombatStatData(statData => {
     const backpack = (_.get(statData, BACKPACK_PATH, {}) || {}) as Record<string, any>;
@@ -201,6 +192,7 @@ export async function decrementBackpackItem(itemName: string): Promise<boolean> 
     }
 
     const currentQty = Number(itemInBackpack.数量 ?? itemInBackpack.quantity ?? 0) || 0;
+    if (currentQty <= 0) return;
     if (currentQty > 1) {
       itemInBackpack.数量 = currentQty - 1;
     } else {
@@ -208,10 +200,10 @@ export async function decrementBackpackItem(itemName: string): Promise<boolean> 
     }
 
     _.set(statData, BACKPACK_PATH, backpack);
-    changed = true;
+    remaining = currentQty - 1;
   });
 
-  return changed;
+  return remaining;
 }
 
 export async function grantBackpackItemIfMissing(itemName: string, itemData: Record<string, any>): Promise<boolean> {
@@ -337,16 +329,20 @@ export async function applyPostBattlePlayerRecovery(): Promise<{
   return result;
 }
 
-export async function deductPlayerExpAndCoins(expLoss: number, coinLoss: number): Promise<void> {
-  await updateCombatStatData((_statData, mvuData) => {
+export async function deductPlayerExpAndCoins(expLoss: number, coinLoss: number) {
+  let experience = 0,
+    credit = 0;
+  const stored = await updateCombatStatData((statData, mvuData) => {
+    const previous = getSettledExperience(mvuData) ?? (Number(statData.角色基础?.经验值) || 0);
     deductExperience(mvuData, expLoss);
-    debitMoney(mvuData, coinLoss, 'battle');
+    experience = Math.max(0, Math.min(expLoss, previous - (getSettledExperience(mvuData) ?? previous)));
+    credit = debitMoney(mvuData, coinLoss, 'battle');
   });
+  if (!stored) throw new Error('没有可写入的战斗数据。');
+  return { experience, credit };
 }
 
-export async function grantCombatVictoryExperience(
-  enemyName: string,
-): Promise<OpponentVictoryExperienceResult | null> {
+export async function grantCombatVictoryExperience(enemyName: string): Promise<OpponentVictoryExperienceResult | null> {
   if (!resolveOpponentExperienceEntry(enemyName)) {
     return null;
   }

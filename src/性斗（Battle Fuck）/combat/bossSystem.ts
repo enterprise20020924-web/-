@@ -8,8 +8,11 @@
  */
 
 import { reactive, ref, shallowRef } from 'vue';
+import {arenaClock} from './arena39/clock';
+import {EDEN,HEISAKI,TIDE,afterEdenTurn,afterEdenCritical,highTier,accrual} from './encounterRules';
 import { DEFAULT_COMBAT_CLIMAX_LIMIT, normalizeCombatClimaxLimit } from '../shared/combatLimits';
 import { createBossMechanicRuntime, evaluateBossMechanics } from './bossMechanicEngine';
+import { resolveFullbodyAssetUrl } from './portrait-registry';
 import {
   getCurrentBossDefinition,
   getCurrentBossPhaseAvatarUrl,
@@ -34,7 +37,7 @@ export interface BossState {
   hasUsedMedal: boolean; // 是否使用了三好学生勋章
   // Eden专属状态（懒惰天赋）
   edenSleeping: boolean; // 是否处于沉睡状态
-  edenCountdown: number; // 8回合倒计时
+  edenCountdown: number;
   edenAwakened: boolean; // 是否已被唤醒过（用于判断高潮次数调整）
   edenCritDebuffApplied: boolean; // 是否已应用暴击debuff
   // Elizabeth专属状态（傲慢天赋）
@@ -239,7 +242,7 @@ export const bossState = reactive<BossState>({
   hasUsedMedal: false,
   // Eden专属状态
   edenSleeping: false,
-  edenCountdown: 8,
+  edenCountdown: EDEN.turns,
   edenAwakened: false,
   edenCritDebuffApplied: false,
   // Elizabeth专属状态
@@ -286,12 +289,12 @@ export function setDialoguePlaybackPaused(paused: boolean): void {
   if (dialoguePlaybackPaused === paused) return;
   dialoguePlaybackPaused = paused;
   if (dialogueAutoPlayTimer !== null) {
-    window.clearTimeout(dialogueAutoPlayTimer);
+    arenaClock.cancel(dialogueAutoPlayTimer);
     dialogueAutoPlayTimer = null;
   }
   if (paused) return;
   if (currentDialogue.value) {
-    dialogueAutoPlayTimer = window.setTimeout(showNextDialogue, DIALOGUE_DISPLAY_DURATION);
+    dialogueAutoPlayTimer = arenaClock.later(showNextDialogue, DIALOGUE_DISPLAY_DURATION);
   } else if (dialogueQueue.value.length > 0) {
     showNextDialogue();
   }
@@ -373,7 +376,7 @@ export function resetBossState(): void {
   bossState.hasUsedMedal = false;
   // Eden专属状态重置
   bossState.edenSleeping = false;
-  bossState.edenCountdown = 8;
+  bossState.edenCountdown = EDEN.turns;
   bossState.edenAwakened = false;
   bossState.edenCritDebuffApplied = false;
   // Elizabeth专属状态重置
@@ -405,17 +408,26 @@ export function resetBossState(): void {
 }
 
 // ==================== 对话系统 ====================
+const activeDialogueWaiters = new Set<() => void>();
+
 /**
  * 清空对话队列并停止自动播放
  */
 export function clearDialogueQueue(): void {
   if (dialogueAutoPlayTimer !== null) {
-    window.clearTimeout(dialogueAutoPlayTimer);
+    arenaClock.cancel(dialogueAutoPlayTimer);
     dialogueAutoPlayTimer = null;
   }
   dialogueQueue.value = [];
   isShowingDialogue.value = false;
   currentDialogue.value = null;
+  finishDialogueWaiters();
+}
+
+function finishDialogueWaiters(){
+  const waiters = [...activeDialogueWaiters];
+  activeDialogueWaiters.clear();
+  waiters.forEach(wake => wake());
 }
 
 /**
@@ -443,7 +455,7 @@ export function showNextDialogue(): void {
   if (dialoguePlaybackPaused) return;
   // 清除之前的定时器
   if (dialogueAutoPlayTimer !== null) {
-    window.clearTimeout(dialogueAutoPlayTimer);
+    arenaClock.cancel(dialogueAutoPlayTimer);
     dialogueAutoPlayTimer = null;
   }
 
@@ -451,16 +463,14 @@ export function showNextDialogue(): void {
     isShowingDialogue.value = false;
     currentDialogue.value = null;
     isDialogueSkippable.value = true;
+    finishDialogueWaiters();
     return;
   }
 
   isShowingDialogue.value = true;
   currentDialogue.value = dialogueQueue.value.shift() || null;
 
-  // 启动自动播放定时器：3秒后自动显示下一条
-  dialogueAutoPlayTimer = window.setTimeout(() => {
-    showNextDialogue();
-  }, DIALOGUE_DISPLAY_DURATION);
+  dialogueAutoPlayTimer = arenaClock.later(showNextDialogue,DIALOGUE_DISPLAY_DURATION);
 }
 
 /**
@@ -477,14 +487,18 @@ export function setDialogueSkippable(skippable: boolean): void {
   isDialogueSkippable.value = skippable;
 }
 
-export function waitForDialoguesToFinish(pollIntervalMs: number = 50): Promise<void> {
+export function waitForDialoguesToFinish(_intervalMs: number = 50, maxWaitMs: number = 20000): Promise<void> {
+  if (!isShowingDialogue.value && dialogueQueue.value.length === 0 && currentDialogue.value === null) {
+    return Promise.resolve();
+  }
   return new Promise(resolve => {
-    const timer = window.setInterval(() => {
-      if (!isShowingDialogue.value && dialogueQueue.value.length === 0 && currentDialogue.value === null) {
-        window.clearInterval(timer);
-        resolve();
-      }
-    }, pollIntervalMs);
+    const finish = () => {
+      arenaClock.cancel(timer);
+      activeDialogueWaiters.delete(finish);
+      resolve();
+    };
+    const timer = arenaClock.later(finish,Math.max(1000,maxWaitMs));
+    activeDialogueWaiters.add(finish);
   });
 }
 
@@ -1100,7 +1114,7 @@ export function initEdenBoss(): void {
   bossState.hasUsedMedal = false;
   // Eden专属状态初始化
   bossState.edenSleeping = true; // 开局进入沉睡
-  bossState.edenCountdown = 6; // 6回合倒计时（上限6）
+  bossState.edenCountdown = EDEN.turns;
   bossState.edenAwakened = false;
   bossState.edenCritDebuffApplied = false;
 
@@ -1125,7 +1139,7 @@ export function getEdenAvatarUrl(sleeping: boolean = false): string {
       'https://img.vinsimage.org/性斗学园/立绘/伊甸芙宁_1.png'
     );
   }
-  return getCurrentBossPhaseAvatarUrl('eden', 1) ?? 'https://img.vinsimage.org/性斗学园/立绘/伊甸芙宁_2.png';
+  return getCurrentBossPhaseAvatarUrl('eden', 1) ?? resolveFullbodyAssetUrl('伊甸芙宁4K.png');
 }
 
 /**
@@ -1165,21 +1179,15 @@ export function getEdenBindImmuneDialogue(): BossDialogue | null {
  */
 export function processEdenTurnStart(enemyBoundTurns: number = 0): { triggerSkill16: boolean; countdownValue: number } {
   if (!bossState.isBossFight || bossState.bossId !== 'eden') {
-    return { triggerSkill16: false, countdownValue: 6 };
+    return { triggerSkill16: false, countdownValue: EDEN.turns };
   }
 
-  // 倒计时-1
-  bossState.edenCountdown--;
-
-  // 如果被束缚，额外-2
-  if (enemyBoundTurns > 0) {
-    bossState.edenCountdown -= 2;
-  }
+  bossState.edenCountdown=afterEdenTurn(bossState.edenCountdown,enemyBoundTurns>0);
 
   // 检查是否归零
   if (bossState.edenCountdown <= 0) {
     // 重置倒计时
-    bossState.edenCountdown = 6;
+    bossState.edenCountdown = EDEN.turns;
     // 如果沉睡中，苏醒
     if (bossState.edenSleeping) {
       bossState.edenSleeping = false;
@@ -1215,7 +1223,7 @@ export function shouldEdenAwaken(currentPleasure: number, maxPleasure: number): 
 export function processEdenAwakening(): { newClimaxLimit: number } {
   bossState.edenSleeping = false;
   bossState.edenAwakened = true;
-  bossState.edenCountdown = 6; // 重置倒计时（上限6）
+  bossState.edenCountdown = EDEN.turns;
 
   // 播放苏醒对话
   queueDialogues(EDEN_DIALOGUES.awakening_pleasure);
@@ -1238,16 +1246,16 @@ export function processEdenCritReceived(): {
     return { countdownIncrease: 0, evasionDebuff: 0, critDebuff: 0, critDamageMultiplier: 1 };
   }
 
-  // 倒计时+4（不超过6）
-  bossState.edenCountdown = Math.min(6, bossState.edenCountdown + 4);
+  const previous=bossState.edenCountdown;
+  bossState.edenCountdown = afterEdenCritical(previous);
 
   // 标记已应用暴击debuff（闪避率-8，暴击率-8）
   bossState.edenCritDebuffApplied = true;
 
   return {
-    countdownIncrease: 4,
-    evasionDebuff: -8, // 闪避率-8（减少值）
-    critDebuff: -8, // 暴击率-8（减少值）
+    countdownIncrease: bossState.edenCountdown-previous,
+    evasionDebuff: EDEN.criticalPenalty,
+    critDebuff: EDEN.criticalPenalty,
     critDamageMultiplier: 3.0, // 暴击伤害固定为300%
   };
 }
@@ -1266,9 +1274,9 @@ export function getEdenSlothEffects(): {
   }
 
   return {
-    cooldownIncrease: 3, // 技能冷却+3（增强）
-    staminaCostMultiplier: 2.0, // 耐力消耗×2（增强）
-    sleepingEnduranceDebuff: bossState.edenSleeping ? -70 : 0, // 沉睡时-70%忍耐力成算
+    cooldownIncrease: EDEN.cooldown,
+    staminaCostMultiplier: EDEN.stamina,
+    sleepingEnduranceDebuff: bossState.edenSleeping ? EDEN.sleepingDefense : 0,
   };
 }
 
@@ -1295,12 +1303,12 @@ export function getEdenSlothDescription(): string {
   const effects = [
     '【七宗罪·懒惰】',
     '• 开局进入沉睡状态，不使用任何技能',
-    '• 8回合倒计时，归零时使用Game Over并重置',
-    '• 被束缚时倒计时额外-2',
+    `• ${EDEN.turns} 回合倒计时，归零时使用 Game Over 并重置`,
+    `• 被束缚时倒计时额外 -${EDEN.bindCost}`,
     '• 沉睡期间被打至高潮将苏醒，苏醒阶段一次判负',
-    '• 玩家技能冷却+2，耐力消耗×1.5',
-    '• 被暴击后：倒计时+4，闪避-30%，忍耐力成算-30%',
-    '• 受到暴击时伤害固定为300%',
+    `• 玩家技能冷却 +${EDEN.cooldown}，耐力消耗 ×${EDEN.stamina}`,
+    `• 被暴击后倒计时 +${EDEN.criticalCharge}，最多 ${EDEN.turns} 回合，闪避与暴击率各 ${EDEN.criticalPenalty}%`,
+    `• 苏醒后忍耐力成算 +${EDEN.awakeningDefense}%，逐回合衰减 ${EDEN.defenseDecay}%`,
   ];
   return effects.join('\n');
 }
@@ -2110,10 +2118,10 @@ export function calculateHeisakiSkillCost(skillId: string, baseCost: number): nu
 }
 
 /**
- * 处理玩家使用A/S/SS级技能后的耐力消耗翻倍
+ * 高阶技能使用后的耐力改价
  * @param skillId 技能ID
  * @param skillRarity 技能稀有度
- * @returns 是否触发了翻倍
+ * @returns 本次是否改价与新的累计倍率
  */
 export function processHeisakiHighRaritySkillUsed(
   skillId: string,
@@ -2127,14 +2135,12 @@ export function processHeisakiHighRaritySkillUsed(
     return { triggered: false, newMultiplier: 1, dialogues: [] };
   }
 
-  // 只有A、S、SS级技能触发翻倍
-  if (skillRarity !== 'A' && skillRarity !== 'S' && skillRarity !== 'SS') {
+  if (!highTier(skillRarity)) {
     return { triggered: false, newMultiplier: 1, dialogues: [] };
   }
 
-  // 获取当前倍率，翻倍
   const currentMultiplier = bossState.heisakiSkillCostMultipliers[skillId] || 1;
-  const newMultiplier = currentMultiplier * 4;
+  const newMultiplier = currentMultiplier * HEISAKI.price;
   bossState.heisakiSkillCostMultipliers[skillId] = newMultiplier;
 
   // 随机播放对话
@@ -2261,7 +2267,7 @@ export function processHeisakiDebtInterest(): {
   }
 
   // 30%利息，向下取整
-  const interestAmount = Math.floor(bossState.heisakiDebt * 0.3);
+  const interestAmount = accrual(bossState.heisakiDebt);
   bossState.heisakiDebt += interestAmount;
 
   return {
@@ -2358,15 +2364,15 @@ export function getHeisakiGreedDescription(): string {
   const effects = [
     '【七宗罪·贪婪】黑崎晴雯的贪婪天赋：',
     '',
-    '【利息翻倍】使用A/S/SS级技能后：',
-    '• 该技能下次耐力消耗翻4倍（可叠加）',
+    '【契约加价】使用 A / S / SS 级技能后',
+    `• 该技能下次耐力消耗 ×${HEISAKI.price}（可叠加）`,
     '',
     '【廉价回馈】使用C/B级技能命中后：',
     '• 随机一个技能耐力消耗减半（可叠加）',
     '',
     '【透支机制】耐力不足时：',
     '• 允许透支，不足部分计入债务',
-    '• 债务每回合增加30%利息（向下取整）',
+    `• 债务每回合增加 ${HEISAKI.interest*100}% 利息（向下取整）`,
     '',
     '【债务结算】当前快感+债务 > 快感上限时：',
     '• 触发债务结算，增加等同于债务的快感',
@@ -2912,8 +2918,8 @@ export function advanceZhuangFangyiTide(): { level: number; triggersUndertow: bo
     return { level: 0, triggersUndertow: false };
   }
 
-  bossState.zhuangFangyiTideLevel = (bossState.zhuangFangyiTideLevel % 3) + 1;
-  const triggersUndertow = bossState.zhuangFangyiTideLevel === 3;
+  bossState.zhuangFangyiTideLevel = (bossState.zhuangFangyiTideLevel % TIDE.limit) + 1;
+  const triggersUndertow = bossState.zhuangFangyiTideLevel === TIDE.limit;
   bossState.zhuangFangyiTideTriggered = triggersUndertow;
   return { level: bossState.zhuangFangyiTideLevel, triggersUndertow };
 }

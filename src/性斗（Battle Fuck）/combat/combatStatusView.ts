@@ -94,6 +94,7 @@ export function statusListToEffects(
     }
     effects.push({
       id: prefix + key,
+      specialType: special?.类型,
       name,
       duration,
       type,

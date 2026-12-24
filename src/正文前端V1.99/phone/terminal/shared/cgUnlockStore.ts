@@ -1,15 +1,112 @@
-import { getCGImageKey, getUnlockedCGKeys, unlockCGKey as unlockLegacyCGKey } from './localPreferences';
+import {
+  clearAllLocalCGUnlockStorage,
+  getCGImageKey,
+  getCGSlotKey,
+  getUnlockedCGKeys,
+  isLegacyCGStorageMigrated,
+  markLegacyCGKeysMigratedAndCleanup,
+  readFallbackCharacterCGUnlockMap,
+  saveFallbackCharacterCGUnlockMap,
+  type CGGenderKey,
+  type CGResultKey,
+} from './localPreferences';
 import { CG_CONFIGS, type CharacterCGConfig } from '../战斗界面/data/cgConfig';
 import { NAME_ALIASES } from '../战斗界面/enemyDatabase';
 
-export { getCGImageKey };
+export { getCGImageKey, getCGSlotKey };
+export type { CGGenderKey, CGResultKey };
 
 export const CHARACTER_CG_UNLOCKS_VARIABLE_KEY = '性斗学园CG解锁记录';
 export const CHAT_BOSS_BATTLE_RECORDS_VARIABLE_KEY = '性斗学园BOSS战记录';
+export const CG_UNLOCK_RECORDS_UPDATED_EVENT = 'cg-unlock-records-updated';
 
 const LEGACY_MVU_CG_UNLOCKS_FIELD = '已解锁CG';
 const CHARACTER_VARIABLE_OPTION: VariableOption = { type: 'character' };
 const CHAT_VARIABLE_OPTION: VariableOption = { type: 'chat' };
+const GENERIC_NON_NAME_ALIASES = new Set(['色欲', '鬼族', '贪婪']);
+const SCOPED_CG_KEY_PATTERN = /^(male|female):(defeat|victory):(.+)$/;
+
+interface CharacterCGKeyIndex {
+  allSlotKeys: Set<string>;
+  validFlatKeys: Set<string>;
+  uniqueFlatToSlot: Map<string, string>;
+  flatToSlots: Map<string, string[]>;
+}
+
+const CG_CONFIG_BY_NAME = new Map<string, CharacterCGConfig>();
+const CG_KEY_INDEX_BY_CHARACTER = new Map<string, CharacterCGKeyIndex>();
+const UNIQUE_LEGACY_FLAT_KEY_OWNER = new Map<string, { characterName: string; slotKey: string | null }>();
+
+(() => {
+  const globalFlatKeyOwners = new Map<string, Set<string>>();
+
+  for (const config of CG_CONFIGS) {
+    CG_CONFIG_BY_NAME.set(config.characterName, config);
+
+    const allSlotKeys = new Set<string>();
+    const validFlatKeys = new Set<string>();
+    const flatToSlots = new Map<string, string[]>();
+
+    const pools: ReadonlyArray<[CGGenderKey, CGResultKey, CharacterCGConfig['male']['defeat']]> = [
+      ['male', 'defeat', config.male.defeat],
+      ['male', 'victory', config.male.victory],
+      ['female', 'defeat', config.female.defeat],
+      ['female', 'victory', config.female.victory],
+    ];
+
+    for (const [genderKey, resultKey, events] of pools) {
+      for (const event of events) {
+        const imageCount = event?.images?.length ?? 0;
+        for (let imageIndex = 0; imageIndex < imageCount; imageIndex++) {
+          const slotKey = getCGSlotKey(genderKey, resultKey, event.id, imageIndex);
+          const flatKey = getCGImageKey(event.id, imageIndex);
+          allSlotKeys.add(slotKey);
+          validFlatKeys.add(flatKey);
+
+          const slots = flatToSlots.get(flatKey);
+          if (slots) {
+            slots.push(slotKey);
+          } else {
+            flatToSlots.set(flatKey, [slotKey]);
+          }
+
+          let owners = globalFlatKeyOwners.get(flatKey);
+          if (!owners) {
+            owners = new Set();
+            globalFlatKeyOwners.set(flatKey, owners);
+          }
+          owners.add(config.characterName);
+        }
+      }
+    }
+
+    const uniqueFlatToSlot = new Map<string, string>();
+    for (const [flatKey, slots] of flatToSlots.entries()) {
+      if (slots.length === 1) {
+        uniqueFlatToSlot.set(flatKey, slots[0]);
+      }
+    }
+
+    CG_KEY_INDEX_BY_CHARACTER.set(config.characterName, {
+      allSlotKeys,
+      validFlatKeys,
+      uniqueFlatToSlot,
+      flatToSlots,
+    });
+  }
+
+  for (const [flatKey, owners] of globalFlatKeyOwners.entries()) {
+    if (owners.size !== 1) {
+      continue;
+    }
+    const [characterName] = owners;
+    const index = CG_KEY_INDEX_BY_CHARACTER.get(characterName);
+    UNIQUE_LEGACY_FLAT_KEY_OWNER.set(flatKey, {
+      characterName,
+      slotKey: index?.uniqueFlatToSlot.get(flatKey) ?? null,
+    });
+  }
+})();
 
 export interface CGUnlockMutationResult {
   changed: boolean;
@@ -32,7 +129,7 @@ export interface BossBattleRecords {
 function normalizeCharacterName(name: string): string {
   return String(name || '')
     .trim()
-    .replace(/[·・‧]/g, '');
+    .replace(/[·・‧\s\u3000]/g, '');
 }
 
 function uniqueStrings(value: unknown): string[] {
@@ -62,45 +159,34 @@ export function getCGConfigForCharacter(characterName: string): CharacterCGConfi
     return null;
   }
 
-  const direct = CG_CONFIGS.find(config => config.characterName === normalizedName);
+  const direct = CG_CONFIG_BY_NAME.get(normalizedName);
   if (direct) {
     return direct;
   }
 
+  const withoutStageSuffix = normalizedName.replace(/_\d+$/g, '');
+  if (withoutStageSuffix !== normalizedName) {
+    const stageMatched = CG_CONFIG_BY_NAME.get(withoutStageSuffix);
+    if (stageMatched) {
+      return stageMatched;
+    }
+  }
+
+  if (GENERIC_NON_NAME_ALIASES.has(normalizedName)) {
+    return null;
+  }
+
   const aliasTarget = NAME_ALIASES[normalizedName];
-  const candidates = [aliasTarget, aliasTarget?.replace(/_\d+$/g, ''), normalizedName.replace(/_\d+$/g, '')].filter(
-    (candidate): candidate is string => typeof candidate === 'string' && candidate.length > 0,
+  if (!aliasTarget) {
+    return null;
+  }
+
+  const normalizedAliasTarget = normalizeCharacterName(aliasTarget);
+  return (
+    CG_CONFIG_BY_NAME.get(normalizedAliasTarget) ??
+    CG_CONFIG_BY_NAME.get(normalizedAliasTarget.replace(/_\d+$/g, '')) ??
+    null
   );
-
-  for (const candidate of candidates) {
-    const matched = CG_CONFIGS.find(config => config.characterName === candidate);
-    if (matched) {
-      return matched;
-    }
-  }
-
-  const byFullName = [...CG_CONFIGS].sort((a, b) => b.characterName.length - a.characterName.length);
-  const includedConfig = byFullName.find(config => normalizedName.includes(config.characterName));
-  if (includedConfig) {
-    return includedConfig;
-  }
-
-  const aliases = Object.entries(NAME_ALIASES).sort((a, b) => b[0].length - a[0].length);
-  for (const [alias, fullName] of aliases) {
-    if (!normalizedName.includes(alias)) {
-      continue;
-    }
-
-    const withoutStageSuffix = fullName.replace(/_\d+$/g, '');
-    const matched = CG_CONFIGS.find(
-      config => config.characterName === fullName || config.characterName === withoutStageSuffix,
-    );
-    if (matched) {
-      return matched;
-    }
-  }
-
-  return null;
 }
 
 export function getCGCharacterName(characterName: string): string | null {
@@ -108,13 +194,24 @@ export function getCGCharacterName(characterName: string): string | null {
 }
 
 export function getAllCGKeysForConfig(config: CharacterCGConfig): Set<string> {
-  const keys = new Set<string>();
-  const eventGroups = [config.male.defeat, config.male.victory, config.female.defeat, config.female.victory];
+  const indexed = CG_KEY_INDEX_BY_CHARACTER.get(config.characterName);
+  if (indexed) {
+    return new Set(indexed.allSlotKeys);
+  }
 
-  for (const events of eventGroups) {
+  const keys = new Set<string>();
+  const pools: ReadonlyArray<[CGGenderKey, CGResultKey, CharacterCGConfig['male']['defeat']]> = [
+    ['male', 'defeat', config.male.defeat],
+    ['male', 'victory', config.male.victory],
+    ['female', 'defeat', config.female.defeat],
+    ['female', 'victory', config.female.victory],
+  ];
+
+  for (const [genderKey, resultKey, events] of pools) {
     for (const event of events) {
-      for (let imageIndex = 0; imageIndex < event.images.length; imageIndex++) {
-        keys.add(getCGImageKey(event.id, imageIndex));
+      const imageCount = event?.images?.length ?? 0;
+      for (let imageIndex = 0; imageIndex < imageCount; imageIndex++) {
+        keys.add(getCGSlotKey(genderKey, resultKey, event.id, imageIndex));
       }
     }
   }
@@ -127,8 +224,39 @@ export function getAllCGKeysForCharacter(characterName: string): Set<string> {
   return config ? getAllCGKeysForConfig(config) : new Set();
 }
 
+export function isCGSlotUnlocked(
+  unlockedKeys: ReadonlySet<string> | undefined,
+  genderKey: CGGenderKey,
+  resultKey: CGResultKey,
+  cgId: string,
+  imageIndex: number,
+): boolean {
+  if (!unlockedKeys || unlockedKeys.size === 0) {
+    return false;
+  }
+  return (
+    unlockedKeys.has(getCGSlotKey(genderKey, resultKey, cgId, imageIndex)) ||
+    unlockedKeys.has(getCGImageKey(cgId, imageIndex))
+  );
+}
+
+function canUseCharacterVariables(): boolean {
+  try {
+    if (typeof window === 'undefined') {
+      return false;
+    }
+    const globalAny = window as any;
+    return typeof globalAny.getVariables === 'function' && typeof globalAny.insertOrAssignVariables === 'function';
+  } catch {
+    return false;
+  }
+}
+
 function readCharacterVariables(): Record<string, any> {
   try {
+    if (typeof window === 'undefined') {
+      return {};
+    }
     const globalAny = window as any;
     if (typeof globalAny.getVariables === 'function') {
       return globalAny.getVariables(CHARACTER_VARIABLE_OPTION) || {};
@@ -142,6 +270,9 @@ function readCharacterVariables(): Record<string, any> {
 
 function readChatVariables(): Record<string, any> {
   try {
+    if (typeof window === 'undefined') {
+      return {};
+    }
     const globalAny = window as any;
     if (typeof globalAny.getVariables === 'function') {
       return globalAny.getVariables(CHAT_VARIABLE_OPTION) || {};
@@ -153,11 +284,35 @@ function readChatVariables(): Record<string, any> {
   return {};
 }
 
-function saveCharacterCGUnlockMap(unlockMap: SerializableCGUnlockMap): boolean {
+function notifyArchiveSnapshotDirty(detail: { reason: string; forceReplace?: boolean; cgCleared?: boolean }): void {
+  if (typeof window === 'undefined') return;
+  const targets = [window];
   try {
+    if (window.top && window.top !== window) targets.push(window.top);
+  } catch {
+    // Ignore cross-origin top frame.
+  }
+  for (const target of targets) {
+    try {
+      target.dispatchEvent(new CustomEvent('amami:archive-snapshot-dirty', { detail }));
+    } catch {
+      // Best-effort event dispatch.
+    }
+  }
+}
+
+function saveCharacterCGUnlockMap(
+  unlockMap: SerializableCGUnlockMap,
+  syncDetail: { reason: string; forceReplace?: boolean; cgCleared?: boolean } = { reason: 'cg-unlock' },
+): boolean {
+  try {
+    if (typeof window === 'undefined') {
+      return false;
+    }
     const globalAny = window as any;
     if (typeof globalAny.insertOrAssignVariables === 'function') {
       globalAny.insertOrAssignVariables({ [CHARACTER_CG_UNLOCKS_VARIABLE_KEY]: unlockMap }, CHARACTER_VARIABLE_OPTION);
+      notifyArchiveSnapshotDirty(syncDetail);
       return true;
     }
   } catch (error) {
@@ -169,6 +324,9 @@ function saveCharacterCGUnlockMap(unlockMap: SerializableCGUnlockMap): boolean {
 
 function saveBossBattleRecords(records: BossBattleRecords): boolean {
   try {
+    if (typeof window === 'undefined') {
+      return false;
+    }
     const globalAny = window as any;
     if (typeof globalAny.insertOrAssignVariables === 'function') {
       globalAny.insertOrAssignVariables({ [CHAT_BOSS_BATTLE_RECORDS_VARIABLE_KEY]: records }, CHAT_VARIABLE_OPTION);
@@ -234,6 +392,57 @@ export function markYamadaHanakoDisguiseEscape(): boolean {
   return saveBossBattleRecords(records);
 }
 
+function normalizeCGKeyForCharacter(canonicalName: string, rawKey: string): string | null {
+  const trimmed = String(rawKey || '').trim();
+  if (!trimmed) {
+    return null;
+  }
+  const index = CG_KEY_INDEX_BY_CHARACTER.get(canonicalName);
+  if (!index) {
+    return null;
+  }
+  if (index.allSlotKeys.has(trimmed)) {
+    return trimmed;
+  }
+  if (index.validFlatKeys.has(trimmed)) {
+    return index.uniqueFlatToSlot.get(trimmed) ?? trimmed;
+  }
+  return null;
+}
+
+function isKeyAlreadyCovered(existingKeys: ReadonlySet<string>, canonicalName: string, normalizedKey: string): boolean {
+  if (existingKeys.has(normalizedKey)) {
+    return true;
+  }
+  const scopedMatch = SCOPED_CG_KEY_PATTERN.exec(normalizedKey);
+  if (scopedMatch) {
+    const flatKey = scopedMatch[3];
+    if (existingKeys.has(flatKey)) {
+      return true;
+    }
+    return false;
+  }
+  const index = CG_KEY_INDEX_BY_CHARACTER.get(canonicalName);
+  const matchingSlots = index?.flatToSlots.get(normalizedKey);
+  return Boolean(matchingSlots && matchingSlots.length > 0 && matchingSlots.every(slot => existingKeys.has(slot)));
+}
+
+function pruneRedundantFlatKeys(canonicalName: string, keySet: Set<string>): void {
+  const index = CG_KEY_INDEX_BY_CHARACTER.get(canonicalName);
+  if (!index) {
+    return;
+  }
+  for (const key of [...keySet]) {
+    if (SCOPED_CG_KEY_PATTERN.test(key)) {
+      continue;
+    }
+    const matchingSlots = index.flatToSlots.get(key);
+    if (matchingSlots && matchingSlots.length > 0 && matchingSlots.every(slot => keySet.has(slot))) {
+      keySet.delete(key);
+    }
+  }
+}
+
 function normalizeUnlockMap(rawValue: unknown): SerializableCGUnlockMap {
   if (!rawValue || typeof rawValue !== 'object' || Array.isArray(rawValue)) {
     return {};
@@ -246,11 +455,16 @@ function normalizeUnlockMap(rawValue: unknown): SerializableCGUnlockMap {
       continue;
     }
 
-    if (!result[canonicalName]) {
-      result[canonicalName] = new Set();
+    const bucket = result[canonicalName] ?? new Set<string>();
+    for (const rawKey of uniqueStrings(cgKeys)) {
+      const normalizedKey = normalizeCGKeyForCharacter(canonicalName, rawKey);
+      if (normalizedKey) {
+        bucket.add(normalizedKey);
+      }
     }
-    for (const cgKey of uniqueStrings(cgKeys)) {
-      result[canonicalName].add(cgKey);
+    pruneRedundantFlatKeys(canonicalName, bucket);
+    if (bucket.size > 0) {
+      result[canonicalName] = bucket;
     }
   }
 
@@ -258,7 +472,10 @@ function normalizeUnlockMap(rawValue: unknown): SerializableCGUnlockMap {
 }
 
 function getCharacterCGUnlockMap(): SerializableCGUnlockMap {
-  return normalizeUnlockMap(readCharacterVariables()[CHARACTER_CG_UNLOCKS_VARIABLE_KEY]);
+  if (canUseCharacterVariables()) {
+    return normalizeUnlockMap(readCharacterVariables()[CHARACTER_CG_UNLOCKS_VARIABLE_KEY]);
+  }
+  return normalizeUnlockMap(readFallbackCharacterCGUnlockMap());
 }
 
 function addCGKeysToUnlockMap(
@@ -274,16 +491,18 @@ function addCGKeysToUnlockMap(
   const unlockedKeys = new Set(uniqueStrings(unlockMap[canonicalName]));
   let addedCount = 0;
 
-  for (const cgKey of cgKeys) {
-    if (!cgKey || unlockedKeys.has(cgKey)) {
+  for (const rawKey of cgKeys) {
+    const normalizedKey = normalizeCGKeyForCharacter(canonicalName, rawKey);
+    if (!normalizedKey || isKeyAlreadyCovered(unlockedKeys, canonicalName, normalizedKey)) {
       continue;
     }
 
-    unlockedKeys.add(cgKey);
+    unlockedKeys.add(normalizedKey);
     addedCount++;
   }
 
   if (addedCount > 0) {
+    pruneRedundantFlatKeys(canonicalName, unlockedKeys);
     unlockMap[canonicalName] = [...unlockedKeys];
   }
 
@@ -302,15 +521,22 @@ function addCGKeysToMutationResult(result: CGUnlockMutationResult, characterName
 
 function getLegacyCGUnlockMap(): SerializableCGUnlockMap {
   const legacyKeys = getUnlockedCGKeys();
-  const result: SerializableCGUnlockMap = {};
+  const result: Record<string, string[]> = {};
   if (legacyKeys.size === 0) {
     return result;
   }
 
-  for (const config of CG_CONFIGS) {
-    const cgKeys = [...getAllCGKeysForConfig(config)].filter(cgKey => legacyKeys.has(cgKey));
-    if (cgKeys.length > 0) {
-      result[config.characterName] = cgKeys;
+  for (const rawKey of legacyKeys) {
+    const owner = UNIQUE_LEGACY_FLAT_KEY_OWNER.get(rawKey);
+    if (!owner) {
+      continue;
+    }
+    const targetKey = owner.slotKey ?? rawKey;
+    const list = result[owner.characterName];
+    if (list) {
+      list.push(targetKey);
+    } else {
+      result[owner.characterName] = [targetKey];
     }
   }
 
@@ -349,36 +575,60 @@ function mergeUnlockMap(
   }
 }
 
+function persistUnlockMap(unlockMap: SerializableCGUnlockMap): boolean {
+  if (canUseCharacterVariables()) {
+    return saveCharacterCGUnlockMap(unlockMap);
+  }
+  saveFallbackCharacterCGUnlockMap(unlockMap);
+  return false;
+}
+
 function getMergedUnlockMap(mvuData?: Mvu.MvuData | null): {
   unlockMap: SerializableCGUnlockMap;
   migration: CGUnlockMutationResult;
+  shouldCleanupLegacyStorage: boolean;
 } {
   const unlockMap = getCharacterCGUnlockMap();
   const migration = emptyMutationResult();
+  const pendingLegacy = !isLegacyCGStorageMigrated();
 
-  mergeUnlockMap(unlockMap, getLegacyCGUnlockMap(), migration);
+  if (pendingLegacy) {
+    mergeUnlockMap(unlockMap, getLegacyCGUnlockMap(), migration);
+  }
   if (mvuData?.stat_data) {
     mergeUnlockMap(unlockMap, readMvuCGUnlockMap(mvuData.stat_data), migration);
   }
 
-  return { unlockMap, migration };
+  return {
+    unlockMap,
+    migration,
+    shouldCleanupLegacyStorage: pendingLegacy && canUseCharacterVariables(),
+  };
 }
 
 export async function migrateLegacyCGUnlocksToCharacterVariables(
   mvuData?: Mvu.MvuData | null,
 ): Promise<CGUnlockMutationResult> {
-  const { unlockMap, migration } = getMergedUnlockMap(mvuData);
+  const { unlockMap, migration, shouldCleanupLegacyStorage } = getMergedUnlockMap(mvuData);
+  let savedToCharacter = !migration.changed;
   if (migration.changed) {
-    saveCharacterCGUnlockMap(unlockMap);
+    savedToCharacter = persistUnlockMap(unlockMap);
+  }
+  if (shouldCleanupLegacyStorage && savedToCharacter) {
+    markLegacyCGKeysMigratedAndCleanup();
   }
 
   return migration;
 }
 
 export async function getAllUnlockedCGKeysByCharacter(): Promise<SerializableCGUnlockMap> {
-  const { unlockMap, migration } = getMergedUnlockMap();
+  const { unlockMap, migration, shouldCleanupLegacyStorage } = getMergedUnlockMap();
+  let savedToCharacter = !migration.changed;
   if (migration.changed) {
-    saveCharacterCGUnlockMap(unlockMap);
+    savedToCharacter = persistUnlockMap(unlockMap);
+  }
+  if (shouldCleanupLegacyStorage && savedToCharacter) {
+    markLegacyCGKeysMigratedAndCleanup();
   }
 
   return unlockMap;
@@ -400,16 +650,23 @@ export async function unlockCharacterCGKey(characterName: string, cgKey: string)
     return false;
   }
 
-  const { unlockMap, migration } = getMergedUnlockMap();
+  const normalizedKey = normalizeCGKeyForCharacter(canonicalName, cgKey);
+  if (!normalizedKey) {
+    return false;
+  }
+
+  const { unlockMap, migration, shouldCleanupLegacyStorage } = getMergedUnlockMap();
   const existingKeys = new Set(uniqueStrings(unlockMap[canonicalName]));
-  const wasUnlocked = existingKeys.has(cgKey);
-  const addedCount = addCGKeysToUnlockMap(unlockMap, canonicalName, [cgKey]);
+  const wasUnlocked = isKeyAlreadyCovered(existingKeys, canonicalName, normalizedKey);
+  const addedCount = addCGKeysToUnlockMap(unlockMap, canonicalName, [normalizedKey]);
 
   if (migration.changed || addedCount > 0) {
-    const savedToCharacter = saveCharacterCGUnlockMap(unlockMap);
-    if (!savedToCharacter && addedCount > 0) {
-      unlockLegacyCGKey(cgKey);
+    const savedToCharacter = persistUnlockMap(unlockMap);
+    if (shouldCleanupLegacyStorage && savedToCharacter) {
+      markLegacyCGKeysMigratedAndCleanup();
     }
+  } else if (shouldCleanupLegacyStorage) {
+    markLegacyCGKeysMigratedAndCleanup();
   }
 
   return !wasUnlocked;
@@ -422,11 +679,16 @@ export async function unlockAllCGsForCharacter(characterName: string): Promise<C
     return result;
   }
 
-  const { unlockMap, migration } = getMergedUnlockMap();
+  const { unlockMap, migration, shouldCleanupLegacyStorage } = getMergedUnlockMap();
   const addedCount = addCGKeysToUnlockMap(unlockMap, config.characterName, getAllCGKeysForConfig(config));
 
   if (migration.changed || addedCount > 0) {
-    saveCharacterCGUnlockMap(unlockMap);
+    const savedToCharacter = persistUnlockMap(unlockMap);
+    if (shouldCleanupLegacyStorage && savedToCharacter) {
+      markLegacyCGKeysMigratedAndCleanup();
+    }
+  } else if (shouldCleanupLegacyStorage) {
+    markLegacyCGKeysMigratedAndCleanup();
   }
 
   addCGKeysToMutationResult(result, config.characterName, addedCount);
@@ -462,8 +724,31 @@ export async function unlockMaxFavorCharacterCGsFromMvuData(mvuData: Mvu.MvuData
   }
 
   if (result.changed) {
-    saveCharacterCGUnlockMap(unlockMap);
+    persistUnlockMap(unlockMap);
   }
 
   return result;
+}
+
+export async function clearAllCGUnlockRecords(): Promise<boolean> {
+  const clearDetail = { reason: 'cg-clear', forceReplace: true, cgCleared: true };
+  const clearedCharacter = canUseCharacterVariables() ? saveCharacterCGUnlockMap({}, clearDetail) : true;
+  clearAllLocalCGUnlockStorage();
+  if (!canUseCharacterVariables()) {
+    notifyArchiveSnapshotDirty(clearDetail);
+  }
+
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(
+      new CustomEvent(CG_UNLOCK_RECORDS_UPDATED_EVENT, {
+        detail: {
+          characters: [],
+          unlockedCount: 0,
+          cleared: true,
+        },
+      }),
+    );
+  }
+
+  return clearedCharacter;
 }

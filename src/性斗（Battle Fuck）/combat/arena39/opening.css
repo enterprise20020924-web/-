@@ -1,0 +1,503 @@
+.a39-open {
+  --cue-primary: #0057f7;
+  --cue-depth: #000d43;
+  --cue-spark: #43f4ff;
+  --cue-foil: #ffde68;
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--cue-depth);
+  font-size: var(--a-body);
+  touch-action: manipulation;
+  color: var(--a-paper);
+}
+[data-design='stellar'] .a39-open {
+  --cue-primary: #2d587c;
+  --cue-depth: #080e23;
+  --cue-spark: #a8f6ff;
+  --cue-foil: #ffe5b1;
+}
+.a39-open.beat-release,
+.a39-open.beat-signal {
+  background: transparent;
+}
+.arena39 .a39-open button {
+  position: absolute;
+  z-index: 18;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 1.05em;
+  gap: 0.41em;
+  font-size: clamp(12px, min(1.1cqw, 2.1cqh), 22px);
+  font-weight: 710;
+  letter-spacing: 0.04em;
+  color: #fff9ec;
+  line-height: 1.18;
+  min-height: 44px;
+  height: clamp(44px, 6.3cqh, 66px);
+  border-radius: 2em 0 2em 0;
+  text-shadow: 0 1px 2px #000;
+  background: linear-gradient(103deg, #050e2bd4, #0a173bc9);
+  box-shadow: 0 2px 8px #0005;
+}
+.arena39 .a39-open button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 1px solid #ffe4ac6b;
+  border-radius: inherit;
+}
+.a39-open-skip {
+  right: max(2cqw, 10px, var(--bp-safe-right, 0px));
+  bottom: max(1.8cqh, 8px, var(--bp-safe-bottom, 0px));
+  overflow: hidden;
+}
+.a39-open-skip:after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  width: 100%;
+  background: linear-gradient(90deg, var(--cue-spark), var(--cue-foil));
+  transform-origin: 0 50%;
+  animation: show-length var(--play-time) linear both;
+}
+.a39-open .a39-open-skip svg {
+  color: var(--cue-foil);
+}
+.arena39 .a39-open .a39-open-back {
+  top: max(1.8cqh, 8px, var(--bp-safe-top, 0px));
+  left: max(2cqw, 10px, var(--bp-safe-left, 0px));
+  border-radius: 0 2em 0 2em;
+}
+[data-design='tide'] .a39-open button {
+  border-color: #0864e7;
+  box-shadow: 0.1em 0.2em 0 #00bef9b0;
+}
+.arena39 .a39-open button:hover {
+  background: #183761;
+  color: var(--cue-spark);
+}
+.a39-open button:active {
+  scale: 0.96;
+}
+.a39-open button:focus-visible {
+  outline-color: var(--cue-foil);
+}
+@keyframes show-length {
+  from {
+    scale: 0 1;
+  }
+}
+.p3r-battle-root:has(.a39-open.beat-signal),
+.p3r-battle-root:has(.a39-open.beat-signal) .arena39 {
+  background: transparent;
+}
+.p3r-battle-root:has(.a39-open.beat-signal) .arena-view {
+  visibility: hidden;
+}
+.ingress {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  pointer-events: none;
+}
+.ingress:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(112deg, var(--cue-depth), var(--cue-primary));
+  animation: shadow-handoff var(--contact-time) ease-out both;
+}
+.ingress-rift {
+  position: absolute;
+  left: -6%;
+  top: 50%;
+  translate: 0 -50%;
+  width: 112%;
+  height: min(40cqh, 38cqw);
+  rotate: -8deg;
+  isolation: isolate;
+  filter: drop-shadow(0 10px 21px #020618c2);
+  animation: open-handoff var(--contact-time) both;
+}
+.ingress-rift > svg,
+.ingress-light,
+.incoming-portrait {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.ingress-light {
+  background: radial-gradient(ellipse at center, var(--cue-spark), transparent 66%);
+  scale: 1.25;
+}
+.incoming-portrait {
+  clip-path: polygon(0 14%, 100% 6%, 100% 83%, 0 94%);
+  mask-image: linear-gradient(90deg, transparent 2%, black 32% 54%, transparent 79%);
+  overflow: hidden;
+}
+.incoming-portrait img {
+  position: absolute;
+  left: 37%;
+  top: 49%;
+  max-width: none;
+  width: auto;
+  rotate: 6deg;
+  transform-origin: 0 0;
+}
+.incoming-portrait svg {
+  height: 78%;
+  position: absolute;
+  top: 10%;
+  left: 25%;
+  color: var(--cue-foil);
+}
+.ingress-rift strong {
+  position: absolute;
+  left: 54%;
+  top: 43%;
+  max-width: 38%;
+  translate: 0 -50%;
+  font-size: min(7.3cqh, 6.5cqw);
+  font-weight: 1000;
+  color: white;
+  line-height: 1.46;
+  letter-spacing: 0.05em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.19em var(--cue-depth);
+  transform: skew(-8deg);
+  animation: rift-name var(--contact-time) cubic-bezier(0.11, 0.72, 0.42, 1) both;
+}
+.incoming-star {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: min(64cqh, 66cqw);
+  color: var(--cue-foil);
+  filter: drop-shadow(0 0 12px #00e7ff99);
+  animation: signal-dial var(--contact-time) ease-out both;
+}
+.incoming-star svg {
+  width: 100%;
+  overflow: visible;
+}
+.from-dock .incoming-star {
+  animation-name: dock-dial;
+}
+@keyframes open-handoff {
+  0% {
+    scale: 0 0.024;
+    rotate: -18deg;
+  }
+  16% {
+    scale: 1 0.048;
+  }
+  31% {
+    scale: 1 1.04;
+  }
+  73% {
+    scale: 1;
+  }
+  100% {
+    scale: 1.42 3.4;
+    rotate: 4deg;
+  }
+}
+@keyframes shadow-handoff {
+  0% {
+    opacity: 0;
+  }
+  49% {
+    opacity: 0.58;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes rift-name {
+  0%,
+  21% {
+    translate: 20% -50%;
+    opacity: 0;
+  }
+  38%,
+  75% {
+    translate: 0 -50%;
+    opacity: 1;
+  }
+  to {
+    translate: -5% -50%;
+    opacity: 0;
+  }
+}
+@keyframes signal-dial {
+  0%,
+  63% {
+    opacity: 0;
+    scale: 0.1;
+    rotate: -60deg;
+  }
+  to {
+    opacity: 1;
+    scale: 1.58;
+    rotate: 13deg;
+  }
+}
+@keyframes dock-dial {
+  0% {
+    translate: -18% 44%;
+    rotate: -115deg;
+    scale: 0.11;
+  }
+  28% {
+    opacity: 0.53;
+    scale: 0.64;
+  }
+  65% {
+    opacity: 0.58;
+  }
+  to {
+    opacity: 1;
+    scale: 1.73;
+    rotate: 15deg;
+  }
+}
+.a39-flight,
+.a39-flyby,
+.a39-alternate-path,
+.a39-alternate-path img,
+.dawn-wash,
+.duel-pulse {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.a39-flight {
+  background: #0c1127;
+}
+.a39-flyby {
+  object-fit: cover;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+.a39-flyby.is-playing {
+  opacity: 1;
+}
+.is-cinematic.beat-matchup .a39-flyby {
+  visibility: hidden;
+  animation: a39-project-dome var(--contact-time) linear both;
+}
+.is-cinematic.beat-matchup .a39-flyby.has-frame {
+  visibility: visible;
+}
+.is-cinematic.from-manual.beat-flight .a39-flyby.has-frame:not(.is-playing) {
+  animation: a39-hold-dome 0.16s linear both;
+}
+@keyframes a39-project-dome {
+  0%, 84% { opacity: 0; scale: .5; clip-path: circle(39cqmin); }
+  94% { opacity: .98; scale: .95; clip-path: circle(44cqmin); }
+  96% { opacity: 1; scale: 1; clip-path: circle(50cqmin); }
+  100% { opacity: 1; scale: 1; clip-path: circle(73%); }
+}
+@keyframes a39-hold-dome {
+  0%, 60% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.a39-alternate-path {
+  isolation: isolate;
+  overflow: hidden;
+}
+.a39-alternate-path img {
+  object-fit: cover;
+}
+.a39-alternate-path .dome {
+  animation: backup-tilt 1.17s cubic-bezier(0.47, 0.04, 0.67, 0.28) both;
+}
+.a39-alternate-path .entry {
+  animation: backup-roll 0.91s 0.84s cubic-bezier(0.12, 0.86, 0.35, 1) both;
+}
+.a39-alternate-path .a39-seal {
+  position: absolute;
+  width: min(74cqh, 80cqw);
+  height: auto;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  color: var(--cue-foil);
+  background: #050f2ee3;
+  box-shadow:
+    0 0 0 0.32em #f8cd85,
+    0 0 4em #fff2b9;
+  border-radius: 50%;
+  animation: unseal 0.67s ease-in both;
+}
+.a39-alternate-path i {
+  position: absolute;
+  width: min(85cqh, 90cqw);
+  left: 50%;
+  top: 50%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border: 0.14em solid var(--cue-spark);
+  border-radius: 50%;
+  box-shadow: 0 0 16px #79d7ff5c;
+  animation: aerial-path 0.76s calc(0.045s + var(--orbit-n) * 0.12s) cubic-bezier(0.57, 0.29, 0.8, 0.44) both;
+}
+.arena39 .a39-flight .burst-to-vs {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  translate: -50% -50%;
+  width: 72%;
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 0 62px #ffd168);
+  animation: backup-collision 0.23s 1.52s ease-in both;
+}
+.a39-open .a39-flight.with-film .burst-to-vs {
+  display: none;
+}
+.dawn-wash {
+  background: radial-gradient(ellipse, #fffdf3, #fff3c3 66%, #8ecde8);
+  z-index: 5;
+  animation: light-to-portraits 0.23s ease-out both;
+}
+.duel-pulse svg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: max(79cqh, 69cqw);
+  height: auto;
+  animation: handover-pulse 0.41s ease-out both;
+}
+@keyframes unseal {
+  0% {
+    scale: 1;
+    rotate: 16deg;
+  }
+  30% {
+    scale: 0.94;
+    rotate: 3deg;
+  }
+  100% {
+    scale: 3;
+    rotate: -38deg;
+    opacity: 0;
+  }
+}
+@keyframes aerial-path {
+  from {
+    scale: 0.45;
+    opacity: 0;
+  }
+  28% {
+    opacity: 1;
+  }
+  to {
+    scale: 3;
+    opacity: 0;
+  }
+}
+@keyframes backup-tilt {
+  from {
+    scale: 1.04;
+    rotate: 1deg;
+  }
+  to {
+    scale: 1.86;
+    rotate: -25deg;
+  }
+}
+@keyframes backup-roll {
+  0% {
+    opacity: 0;
+    scale: 1.52;
+    rotate: 14deg;
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    scale: 1.02;
+    rotate: 0deg;
+  }
+}
+@keyframes backup-collision {
+  from {
+    scale: 0;
+    rotate: 55deg;
+  }
+  to {
+    scale: 5;
+    rotate: -13deg;
+  }
+}
+@keyframes light-to-portraits {
+  from {
+    opacity: 0.94;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes handover-pulse {
+  0% {
+    scale: 0.17;
+    opacity: 0;
+  }
+  24% {
+    opacity: 0.88;
+  }
+  100% {
+    scale: 2.82;
+    rotate: 44deg;
+    opacity: 0;
+  }
+}
+@container battle-viewport (aspect-ratio < 1/1) {
+  .ingress-rift {
+    height: 29cqh;
+    rotate: -13deg;
+  }
+  .ingress-rift strong {
+    font-size: 6.5cqw;
+    left: 56%;
+  }
+  .incoming-portrait img {
+    left: 34%;
+  }
+  .arena39 .a39-open .a39-open-back,
+  .arena39 .a39-open .a39-open-skip {
+    font-size: 12px;
+    padding-inline: 0.96em;
+  }
+}
+.p3r-battle-root[data-paused='true'] * {
+  animation-play-state: paused !important;
+}
+.arena39.is-opening > :not(.a39-open, .arena-view) {
+  visibility: hidden;
+  pointer-events: none;
+}
+.arena39.is-opening .arena-view {
+  filter: brightness(0.74);
+}
+.arena39.is-opening:has(.beat-release) .arena-view {
+  filter: none;
+}

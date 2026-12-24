@@ -1,4 +1,5 @@
 import { getIdentityById } from '../../性斗学园测试版/开局/data/identityDatabase';
+import { DEFAULT_STARTING_RANK } from '../../性斗学园测试版/开局/types';
 import type {
   AdmissionCharacterCard,
   AdmissionGender,
@@ -55,7 +56,13 @@ export function describeAdmissionCard(card: AdmissionCharacterCard, gender: Admi
             { key: 'initial-rank', label: '初始段位', value: `${identity.fixedStart.rank}-rank` },
             { key: 'initial-potential', label: '初始潜力', value: `${identity.fixedStart.potential}` },
           ]
-        : []),
+        : [
+            {
+              key: 'initial-rank',
+              label: '初始段位',
+              value: `${identity?.startingRank ?? DEFAULT_STARTING_RANK}-rank`,
+            },
+          ]),
     ],
   };
 }

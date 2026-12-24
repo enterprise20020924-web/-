@@ -1,8 +1,7 @@
 import type { DialogueMapEntry, DialogueSegment, DialogueSource, DialogueSplitResult } from '../types/narrative';
 import { resolveRegisteredCanonicalCharacterName } from './character-name-registry';
 import { matchesUserIdentityName } from './user-identity';
-import { calibrateDialogueMapEntriesForSource, stripDialogueMapBlocks } from './dialogue-map';
-import { inferDialogueEmotion } from './dialogue-emotion';
+import { calibrateDialogueMapEntriesForSource, isPortraitLabel, stripDialogueMapBlocks } from './dialogue-map';
 import { maskTucaoBlocks, TUCAO_SPEAKER } from './tucao-cameo';
 import { joinRgbSpans, parseRgbText, projectRgbSpans, stripRgbTags } from './rgb-names';
 
@@ -22,8 +21,7 @@ const SPEECH_TAG_TAIL_PATTERN =
 const INLINE_QUOTE_ATTRIBUTION_MAX_CHARS = 32;
 const INLINE_QUOTE_ATTRIBUTION_PATTERN =
   /^(?:[，,]\s*)?(?:(?:她|他|TA|Ta|ta|对方|那人|这人|这个人|那个人|[\u4e00-\u9fa5A-Za-z]{1,12})\s*)?(?:(?:有些|略微|微微|轻轻|怯怯|小心翼翼|结结巴巴|吞吞吐吐|不好意思|低声|轻声|柔声|冷声|厉声|小声|大声|沉声|淡淡|缓缓|慢慢|认真|平静|温柔|急切|犹豫|迟疑|不安|皱眉|垂眸|低头|抬头|压低声音)(?:地)?\s*){0,3}(?:打招呼道|招呼道|低声说|低声道|轻声说|冷声说|厉声说|柔声说|小声说|沉声说|说道|问道|喊道|答道|回答道|解释道|提醒道|回应道|补了一句|又问|追问|继续问|开口|出声|发声|回答|解释|提醒|回应|嘟囔|念叨|低语|喃喃|笑道|说|问|喊|道)(?:[，,。！？!?；;]\s*)?$/;
-const TRAILING_SPEECH_ATTRIBUTION_DISPLAY_PATTERN =
-  /^(?:[，,]\s*)?(?:(?:她|他|TA|Ta|ta|对方|那人|这人|这个人|那个人|[\u4e00-\u9fa5A-Za-z]{1,12})\s*)?(?:(?:有些|略微|微微|轻轻|怯怯|小心翼翼|结结巴巴|吞吞吐吐|不好意思|低声|轻声|柔声|冷声|厉声|小声|大声|沉声|淡淡|缓缓|慢慢|认真|平静|温柔|急切|犹豫|迟疑|不安|皱眉|垂眸|低头|抬头|压低声音)(?:地)?\s*){0,3}(?:打招呼道|招呼道|低声说|低声道|轻声说|冷声说|厉声说|柔声说|小声说|沉声说|说道|问道|喊道|答道|回答道|解释道|提醒道|回应道|补了一句|又问|追问|继续问|开口|出声|发声|回答|解释|提醒|回应|嘟囔|念叨|低语|喃喃|笑道|说|问|喊|道)(?:[，,。！？!?；;]\s*)?$/;
+const TRAILING_SPEECH_ATTRIBUTION_DISPLAY_PATTERN = INLINE_QUOTE_ATTRIBUTION_PATTERN;
 const TRAILING_VOICE_NOTE_DISPLAY_PATTERN =
   /^(?:她|他|TA|Ta|ta|对方|那人|这人|这个人|那个人|[\u4e00-\u9fa5A-Za-z]{1,12})\s*的(?:声音|嗓音|声线|话音)[^。！？!?；;\n]{0,32}[，,。！？!?；;]?$/;
 const TRAILING_VOICE_NOTE_TAIL_DISPLAY_PATTERN =
@@ -61,7 +59,7 @@ const INVERTED_ATTRIBUTION_AFTER_SPEAKER_PATTERN = /^\s*(?:[，,。！？!?；;]
 const VOICE_ATTRIBUTION_PREFIX_BLOCK_PATTERN = /(?:不是|不像|并非|没有|没听见|听不见)\s*$/;
 const SELF_NAMED_SPEAKER_PATTERN =
   /(?:我叫|名叫|叫做)([\u4e00-\u9fa5A-Za-z]{2,10})(?=[，,。！？!?、\s“”"'「」『』]|$)|自称([\u4e00-\u9fa5A-Za-z]{2,10}?)(?=的那位|这位|那位|同学|学姐|学长|老师|先生|小姐|女士|[，,。！？!?、\s“”"'「」『』]|$)/g;
-const DIALOGUE_QUOTE_PUNCTUATION_PATTERN = /[，,。！？!?；;…—❓❗]|\.\.\./;
+const DIALOGUE_QUOTE_PUNCTUATION_PATTERN = /[，,。！？!?；;…—\u{2753}\u{2757}]|\.\.\./u;
 const SOUND_EFFECT_QUOTE_WORDS = new Set([
   '啪嗒',
   '啪',
@@ -168,25 +166,31 @@ type QuoteMatch = {
   text: string;
 };
 
-type ParagraphEvidence = {
-  text: string;
-  attributionSpeaker: string | null;
-  actorSpeaker: string | null;
-  hasDialogueQuote: boolean;
+type ParagraphEvidence = { attributionSpeaker: string | null; actorSpeaker: string | null };
+type SpeakerEvidence = { speaker: string; score: number };
+type IndexedEntry = { entry: DialogueMapEntry; entryIndex: number; anchor: string };
+type ParserSource = DialogueSource & {
+  names: ReturnType<typeof createSpeakerCandidates>;
+  resolvedNames: Map<string, string | null>;
+  lookups: Map<string, ReturnType<typeof createLookupTextMap>>;
+  quotes: Map<string, QuoteMatch[]>;
+  speechQuotes: Map<string, QuoteMatch[]>;
+  segmentQuotes: WeakMap<DialogueSegment, { matches: QuoteMatch[]; index: number }>;
+  entriesByParagraph: Map<number, IndexedEntry[]>;
+  chatSpeakers: Map<number, Set<string>>;
 };
 
-type SpeakerEvidence = {
-  speaker: string;
-  score: number;
-  reasons: string[];
-};
+const closingQuote = new Uint16Array(65536);
+for (const [open, close] of QUOTE_PAIRS) closingQuote[open.charCodeAt(0)] = close.charCodeAt(0);
+
+function updateHash(hash: number, code: number) {
+  return ((hash << 5) + hash) ^ code;
+}
 
 function hashContent(input: string) {
   let hash = 5381;
-  for (let index = 0; index < input.length; index += 1) {
-    hash = ((hash << 5) + hash) ^ input.charCodeAt(index);
-  }
-  return `bp-${Math.abs(hash >>> 0).toString(16)}`;
+  for (let index = 0; index < input.length; index++) hash = updateHash(hash, input.charCodeAt(index));
+  return hash;
 }
 
 function normalizeText(content: string) {
@@ -213,14 +217,15 @@ function normalizeText(content: string) {
 
 function withEmotion(
   segment: Omit<DialogueSegment, 'mood' | 'moodConfidence'>,
-  emotionText = segment.text,
+  mood?: DialogueMapEntry['mood'],
 ): DialogueSegment {
-  const emotion = inferDialogueEmotion(emotionText);
-  return {
-    ...segment,
-    mood: emotion.mood,
-    moodConfidence: emotion.confidence,
-  };
+  if (segment.presentation !== 'cameo') {
+    segment.focusSpeaker ??= null;
+    segment.speakerSource ??= 'fallback';
+    segment.mapAnchor ??= null;
+    segment.mapKind ??= null;
+  }
+  return Object.assign(segment, { mood: mood ?? 'neutral', moodConfidence: mood ? 1 : 0 });
 }
 
 function splitNarrationParagraph(paragraph: string, paragraphIndex: number, idPrefix = 'narration') {
@@ -292,10 +297,6 @@ function getSourcePrimaryUserIdentityName(source: DialogueSource) {
   return primaryName;
 }
 
-function getSourceUserIdentityAliases(source: DialogueSource) {
-  return uniqueNonEmpty([getSourcePrimaryUserIdentityName(source)]);
-}
-
 function isSameSpeakerName(left: string, right: string) {
   const normalizedLeft = normalizeSpeakerLookupText(left);
   const normalizedRight = normalizeSpeakerLookupText(right);
@@ -329,104 +330,68 @@ function isSourceUserSpeaker(speaker: string, source: DialogueSource) {
 }
 
 function createLookupTextMap(text: string) {
-  let normalized = '';
+  const normalized = normalizeSpeakerLookupText(text);
+  if (normalized === text) return { normalized, indexes: null };
   const indexes: number[] = [];
-
-  for (let index = 0; index < text.length; index += 1) {
-    const normalizedChar = normalizeSpeakerLookupText(text[index]);
-    if (normalizedChar.length === 0) {
-      continue;
-    }
-
-    normalized += normalizedChar;
-    indexes.push(index);
+  for (let i = 0; i < text.length; i++) {
+    if (!/[{}·・•‧∙･．.\s]/.test(text[i])) indexes.push(i);
   }
-
   return { normalized, indexes };
 }
 
-function findSpeakerRange(text: string, speaker: string) {
-  const directIndex = text.indexOf(speaker);
-  if (directIndex >= 0) {
-    return { index: directIndex, end: directIndex + speaker.length };
+function findSpeakerRange(text: string, speaker: string, source: ParserSource, last = false) {
+  const direct = last ? text.lastIndexOf(speaker) : text.indexOf(speaker);
+  if (direct >= 0) return { index: direct, end: direct + speaker.length };
+  const name = source.names.normalized.get(speaker) ?? normalizeSpeakerLookupText(speaker);
+  if (name.length < 2) return null;
+  let lookup = source.lookups.get(text);
+  if (!lookup) {
+    lookup = createLookupTextMap(text);
+    source.lookups.set(text, lookup);
   }
-
-  const normalizedSpeaker = normalizeSpeakerLookupText(speaker);
-  if (normalizedSpeaker.length < 2) {
-    return null;
-  }
-
-  const lookup = createLookupTextMap(text);
-  const normalizedIndex = lookup.normalized.indexOf(normalizedSpeaker);
-  if (normalizedIndex < 0) {
-    return null;
-  }
-
-  const start = lookup.indexes[normalizedIndex];
-  const end = lookup.indexes[normalizedIndex + normalizedSpeaker.length - 1] + 1;
-  return { index: start, end };
+  if (!lookup.indexes && name === speaker) return null;
+  const at = last ? lookup.normalized.lastIndexOf(name) : lookup.normalized.indexOf(name);
+  if (at < 0) return null;
+  return {
+    index: lookup.indexes?.[at] ?? at,
+    end: (lookup.indexes?.[at + name.length - 1] ?? at + name.length - 1) + 1,
+  };
 }
 
-function findLastSpeakerRange(text: string, speaker: string) {
-  const directIndex = text.lastIndexOf(speaker);
-  if (directIndex >= 0) {
-    return { index: directIndex, end: directIndex + speaker.length };
-  }
-
-  const normalizedSpeaker = normalizeSpeakerLookupText(speaker);
-  if (normalizedSpeaker.length < 2) {
-    return null;
-  }
-
-  const lookup = createLookupTextMap(text);
-  const normalizedIndex = lookup.normalized.lastIndexOf(normalizedSpeaker);
-  if (normalizedIndex < 0) {
-    return null;
-  }
-
-  const start = lookup.indexes[normalizedIndex];
-  const end = lookup.indexes[normalizedIndex + normalizedSpeaker.length - 1] + 1;
-  return { index: start, end };
-}
-
-function findSpeakerRangeAtStart(text: string, speaker: string) {
-  const range = findSpeakerRange(text, speaker);
-  if (range === null || text.slice(0, range.index).trim().length > 0) {
-    return null;
-  }
-
-  return range;
+function findSpeakerRangeAtStart(text: string, speaker: string, source: ParserSource) {
+  const range = findSpeakerRange(text, speaker, source);
+  return range !== null && text.slice(0, range.index).trim().length === 0 ? range : null;
 }
 
 function createSpeakerCandidates(source: DialogueSource) {
-  const knownCharacters = source.knownCharacters.filter(isPlausibleSpeakerLabel);
-  const identityAliases = getSourceUserIdentityAliases(source);
-  return uniqueNonEmpty([...knownCharacters, ...identityAliases]).sort((left, right) => {
-    return normalizeSpeakerLookupText(right).length - normalizeSpeakerLookupText(left).length;
-  });
+  const known = new Set(source.knownCharacters.filter(isPlausibleSpeakerLabel));
+  const primary = getSourcePrimaryUserIdentityName(source);
+  const all = uniqueNonEmpty([...known, primary]);
+  const normalized = new Map(all.map(name => [name, normalizeSpeakerLookupText(name)]));
+  all.sort((a, b) => normalized.get(b)!.length - normalized.get(a)!.length);
+  return {
+    all,
+    known,
+    normalized,
+    plausible: all.filter(isPlausibleSpeakerLabel),
+    npc: all.filter(name => primary === null || !matchesUserIdentityName(name, primary)),
+    colonAliases: new Set([...normalized.values(), ...source.userAliases.map(normalizeSpeakerLookupText)]),
+  };
 }
 
-function findKnownSpeaker(label: string, source: DialogueSource) {
-  const normalizedLabel = label.trim();
-  const userIdentitySpeaker = resolveUserIdentitySpeaker(normalizedLabel, source);
-  if (userIdentitySpeaker !== null) {
-    return userIdentitySpeaker;
+function findKnownSpeaker(label: string, source: ParserSource) {
+  const key = label.trim();
+  const cached = source.resolvedNames.get(key);
+  if (cached !== undefined) return cached;
+  let speaker = resolveUserIdentitySpeaker(key, source);
+  if (speaker === null && (source.userAliases.includes(key) || isPlausibleSpeakerLabel(key))) {
+    speaker = source.names.npc.find(name => isSameSpeakerName(name, key)) ?? null;
   }
-
-  if (!source.userAliases.includes(normalizedLabel) && !isPlausibleSpeakerLabel(normalizedLabel)) {
-    return null;
-  }
-
-  const userIdentityAliases = getSourceUserIdentityAliases(source);
-  return (
-    createSpeakerCandidates(source).find(speaker => {
-      const speakerIsUserIdentity = userIdentityAliases.some(alias => matchesUserIdentityName(speaker, alias));
-      return !speakerIsUserIdentity && isSameSpeakerName(speaker, normalizedLabel);
-    }) ?? null
-  );
+  source.resolvedNames.set(key, speaker);
+  return speaker;
 }
 
-function hasSpeechVerbEvidence(text: string, source: DialogueSource) {
+function hasSpeechVerbEvidence(text: string, source: ParserSource) {
   if (SPEECH_VERB_PATTERN.test(text)) {
     return true;
   }
@@ -435,8 +400,8 @@ function hasSpeechVerbEvidence(text: string, source: DialogueSource) {
     return true;
   }
 
-  return createSpeakerCandidates(source).some(speaker => {
-    const range = findLastSpeakerRange(text, speaker);
+  return source.names.all.some(speaker => {
+    const range = findSpeakerRange(text, speaker, source, true);
     return range !== null && BARE_DAO_AFTER_SPEAKER_PATTERN.test(text.slice(range.end));
   });
 }
@@ -445,7 +410,7 @@ function hasSpeechContentAfter(text: string, offset: number) {
   return /^[：:，,]\s*[^，,。！？!?；;：:\s]/.test(text.slice(offset));
 }
 
-function hasUnquotedSpeechContent(text: string, source: DialogueSource) {
+function hasUnquotedSpeechContent(text: string, source: ParserSource) {
   const speechVerbMatch = SPEECH_VERB_PATTERN.exec(text);
   if (
     speechVerbMatch !== null &&
@@ -459,8 +424,8 @@ function hasUnquotedSpeechContent(text: string, source: DialogueSource) {
     return true;
   }
 
-  return createSpeakerCandidates(source).some(speaker => {
-    const range = findLastSpeakerRange(text, speaker);
+  return source.names.all.some(speaker => {
+    const range = findSpeakerRange(text, speaker, source, true);
     if (range === null) {
       return false;
     }
@@ -471,11 +436,11 @@ function hasUnquotedSpeechContent(text: string, source: DialogueSource) {
   });
 }
 
-function isStableContextSpeaker(speaker: string, source: DialogueSource) {
+function isStableContextSpeaker(speaker: string, source: ParserSource) {
   return findKnownSpeaker(speaker, source) !== null;
 }
 
-function findSelfNamedSpeaker(text: string, source: DialogueSource) {
+function findSelfNamedSpeaker(text: string, source: ParserSource) {
   SELF_NAMED_SPEAKER_PATTERN.lastIndex = 0;
 
   for (const match of text.matchAll(SELF_NAMED_SPEAKER_PATTERN)) {
@@ -510,28 +475,28 @@ function getCompactTextLength(text: string) {
   return text.replace(/\s+/g, '').length;
 }
 
-function hasDialogueMapEntries(source: DialogueSource) {
+function hasDialogueMapEntries(source: ParserSource) {
   return (source.dialogueMap?.length ?? 0) > 0;
 }
 
-function shouldUseConservativeSpeakerInference(source: DialogueSource) {
+function shouldUseConservativeSpeakerInference(source: ParserSource) {
   return source.speakerInferenceMode === 'conservative';
 }
 
-function hasDialogueLikeQuote(text: string) {
-  return findQuoteMatches(text).some(
+function hasDialogueLikeQuote(text: string, source: ParserSource) {
+  return findQuoteMatches(text, source).some(
     match =>
       hasDialoguePunctuation(match.text) && !isSoundEffectQuote(match.text) && !isQuoteReferenceMatch(text, match),
   );
 }
 
-function isMergeableShortNarration(segment: DialogueSegment) {
+function isMergeableShortNarration(segment: DialogueSegment, source: ParserSource) {
   return (
     segment.kind === 'narration' &&
     segment.speaker === null &&
     (segment.mapKind ?? null) !== 'speech' &&
     getCompactTextLength(segment.text) <= DISPLAY_NARRATION_MERGE_MAX_CHARS &&
-    !hasDialogueLikeQuote(segment.text) &&
+    !hasDialogueLikeQuote(segment.text, source) &&
     !isDirectSpeechMapSegment(segment)
   );
 }
@@ -567,21 +532,17 @@ function isPlausibleSpeakerLabel(label: string) {
   return !/[，,。！？!?；;、]/.test(normalizedLabel);
 }
 
-function isPlausibleActionSpeakerLabel(label: string) {
-  return isPlausibleSpeakerLabel(label) && !isNonPersonSpeakerLabel(label.trim());
-}
-
-function findSpeakerInText(text: string, source: DialogueSource) {
-  const matches = createSpeakerCandidates(source)
-    .map(speaker => ({ speaker, range: findSpeakerRange(text, speaker) }))
+function findSpeakerInText(text: string, source: ParserSource) {
+  const matches = source.names.all
+    .map(speaker => ({ speaker, range: findSpeakerRange(text, speaker, source) }))
     .filter((match): match is { speaker: string; range: { index: number; end: number } } => match.range !== null)
     .sort((left, right) => left.range.index - right.range.index || right.speaker.length - left.speaker.length);
   return matches[0]?.speaker ?? null;
 }
 
-function scoreSpeakerCandidate(speaker: string, contextBefore: string, contextAfter: string) {
+function scoreSpeakerCandidate(speaker: string, contextBefore: string, contextAfter: string, source: ParserSource) {
   let score = Number.NEGATIVE_INFINITY;
-  const beforeRange = findLastSpeakerRange(contextBefore, speaker);
+  const beforeRange = findSpeakerRange(contextBefore, speaker, source, true);
 
   if (beforeRange !== null) {
     const distance = contextBefore.length - beforeRange.end;
@@ -594,7 +555,7 @@ function scoreSpeakerCandidate(speaker: string, contextBefore: string, contextAf
     );
   }
 
-  const afterRange = findSpeakerRange(contextAfter, speaker);
+  const afterRange = findSpeakerRange(contextAfter, speaker, source);
   if (afterRange !== null) {
     const afterName = contextAfter.slice(afterRange.end, afterRange.end + 16);
     score = Math.max(
@@ -608,9 +569,9 @@ function scoreSpeakerCandidate(speaker: string, contextBefore: string, contextAf
   return score;
 }
 
-function inferSpeaker(contextBefore: string, contextAfter: string, source: DialogueSource) {
-  const scoredCandidates = createSpeakerCandidates(source)
-    .map(speaker => ({ speaker, score: scoreSpeakerCandidate(speaker, contextBefore, contextAfter) }))
+function inferSpeaker(contextBefore: string, contextAfter: string, source: ParserSource) {
+  const scoredCandidates = source.names.all
+    .map(speaker => ({ speaker, score: scoreSpeakerCandidate(speaker, contextBefore, contextAfter, source) }))
     .filter(candidate => Number.isFinite(candidate.score))
     .sort((left, right) => right.score - left.score || right.speaker.length - left.speaker.length);
   const bestCandidate = scoredCandidates[0];
@@ -623,15 +584,15 @@ function inferSpeaker(contextBefore: string, contextAfter: string, source: Dialo
   return fallbackMatch !== null ? findKnownSpeaker(fallbackMatch[1], source) : null;
 }
 
-function inferLeadingAttribution(leadingText: string, source: DialogueSource) {
+function inferLeadingAttribution(leadingText: string, source: ParserSource) {
   const trimmedText = leadingText.trim();
   if (trimmedText.length === 0 || !LEADING_ATTRIBUTION_PATTERN.test(trimmedText)) {
     return null;
   }
 
-  const speakerCandidates = createSpeakerCandidates(source);
+  const speakerCandidates = source.names.all;
   const speakerMatches = speakerCandidates
-    .map(speaker => ({ speaker, range: findSpeakerRange(trimmedText, speaker) }))
+    .map(speaker => ({ speaker, range: findSpeakerRange(trimmedText, speaker, source) }))
     .filter((match): match is { speaker: string; range: { index: number; end: number } } => match.range !== null)
     .sort((left, right) => left.range.index - right.range.index || right.speaker.length - left.speaker.length);
   const firstMatch = speakerMatches[0];
@@ -663,9 +624,9 @@ function extractLeadingActionText(attributionText: string, speaker: string) {
   return actionText;
 }
 
-function inferTrailingAttribution(trailingText: string, source: DialogueSource) {
-  const leadingWhitespaceLength = trailingText.length - trailingText.trimStart().length;
+function inferTrailingAttribution(trailingText: string, source: ParserSource) {
   const trimmedText = trailingText.trimStart();
+  const leadingWhitespaceLength = trailingText.length - trimmedText.length;
   const match = trimmedText.match(/^([^“”「」『』"\n]{1,36}[。！？!?，,；;]?)/);
   const candidate = match?.[1]?.trim() ?? '';
 
@@ -741,53 +702,28 @@ type QuoteSpeechMapMatch = {
   focus: string | null;
 };
 
-function findSpeechMapMatchForQuote(paragraphIndex: number, quoteText: string, source: DialogueSource) {
-  const dialogueMap = source.dialogueMap ?? [];
-  if (dialogueMap.length === 0) {
-    return undefined;
-  }
-
-  const sourceParagraphNumber = getSourceParagraphNumber(paragraphIndex);
+function findSpeechMapMatchForQuote(paragraphIndex: number, quoteText: string, source: ParserSource) {
+  if (!hasDialogueMapEntries(source)) return undefined;
+  const paragraph = getSourceParagraphNumber(paragraphIndex);
   const normalizedQuote = normalizeMapAnchorText(quoteText);
-  if (normalizedQuote.length === 0) {
-    return undefined;
+  if (!normalizedQuote) return undefined;
+  let bestMatch: IndexedEntry | undefined;
+  // 有段号的锚优先，无段号的旧条目仅参与引号配对。
+  for (const number of [paragraph, 0]) {
+    for (const candidate of source.entriesByParagraph.get(number) ?? []) {
+      if (candidate.entry.kind !== 'speech' || !candidate.anchor || !normalizedQuote.includes(candidate.anchor))
+        continue;
+      if (
+        !bestMatch ||
+        candidate.anchor.length > bestMatch.anchor.length ||
+        (candidate.anchor.length === bestMatch.anchor.length && candidate.entry.i < bestMatch.entry.i)
+      ) {
+        bestMatch = candidate;
+      }
+    }
+    if (bestMatch) break;
   }
-
-  const matches = dialogueMap
-    .map((entry, entryIndex) => {
-      if (entry.kind !== 'speech') {
-        return null;
-      }
-
-      const normalizedAnchor = normalizeMapAnchorText(entry.anchor);
-      if (normalizedAnchor.length === 0 || !normalizedQuote.includes(normalizedAnchor)) {
-        return null;
-      }
-
-      const paragraphNumber = getDialogueMapParagraphNumber(entry);
-      if (paragraphNumber !== null && paragraphNumber !== sourceParagraphNumber) {
-        return null;
-      }
-
-      return {
-        entry,
-        entryIndex,
-        paragraphPriority: paragraphNumber === sourceParagraphNumber ? 0 : 1,
-        anchorLength: normalizedAnchor.length,
-      };
-    })
-    .filter((match): match is NonNullable<typeof match> => match !== null)
-    .sort(
-      (left, right) =>
-        left.paragraphPriority - right.paragraphPriority ||
-        right.anchorLength - left.anchorLength ||
-        left.entry.i - right.entry.i ||
-        left.entryIndex - right.entryIndex,
-    );
-  const bestMatch = matches[0];
-  if (bestMatch === undefined) {
-    return undefined;
-  }
+  if (!bestMatch) return undefined;
 
   const focus = resolveMapKnownSpeaker(bestMatch.entry.focus, source);
   const speaker = resolveMapDisplaySpeaker(bestMatch.entry.speaker, source);
@@ -833,7 +769,7 @@ function hasMergeableInlineQuotePair(paragraph: string, quoteMatches: QuoteMatch
 function tryMergeInlineAttributedQuote(
   paragraph: string,
   paragraphIndex: number,
-  source: DialogueSource,
+  source: ParserSource,
   quoteMatches: QuoteMatch[],
   quoteIndex: number,
   nextParagraphs: string[],
@@ -893,52 +829,38 @@ function tryMergeInlineAttributedQuote(
   };
 }
 
-function findQuotePairAt(text: string, index: number) {
-  return QUOTE_PAIRS.find(([openQuote]) => text.startsWith(openQuote, index)) ?? null;
-}
-
-function findClosingQuote(text: string, openQuote: string, closeQuote: string, startIndex: number) {
-  for (let index = startIndex; index < text.length; index += 1) {
-    if (!text.startsWith(closeQuote, index)) {
-      continue;
+function findQuoteMatches(paragraph: string, source: ParserSource) {
+  let matches = source.quotes.get(paragraph);
+  if (matches) return matches;
+  matches = [];
+  let start = 0;
+  let close = 0;
+  for (let i = 0; i < paragraph.length; i++) {
+    const code = paragraph.charCodeAt(i);
+    if (close === 0) {
+      close = closingQuote[code];
+      if (close) start = i;
+    } else if (code === close && (code !== 34 || paragraph.charCodeAt(i - 1) !== 92)) {
+      matches.push({ start, end: i + 1, text: paragraph.slice(start, i + 1) });
+      close = 0;
     }
-    if (openQuote === closeQuote && text[index - 1] === '\\') {
-      continue;
-    }
-    return index;
   }
-
-  return -1;
-}
-
-function findQuoteMatches(paragraph: string) {
-  const matches: QuoteMatch[] = [];
-  let cursor = 0;
-
-  while (cursor < paragraph.length) {
-    const quotePair = findQuotePairAt(paragraph, cursor);
-    if (quotePair === null) {
-      cursor += 1;
-      continue;
-    }
-
-    const [openQuote, closeQuote] = quotePair;
-    const contentStart = cursor + openQuote.length;
-    const closeIndex = findClosingQuote(paragraph, openQuote, closeQuote, contentStart);
-    if (closeIndex < 0) {
-      break;
-    }
-
-    const end = closeIndex + closeQuote.length;
-    matches.push({
-      start: cursor,
-      end,
-      text: paragraph.slice(cursor, end).trim(),
-    });
-    cursor = end;
-  }
-
+  source.quotes.set(paragraph, matches);
   return matches;
+}
+
+function getSpeechQuotes(paragraph: string, source: ParserSource) {
+  let quotes = source.speechQuotes.get(paragraph);
+  if (!quotes) {
+    quotes = findQuoteMatches(paragraph, source).filter(
+      match =>
+        hasDialoguePunctuation(match.text) &&
+        !isSoundEffectQuote(match.text) &&
+        (!isQuoteReferenceMatch(paragraph, match) || hasAnonymousPersonLeadingAttribution(paragraph, match)),
+    );
+    source.speechQuotes.set(paragraph, quotes);
+  }
+  return quotes;
 }
 
 function isStandaloneQuoteMatch(paragraph: string, match: QuoteMatch) {
@@ -963,15 +885,14 @@ function isQuoteReferenceMatch(paragraph: string, match: QuoteMatch) {
 }
 
 function sliceTrailingAttributionWindow(text: string, maxLength: number) {
-  const quoteStarts = QUOTE_PAIRS.map(([openQuote]) => text.indexOf(openQuote)).filter(index => index >= 0);
-  const nextQuoteStart = quoteStarts.length > 0 ? Math.min(...quoteStarts) : text.length;
-  return text.slice(0, Math.min(nextQuoteStart, maxLength));
+  const window = text.slice(0, maxLength);
+  const at = window.search(/[“「『"]/);
+  return at < 0 ? window : window.slice(0, at);
 }
 
-function inferVoiceAttributionParagraphSpeaker(paragraph: string, source: DialogueSource) {
-  const matches = createSpeakerCandidates(source)
-    .filter(isPlausibleSpeakerLabel)
-    .map(speaker => ({ speaker, range: findSpeakerRange(paragraph, speaker) }))
+function inferVoiceAttributionParagraphSpeaker(paragraph: string, source: ParserSource) {
+  const matches = source.names.plausible
+    .map(speaker => ({ speaker, range: findSpeakerRange(paragraph, speaker, source) }))
     .filter((match): match is { speaker: string; range: { index: number; end: number } } => match.range !== null)
     .map(match => ({
       ...match,
@@ -995,9 +916,9 @@ function inferVoiceAttributionParagraphSpeaker(paragraph: string, source: Dialog
   return matches[0]?.speaker ?? null;
 }
 
-function inferAttributionParagraphSpeaker(paragraph: string | undefined, source: DialogueSource) {
+function inferAttributionParagraphSpeaker(paragraph: string | undefined, source: ParserSource) {
   const trimmedText = paragraph?.trim() ?? '';
-  if (trimmedText.length === 0 || findQuoteMatches(trimmedText).length > 0) {
+  if (trimmedText.length === 0 || findQuoteMatches(trimmedText, source).length > 0) {
     return null;
   }
 
@@ -1017,14 +938,14 @@ function inferAttributionParagraphSpeaker(paragraph: string | undefined, source:
   return findSpeakerInText(trimmedText, source);
 }
 
-function inferLookaheadAttributionSpeaker(nextParagraphs: string[], source: DialogueSource) {
+function inferLookaheadAttributionSpeaker(nextParagraphs: string[], source: ParserSource) {
   for (let index = 0; index < nextParagraphs.length; index += 1) {
     const paragraph = nextParagraphs[index]?.trim() ?? '';
     if (paragraph.length === 0) {
       continue;
     }
 
-    if (hasDialogueLikeQuote(paragraph)) {
+    if (hasDialogueLikeQuote(paragraph, source)) {
       return null;
     }
 
@@ -1033,7 +954,7 @@ function inferLookaheadAttributionSpeaker(nextParagraphs: string[], source: Dial
       return speaker;
     }
 
-    const paragraphActor = inferParagraphActorSpeaker(paragraph, source, null);
+    const paragraphActor = inferParagraphActorSpeaker(paragraph, source, null, speaker);
     const canSkipBriefNarration =
       index === 0 && paragraphActor === null && getCompactTextLength(paragraph) <= SHORT_NARRATION_MAX_CHARS;
     if (!canSkipBriefNarration) {
@@ -1044,14 +965,14 @@ function inferLookaheadAttributionSpeaker(nextParagraphs: string[], source: Dial
   return null;
 }
 
-function inferLookaheadFocusSpeaker(nextParagraphs: string[], source: DialogueSource) {
+function inferLookaheadFocusSpeaker(nextParagraphs: string[], source: ParserSource) {
   for (let index = 0; index < nextParagraphs.length; index += 1) {
     const paragraph = nextParagraphs[index]?.trim() ?? '';
     if (paragraph.length === 0) {
       continue;
     }
 
-    if (hasDialogueLikeQuote(paragraph)) {
+    if (hasDialogueLikeQuote(paragraph, source)) {
       return null;
     }
 
@@ -1060,7 +981,7 @@ function inferLookaheadFocusSpeaker(nextParagraphs: string[], source: DialogueSo
       return attributionSpeaker;
     }
 
-    const actorSpeaker = inferParagraphActorSpeaker(paragraph, source, null);
+    const actorSpeaker = inferParagraphActorSpeaker(paragraph, source, null, attributionSpeaker);
     if (actorSpeaker !== null) {
       return actorSpeaker;
     }
@@ -1094,7 +1015,7 @@ function isLikelyAddressedSpeakerInQuote(quoteText: string, speaker: string) {
     }
 
     const rest = normalizedQuote.slice(index + key.length);
-    return ADDRESS_SUFFIXES.some(suffix => rest.startsWith(normalizeSpeakerLookupText(suffix)));
+    return ADDRESS_SUFFIXES.some(suffix => rest.startsWith(suffix));
   });
 }
 
@@ -1104,7 +1025,7 @@ function hasGenericAddressOpening(quoteText: string) {
     /^[，,。！？!?；;：:…—-]+/,
     '',
   );
-  return ADDRESS_SUFFIXES.some(suffix => normalizedQuote.startsWith(normalizeSpeakerLookupText(suffix)));
+  return ADDRESS_SUFFIXES.some(suffix => normalizedQuote.startsWith(suffix));
 }
 
 function normalizeAddressOnlyQuoteText(quoteText: string) {
@@ -1135,11 +1056,11 @@ function inferContextualActionSpeaker(paragraph: string, previousSpeaker: string
   return CONTEXTUAL_ACTION_PARAGRAPH_PATTERN.test(trimmedParagraph) ? previousSpeaker : null;
 }
 
-function inferLocatedKnownSpeaker(paragraph: string, source: DialogueSource) {
-  const matches = createSpeakerCandidates(source)
+function inferLocatedKnownSpeaker(paragraph: string, source: ParserSource) {
+  const matches = source.names.all
     .filter(speaker => speaker.length >= 2)
     .map(speaker => {
-      const range = findSpeakerRange(paragraph, speaker);
+      const range = findSpeakerRange(paragraph, speaker, source);
       return { speaker, range };
     })
     .filter((match): match is { speaker: string; range: { index: number; end: number } } => match.range !== null)
@@ -1168,7 +1089,7 @@ function isMentalColonParagraph(paragraph: string) {
   return match !== null && COLON_MENTAL_LABEL_PATTERN.test(normalizeColonLabel(match[1]));
 }
 
-function shouldSplitColonAsDialogue(label: string, speaker: string, source: DialogueSource) {
+function shouldSplitColonAsDialogue(label: string, speaker: string, source: ParserSource) {
   const normalizedLabel = normalizeColonLabel(label);
   if (normalizedLabel.length === 0 || COLON_MENTAL_LABEL_PATTERN.test(normalizedLabel)) {
     return false;
@@ -1186,18 +1107,15 @@ function shouldSplitColonAsDialogue(label: string, speaker: string, source: Dial
   return CONTEXTUAL_ACTION_LABEL_PATTERN.test(normalizedLabel) && COLON_SPEECH_LABEL_PATTERN.test(normalizedLabel);
 }
 
-function isDirectColonSpeakerLabel(label: string, speaker: string, source: DialogueSource) {
+function isDirectColonSpeakerLabel(label: string, speaker: string, source: ParserSource) {
   const normalizedLabel = normalizeSpeakerLookupText(label);
   if (normalizedLabel.length === 0) {
     return false;
   }
 
-  const exactAliases = uniqueNonEmpty([speaker, ...createSpeakerCandidates(source), ...source.userAliases]);
-  if (exactAliases.some(alias => normalizeSpeakerLookupText(alias) === normalizedLabel)) {
-    return true;
-  }
-
   const normalizedSpeaker = normalizeSpeakerLookupText(speaker);
+  if (source.names.colonAliases.has(normalizedLabel) || normalizedSpeaker === normalizedLabel) return true;
+
   if (normalizedSpeaker.length === 0) {
     return false;
   }
@@ -1213,7 +1131,7 @@ function isDirectColonSpeakerLabel(label: string, speaker: string, source: Dialo
   return false;
 }
 
-function resolveSegmentKind(speaker: string | null, source: DialogueSource) {
+function resolveSegmentKind(speaker: string | null, source: ParserSource) {
   if (speaker === null) {
     return { kind: 'narration' as const, side: 'center' as const };
   }
@@ -1227,10 +1145,7 @@ function resolveSegmentKind(speaker: string | null, source: DialogueSource) {
     return { kind: 'npc' as const, side: 'right' as const };
   }
 
-  const isKnownCharacter = source.knownCharacters.some(
-    character => isPlausibleSpeakerLabel(character) && character === speaker,
-  );
-  if (isKnownCharacter) {
+  if (source.names.known.has(speaker)) {
     return { kind: 'npc' as const, side: 'right' as const };
   }
 
@@ -1239,8 +1154,8 @@ function resolveSegmentKind(speaker: string | null, source: DialogueSource) {
 
 function normalizeSpeakerForResolvedRole(
   speaker: string | null,
-  role: ReturnType<typeof resolveSegmentKind>,
-  source: DialogueSource,
+  role: Pick<DialogueSegment, 'kind'>,
+  source: ParserSource,
 ) {
   if (role.kind === 'narration' || speaker === null) {
     return null;
@@ -1249,11 +1164,11 @@ function normalizeSpeakerForResolvedRole(
   return role.kind === 'user' ? (resolveUserIdentitySpeaker(speaker, source) ?? speaker) : speaker;
 }
 
-function inferEmbeddedActionSpeaker(paragraph: string, source: DialogueSource) {
-  const matches = createSpeakerCandidates(source)
+function inferEmbeddedActionSpeaker(paragraph: string, source: ParserSource) {
+  const matches = source.names.all
     .filter(speaker => speaker.length >= 2)
     .map(speaker => {
-      const range = findSpeakerRange(paragraph, speaker);
+      const range = findSpeakerRange(paragraph, speaker, source);
       return { speaker, range };
     })
     .filter((match): match is { speaker: string; range: { index: number; end: number } } => match.range !== null)
@@ -1269,13 +1184,13 @@ function inferEmbeddedActionSpeaker(paragraph: string, source: DialogueSource) {
   return matches[0]?.speaker ?? null;
 }
 
-function isCompositeActionSpeakerCandidate(speaker: string, source: DialogueSource) {
+function isCompositeActionSpeakerCandidate(speaker: string, source: ParserSource) {
   const normalizedSpeaker = normalizeSpeakerLookupText(speaker);
   if (normalizedSpeaker.length < 3) {
     return false;
   }
 
-  return createSpeakerCandidates(source).some(candidate => {
+  return source.names.all.some(candidate => {
     const normalizedCandidate = normalizeSpeakerLookupText(candidate);
     if (normalizedCandidate.length < 2 || normalizedCandidate.length >= normalizedSpeaker.length) {
       return false;
@@ -1289,11 +1204,11 @@ function isCompositeActionSpeakerCandidate(speaker: string, source: DialogueSour
   });
 }
 
-function inferLeadingActionSpeaker(paragraph: string, source: DialogueSource) {
+function inferLeadingActionSpeaker(paragraph: string, source: ParserSource) {
   const trimmedParagraph = paragraph.trim();
-  const candidateMatch = createSpeakerCandidates(source)
+  const candidateMatch = source.names.all
     .map(speaker => {
-      const range = findSpeakerRangeAtStart(trimmedParagraph, speaker);
+      const range = findSpeakerRangeAtStart(trimmedParagraph, speaker, source);
       return range === null ? null : { speaker, rest: trimmedParagraph.slice(range.end).trimStart() };
     })
     .filter((match): match is { speaker: string; rest: string } => match !== null)
@@ -1316,7 +1231,7 @@ function inferLeadingActionSpeaker(paragraph: string, source: DialogueSource) {
   }
 
   const rawMatch = trimmedParagraph.match(LEADING_ACTION_SUBJECT_PATTERN);
-  if (rawMatch === null || !isPlausibleActionSpeakerLabel(rawMatch[1])) {
+  if (rawMatch === null || !isPlausibleSpeakerLabel(rawMatch[1])) {
     return null;
   }
 
@@ -1331,7 +1246,7 @@ function inferLeadingActionSpeaker(paragraph: string, source: DialogueSource) {
 function splitNamedActionParagraph(
   paragraph: string,
   paragraphIndex: number,
-  source: DialogueSource,
+  source: ParserSource,
   previousSpeaker: string | null,
 ) {
   if (isMentalColonParagraph(paragraph)) {
@@ -1340,15 +1255,18 @@ function splitNamedActionParagraph(
 
   const leadingSpeaker = inferLeadingActionSpeaker(paragraph, source);
   const contextualActionSpeaker = inferContextualActionSpeaker(paragraph, previousSpeaker);
-  const mentionedFocusSpeaker = findFocusMentionedSpeaker(paragraph, source);
-  const introducedSpeaker = findContextualMentionedSpeaker(paragraph, source);
-  const speechSpeaker = leadingSpeaker ?? contextualActionSpeaker ?? mentionedFocusSpeaker ?? introducedSpeaker;
-  const narrationFocusSpeaker = leadingSpeaker ?? mentionedFocusSpeaker ?? introducedSpeaker ?? contextualActionSpeaker;
+  const focus =
+    leadingSpeaker ?? findFocusMentionedSpeaker(paragraph, source) ?? findContextualMentionedSpeaker(paragraph, source);
+  const speechSpeaker = leadingSpeaker ?? contextualActionSpeaker ?? focus;
+  const narrationFocusSpeaker = focus ?? contextualActionSpeaker;
   if (speechSpeaker === null && narrationFocusSpeaker === null) {
     return null;
   }
 
-  if (hasDirectDialogueQuote(paragraph) && (!hasSpeechVerbEvidence(paragraph, source) || speechSpeaker === null)) {
+  if (
+    hasDirectDialogueQuote(paragraph, source) &&
+    (!hasSpeechVerbEvidence(paragraph, source) || speechSpeaker === null)
+  ) {
     return null;
   }
 
@@ -1384,7 +1302,7 @@ function splitNamedActionParagraph(
   ];
 }
 
-function resolveColonSpeaker(label: string, source: DialogueSource, previousSpeaker: string | null) {
+function resolveColonSpeaker(label: string, source: ParserSource, previousSpeaker: string | null) {
   const normalizedLabel = label.trim();
   const directSpeaker = findKnownSpeaker(normalizedLabel, source) ?? findSpeakerInText(normalizedLabel, source);
   if (directSpeaker !== null) {
@@ -1401,7 +1319,7 @@ function resolveColonSpeaker(label: string, source: DialogueSource, previousSpea
 function splitColonParagraph(
   paragraph: string,
   paragraphIndex: number,
-  source: DialogueSource,
+  source: ParserSource,
   previousSpeaker: string | null,
 ) {
   const match = paragraph.match(COLON_LINE_PATTERN);
@@ -1429,7 +1347,6 @@ function splitColonParagraph(
         text: match[2].trim(),
         sourceIndex: paragraphIndex,
       },
-      paragraph,
     ),
   ];
 }
@@ -1437,7 +1354,7 @@ function splitColonParagraph(
 function inferQuoteSpeaker(
   paragraph: string,
   match: QuoteMatch,
-  source: DialogueSource,
+  source: ParserSource,
   nextParagraphs: string[] = [],
   previousSpeaker: string | null = null,
   conservativeSpeakerInference = false,
@@ -1463,7 +1380,7 @@ function inferQuoteSpeaker(
       inferContextualAttributionSpeaker(trailingWindow, previousSpeaker));
   const speakerCandidate = inferSpeaker(leadingWindow, trailingWindow, source);
   const withVerb = hasSpeechVerbEvidence(`${leadingWindow}${trailingWindow}`, source);
-  const selfNamedSpeaker = findSelfNamedSpeaker(quoteText, source);
+  const selfNamedSpeaker = conservativeSpeakerInference ? null : findSelfNamedSpeaker(quoteText, source);
   const nextParagraphSpeaker = isStandaloneQuoteMatch(paragraph, match)
     ? inferLookaheadAttributionSpeaker(nextParagraphs, source)
     : null;
@@ -1485,7 +1402,7 @@ function inferQuoteSpeaker(
     safeNextParagraphFocusSpeaker ??
     contextualAttributionSpeaker ??
     (withVerb ? speakerCandidate : null) ??
-    (conservativeSpeakerInference ? null : selfNamedSpeaker) ??
+    selfNamedSpeaker ??
     (conservativeSpeakerInference ? null : isStandaloneQuoteMatch(paragraph, match) ? previousSpeaker : null)
   );
 }
@@ -1493,19 +1410,14 @@ function inferQuoteSpeaker(
 function splitQuotedParagraph(
   paragraph: string,
   paragraphIndex: number,
-  source: DialogueSource,
+  source: ParserSource,
   nextParagraphs: string[] = [],
   previousSpeaker: string | null = null,
   conservativeSpeakerInference = false,
   forceSplitQuotes = false,
 ) {
   const segments: DialogueSegment[] = [];
-  const quoteMatches = findQuoteMatches(paragraph).filter(
-    match =>
-      hasDialoguePunctuation(match.text) &&
-      !isSoundEffectQuote(match.text) &&
-      (!isQuoteReferenceMatch(paragraph, match) || hasAnonymousPersonLeadingAttribution(paragraph, match)),
-  );
+  const quoteMatches = getSpeechQuotes(paragraph, source);
   if (
     !forceSplitQuotes &&
     !quoteMatches.some(match => hasAnonymousPersonLeadingAttribution(paragraph, match)) &&
@@ -1573,7 +1485,7 @@ function splitQuotedParagraph(
 
     const speakerCandidate = inferSpeaker(leadingWindow, trailingWindow, source);
     const withVerb = hasSpeechVerbEvidence(`${leadingWindow}${trailingWindow}`, source);
-    const selfNamedSpeaker = findSelfNamedSpeaker(quoteText, source);
+    const selfNamedSpeaker = conservativeSpeakerInference ? null : findSelfNamedSpeaker(quoteText, source);
     const nextParagraphSpeaker = isStandaloneQuoteMatch(paragraph, match)
       ? inferLookaheadAttributionSpeaker(nextParagraphs, source)
       : null;
@@ -1595,23 +1507,22 @@ function splitQuotedParagraph(
         safeNextParagraphFocusSpeaker ??
         contextualAttributionSpeaker ??
         (withVerb ? speakerCandidate : null) ??
-        (conservativeSpeakerInference ? null : selfNamedSpeaker) ??
+        selfNamedSpeaker ??
         (conservativeSpeakerInference ? null : isStandaloneQuoteMatch(paragraph, match) ? previousSpeaker : null));
     const role = resolveSegmentKind(speaker, source);
 
-    segments.push(
-      withEmotion(
-        {
-          id: `segment-${paragraphIndex}-quote-${quoteIndex}`,
-          kind: role.kind,
-          side: role.side,
-          speaker: normalizeSpeakerForResolvedRole(speaker, role, source),
-          text: quoteText,
-          sourceIndex: paragraphIndex,
-        },
-        `${leadingWindow} ${quoteText} ${trailingWindow}`,
-      ),
+    const segment = withEmotion(
+      {
+        id: `segment-${paragraphIndex}-quote-${quoteIndex}`,
+        kind: role.kind,
+        side: role.side,
+        speaker: normalizeSpeakerForResolvedRole(speaker, role, source),
+        text: quoteText,
+        sourceIndex: paragraphIndex,
+      },
     );
+    source.segmentQuotes.set(segment, { matches: quoteMatches, index: quoteIndex });
+    segments.push(segment);
 
     lastCursor = inlineQuoteMerge?.end ?? match.end + (trailingAttribution?.consumedLength ?? 0);
     quoteIndex += inlineQuoteMerge === null ? 1 : 2;
@@ -1628,7 +1539,7 @@ function splitQuotedParagraph(
 function splitParagraph(
   paragraph: string,
   paragraphIndex: number,
-  source: DialogueSource,
+  source: ParserSource,
   nextParagraphs: string[] = [],
   previousSpeaker: string | null = null,
   conservativeSpeakerInference = false,
@@ -1638,7 +1549,7 @@ function splitParagraph(
     return colonSegments;
   }
 
-  if (findQuoteMatches(paragraph).length > 0) {
+  if (findQuoteMatches(paragraph, source).length > 0) {
     return splitQuotedParagraph(
       paragraph,
       paragraphIndex,
@@ -1658,7 +1569,7 @@ function splitParagraph(
   return splitNarrationParagraph(paragraph, paragraphIndex);
 }
 
-function findLastStableExplicitSpeaker(segments: DialogueSegment[], source: DialogueSource) {
+function findLastStableExplicitSpeaker(segments: DialogueSegment[], source: ParserSource) {
   for (let index = segments.length - 1; index >= 0; index -= 1) {
     const speaker = segments[index]?.speaker;
     if (speaker !== null && speaker !== undefined && isStableContextSpeaker(speaker, source)) {
@@ -1669,10 +1580,9 @@ function findLastStableExplicitSpeaker(segments: DialogueSegment[], source: Dial
   return null;
 }
 
-function findContextualMentionedSpeaker(paragraph: string, source: DialogueSource) {
-  const matches = createSpeakerCandidates(source)
-    .filter(isPlausibleSpeakerLabel)
-    .map(speaker => ({ speaker, range: findSpeakerRange(paragraph, speaker) }))
+function findContextualMentionedSpeaker(paragraph: string, source: ParserSource) {
+  const matches = source.names.plausible
+    .map(speaker => ({ speaker, range: findSpeakerRange(paragraph, speaker, source) }))
     .filter((match): match is { speaker: string; range: { index: number; end: number } } => match.range !== null)
     .map(match => ({
       ...match,
@@ -1694,10 +1604,9 @@ function findContextualMentionedSpeaker(paragraph: string, source: DialogueSourc
   return matches[0]?.speaker ?? null;
 }
 
-function findFocusMentionedSpeaker(paragraph: string, source: DialogueSource) {
-  const matches = createSpeakerCandidates(source)
-    .filter(isPlausibleSpeakerLabel)
-    .map(speaker => ({ speaker, range: findSpeakerRange(paragraph, speaker) }))
+function findFocusMentionedSpeaker(paragraph: string, source: ParserSource) {
+  const matches = source.names.plausible
+    .map(speaker => ({ speaker, range: findSpeakerRange(paragraph, speaker, source) }))
     .filter((match): match is { speaker: string; range: { index: number; end: number } } => match.range !== null)
     .map(match => ({
       ...match,
@@ -1715,9 +1624,14 @@ function findFocusMentionedSpeaker(paragraph: string, source: DialogueSource) {
   return matches[0]?.speaker ?? null;
 }
 
-function inferParagraphActorSpeaker(paragraph: string, source: DialogueSource, previousSpeaker: string | null) {
+function inferParagraphActorSpeaker(
+  paragraph: string,
+  source: ParserSource,
+  previousSpeaker: string | null,
+  attribution = inferAttributionParagraphSpeaker(paragraph, source),
+) {
   return (
-    inferAttributionParagraphSpeaker(paragraph, source) ??
+    attribution ??
     inferLeadingActionSpeaker(paragraph, source) ??
     findFocusMentionedSpeaker(paragraph, source) ??
     findContextualMentionedSpeaker(paragraph, source) ??
@@ -1725,48 +1639,45 @@ function inferParagraphActorSpeaker(paragraph: string, source: DialogueSource, p
   );
 }
 
-function collectParagraphEvidence(paragraphs: string[], source: DialogueSource) {
-  const evidence: ParagraphEvidence[] = [];
-  let recentContextSpeaker: string | null = null;
-  let recentContextSpeakerDistance = Number.POSITIVE_INFINITY;
-
-  paragraphs.forEach((paragraph, paragraphIndex) => {
-    const carriedSpeaker =
-      !hasDialogueMapForSourceParagraph(source, paragraphIndex) &&
-      recentContextSpeakerDistance <= SPEAKER_CARRY_MAX_PARAGRAPHS
-        ? recentContextSpeaker
-        : null;
-    const attributionSpeaker = inferAttributionParagraphSpeaker(paragraph, source);
-    const actorSpeaker = inferParagraphActorSpeaker(paragraph, source, carriedSpeaker);
-    const contextSpeaker =
+function collectParagraphEvidence(
+  evidence: ParagraphEvidence[],
+  through: number,
+  paragraphs: string[],
+  source: ParserSource,
+) {
+  let recent: string | null = null;
+  let distance = Infinity;
+  for (let i = evidence.length - 1; i >= Math.max(0, evidence.length - 1 - SPEAKER_CARRY_MAX_PARAGRAPHS); i--) {
+    const { attributionSpeaker, actorSpeaker } = evidence[i];
+    recent =
       attributionSpeaker ??
       (actorSpeaker !== null && isStableContextSpeaker(actorSpeaker, source) ? actorSpeaker : null);
-
-    evidence.push({
-      text: paragraph,
-      attributionSpeaker,
-      actorSpeaker,
-      hasDialogueQuote: hasDialogueLikeQuote(paragraph),
-    });
-
-    if (contextSpeaker !== null) {
-      recentContextSpeaker = contextSpeaker;
-      recentContextSpeakerDistance = 0;
-      return;
+    if (recent !== null) {
+      distance = evidence.length - i - 1;
+      break;
     }
-
-    recentContextSpeakerDistance += 1;
-  });
-
-  return evidence;
+  }
+  for (let i = evidence.length; i <= through; i++) {
+    const carried =
+      !hasDialogueMapForSourceParagraph(source, i) && distance <= SPEAKER_CARRY_MAX_PARAGRAPHS ? recent : null;
+    const attributionSpeaker = inferAttributionParagraphSpeaker(paragraphs[i], source);
+    const actorSpeaker = inferParagraphActorSpeaker(paragraphs[i], source, carried, attributionSpeaker);
+    evidence.push({ attributionSpeaker, actorSpeaker });
+    const context =
+      attributionSpeaker ??
+      (actorSpeaker !== null && isStableContextSpeaker(actorSpeaker, source) ? actorSpeaker : null);
+    if (context !== null) {
+      recent = context;
+      distance = 0;
+    } else distance++;
+  }
 }
 
 function addSpeakerEvidence(
   candidates: Map<string, SpeakerEvidence>,
   rawSpeaker: string | null,
   score: number,
-  reason: string,
-  source: DialogueSource,
+  source: ParserSource,
 ) {
   if (rawSpeaker === null) {
     return;
@@ -1779,12 +1690,11 @@ function addSpeakerEvidence(
 
   const existing = candidates.get(speaker);
   if (existing === undefined) {
-    candidates.set(speaker, { speaker, score, reasons: [reason] });
+    candidates.set(speaker, { speaker, score });
     return;
   }
 
   existing.score += score;
-  existing.reasons.push(reason);
 }
 
 function chooseSpeakerByEvidence(candidates: Map<string, SpeakerEvidence>) {
@@ -1806,40 +1716,16 @@ function chooseSpeakerByEvidence(candidates: Map<string, SpeakerEvidence>) {
   return bestCandidate.speaker;
 }
 
-function isQuoteDialogueSegment(segment: DialogueSegment) {
-  const text = segment.text.trim();
-  return (
-    /^segment-\d+-quote-\d+/.test(segment.id) &&
-    QUOTE_PAIRS.some(([openQuote, closeQuote]) => text.startsWith(openQuote) && text.endsWith(closeQuote))
-  );
+function findSegmentQuoteMatch(segment: DialogueSegment, paragraph: string, source: ParserSource) {
+  const quote = source.segmentQuotes.get(segment);
+  return quote
+    ? quote.matches[quote.index]
+    : (getSpeechQuotes(paragraph, source).find(match => match.text === segment.text.trim()) ?? null);
 }
 
-function getQuoteIndexFromSegmentId(segmentId: string) {
-  const match = segmentId.match(/^segment-\d+-quote-(\d+)/);
-  return match === null ? null : Number(match[1]);
-}
-
-function findSegmentQuoteMatch(segment: DialogueSegment, paragraphs: string[]) {
+function findExplicitQuoteAttributionSpeaker(segment: DialogueSegment, paragraphs: string[], source: ParserSource) {
   const paragraph = paragraphs[segment.sourceIndex] ?? '';
-  const quoteIndex = getQuoteIndexFromSegmentId(segment.id);
-  const quoteMatches = findQuoteMatches(paragraph).filter(
-    match =>
-      hasDialoguePunctuation(match.text) &&
-      !isSoundEffectQuote(match.text) &&
-      (!isQuoteReferenceMatch(paragraph, match) || hasAnonymousPersonLeadingAttribution(paragraph, match)),
-  );
-
-  if (quoteIndex !== null && quoteMatches[quoteIndex] !== undefined) {
-    return quoteMatches[quoteIndex];
-  }
-
-  const segmentText = segment.text.trim();
-  return quoteMatches.find(match => match.text === segmentText) ?? null;
-}
-
-function findExplicitQuoteAttributionSpeaker(segment: DialogueSegment, paragraphs: string[], source: DialogueSource) {
-  const paragraph = paragraphs[segment.sourceIndex] ?? '';
-  const match = findSegmentQuoteMatch(segment, paragraphs);
+  const match = findSegmentQuoteMatch(segment, paragraph, source);
   if (match === null) {
     return null;
   }
@@ -1851,7 +1737,7 @@ function findExplicitQuoteAttributionSpeaker(segment: DialogueSegment, paragraph
   return colonSpeaker ?? leadingAttribution?.speaker ?? trailingAttribution?.speaker ?? null;
 }
 
-function findColonAttributionSpeakerBeforeQuote(paragraph: string, match: QuoteMatch, source: DialogueSource) {
+function findColonAttributionSpeakerBeforeQuote(paragraph: string, match: QuoteMatch, source: ParserSource) {
   const leadingText = paragraph.slice(0, match.start);
   const previousQuoteEnd = Math.max(
     leadingText.lastIndexOf('”'),
@@ -1901,19 +1787,18 @@ function hasConflictingFocusBeforeQuote(
 
 function resolveQuoteSegmentSpeakerByEvidence(
   segment: DialogueSegment,
+  match: QuoteMatch,
   paragraphs: string[],
   paragraphEvidence: ParagraphEvidence[],
-  source: DialogueSource,
+  source: ParserSource,
   previousDialogueSpeaker: string | null,
   previousDialogueParagraphIndex: number | null,
   conservativeSpeakerInference: boolean,
   allowCrossParagraphEvidence: boolean,
 ) {
   const paragraph = paragraphs[segment.sourceIndex] ?? '';
-  const match = findSegmentQuoteMatch(segment, paragraphs);
   const candidates = new Map<string, SpeakerEvidence>();
-  const addressOnlyQuote =
-    match !== null && isStandaloneQuoteMatch(paragraph, match) && isAddressOnlyQuote(segment.text);
+  const addressOnlyQuote = isStandaloneQuoteMatch(paragraph, match) && isAddressOnlyQuote(segment.text);
   const suppressAddressedSpeaker = (speaker: string | null) =>
     speaker !== null && isLikelyAddressedSpeakerInQuote(segment.text, speaker) ? null : speaker;
   const suppressWeakContextSpeaker = (speaker: string | null) =>
@@ -1923,126 +1808,71 @@ function resolveQuoteSegmentSpeakerByEvidence(
       ? (paragraphEvidence[segment.sourceIndex - 1]?.actorSpeaker ?? null)
       : null;
 
-  if (match !== null && hasAnonymousPersonLeadingAttribution(paragraph, match)) {
+  if (hasAnonymousPersonLeadingAttribution(paragraph, match)) {
     return ANONYMOUS_NPC_SPEAKER_LABEL;
   }
 
-  if (match !== null) {
-    const leading = paragraph.slice(0, match.start).trim();
-    const trailingText = paragraph.slice(match.end);
-    const trailingAttribution = inferTrailingAttribution(trailingText, source);
-    const trailingWindow = sliceTrailingAttributionWindow(
-      trailingText,
-      Math.max(64, trailingAttribution?.consumedLength ?? 0),
-    );
-    const leadingWindow = paragraph.slice(Math.max(0, match.start - 64), match.start);
-    const leadingAttribution = inferLeadingAttribution(leading, source);
-    const colonAttributionSpeaker = findColonAttributionSpeakerBeforeQuote(paragraph, match, source);
-    const contextualBaseSpeaker =
-      conservativeSpeakerInference || !allowCrossParagraphEvidence
+  const leading = paragraph.slice(0, match.start).trim();
+  const trailingText = paragraph.slice(match.end);
+  const trailingAttribution = inferTrailingAttribution(trailingText, source);
+  const trailingWindow = sliceTrailingAttributionWindow(
+    trailingText,
+    Math.max(64, trailingAttribution?.consumedLength ?? 0),
+  );
+  const leadingWindow = paragraph.slice(Math.max(0, match.start - 64), match.start);
+  const leadingAttribution = inferLeadingAttribution(leading, source);
+  const colonAttributionSpeaker = findColonAttributionSpeakerBeforeQuote(paragraph, match, source);
+  const contextualBaseSpeaker =
+    conservativeSpeakerInference || !allowCrossParagraphEvidence
+      ? null
+      : (previousDialogueSpeaker ?? findRecentFocusEvidence(segment.sourceIndex, paragraphEvidence)?.speaker ?? null);
+  const contextualAttributionSpeaker =
+    inferContextualAttributionSpeaker(leading, contextualBaseSpeaker) ??
+    inferContextualAttributionSpeaker(trailingWindow, contextualBaseSpeaker);
+  const speakerCandidate = inferSpeaker(leadingWindow, trailingWindow, source);
+  const withVerb = hasSpeechVerbEvidence(`${leadingWindow}${trailingWindow}`, source);
+  const nextParagraphSpeaker =
+    allowCrossParagraphEvidence && isStandaloneQuoteMatch(paragraph, match)
+      ? inferLookaheadAttributionSpeaker(
+          paragraphs.slice(segment.sourceIndex + 1, segment.sourceIndex + 1 + QUOTE_ATTRIBUTION_LOOKAHEAD_PARAGRAPHS),
+          source,
+        )
+      : null;
+  const nextParagraphFocusSpeaker =
+    allowCrossParagraphEvidence && isStandaloneQuoteMatch(paragraph, match)
+      ? conservativeSpeakerInference
         ? null
-        : (previousDialogueSpeaker ?? findRecentFocusEvidence(segment.sourceIndex, paragraphEvidence)?.speaker ?? null);
-    const contextualAttributionSpeaker =
-      inferContextualAttributionSpeaker(leading, contextualBaseSpeaker) ??
-      inferContextualAttributionSpeaker(trailingWindow, contextualBaseSpeaker);
-    const speakerCandidate = inferSpeaker(leadingWindow, trailingWindow, source);
-    const withVerb = hasSpeechVerbEvidence(`${leadingWindow}${trailingWindow}`, source);
-    const selfNamedSpeaker = findSelfNamedSpeaker(segment.text, source);
-    const nextParagraphSpeaker =
-      allowCrossParagraphEvidence && isStandaloneQuoteMatch(paragraph, match)
-        ? inferLookaheadAttributionSpeaker(
+        : inferLookaheadFocusSpeaker(
             paragraphs.slice(segment.sourceIndex + 1, segment.sourceIndex + 1 + QUOTE_ATTRIBUTION_LOOKAHEAD_PARAGRAPHS),
             source,
           )
-        : null;
-    const nextParagraphFocusSpeaker =
-      allowCrossParagraphEvidence && isStandaloneQuoteMatch(paragraph, match)
-        ? conservativeSpeakerInference
-          ? null
-          : inferLookaheadFocusSpeaker(
-              paragraphs.slice(
-                segment.sourceIndex + 1,
-                segment.sourceIndex + 1 + QUOTE_ATTRIBUTION_LOOKAHEAD_PARAGRAPHS,
-              ),
-              source,
-            )
-        : null;
-    const safeNextParagraphFocusSpeaker = suppressWeakContextSpeaker(nextParagraphFocusSpeaker);
+      : null;
+  const safeNextParagraphFocusSpeaker = suppressWeakContextSpeaker(nextParagraphFocusSpeaker);
 
+  addSpeakerEvidence(candidates, colonAttributionSpeaker, EVIDENCE_EXPLICIT_ATTRIBUTION_SCORE, source);
+  addSpeakerEvidence(candidates, leadingAttribution?.speaker ?? null, EVIDENCE_EXPLICIT_ATTRIBUTION_SCORE, source);
+  addSpeakerEvidence(candidates, trailingAttribution?.speaker ?? null, EVIDENCE_EXPLICIT_ATTRIBUTION_SCORE, source);
+  addSpeakerEvidence(candidates, nextParagraphSpeaker, EVIDENCE_LOOKAHEAD_ATTRIBUTION_SCORE, source);
+  if (!conservativeSpeakerInference && allowCrossParagraphEvidence) {
+    addSpeakerEvidence(candidates, safeNextParagraphFocusSpeaker, EVIDENCE_LOOKAHEAD_FOCUS_SCORE, source);
     addSpeakerEvidence(
       candidates,
-      colonAttributionSpeaker,
-      EVIDENCE_EXPLICIT_ATTRIBUTION_SCORE,
-      'colon attribution',
+      suppressAddressedSpeaker(contextualAttributionSpeaker),
+      EVIDENCE_CONTEXTUAL_ATTRIBUTION_SCORE,
       source,
     );
-    addSpeakerEvidence(
-      candidates,
-      leadingAttribution?.speaker ?? null,
-      EVIDENCE_EXPLICIT_ATTRIBUTION_SCORE,
-      'leading attribution',
-      source,
-    );
-    addSpeakerEvidence(
-      candidates,
-      trailingAttribution?.speaker ?? null,
-      EVIDENCE_EXPLICIT_ATTRIBUTION_SCORE,
-      'trailing attribution',
-      source,
-    );
-    addSpeakerEvidence(
-      candidates,
-      nextParagraphSpeaker,
-      EVIDENCE_LOOKAHEAD_ATTRIBUTION_SCORE,
-      'lookahead attribution',
-      source,
-    );
-    if (!conservativeSpeakerInference && allowCrossParagraphEvidence) {
-      addSpeakerEvidence(
-        candidates,
-        safeNextParagraphFocusSpeaker,
-        EVIDENCE_LOOKAHEAD_FOCUS_SCORE,
-        'lookahead focus',
-        source,
-      );
-      addSpeakerEvidence(
-        candidates,
-        suppressAddressedSpeaker(contextualAttributionSpeaker),
-        EVIDENCE_CONTEXTUAL_ATTRIBUTION_SCORE,
-        'contextual attribution',
-        source,
-      );
-    }
-    addSpeakerEvidence(
-      candidates,
-      withVerb ? speakerCandidate : null,
-      EVIDENCE_LOCAL_SPEECH_VERB_SCORE,
-      'nearby speech verb',
-      source,
-    );
-    if (!conservativeSpeakerInference) {
-      addSpeakerEvidence(candidates, selfNamedSpeaker, EVIDENCE_SELF_NAMED_SCORE, 'self named quote', source);
-    }
+  }
+  addSpeakerEvidence(candidates, withVerb ? speakerCandidate : null, EVIDENCE_LOCAL_SPEECH_VERB_SCORE, source);
+  if (!conservativeSpeakerInference) {
+    addSpeakerEvidence(candidates, findSelfNamedSpeaker(segment.text, source), EVIDENCE_SELF_NAMED_SCORE, source);
   }
 
   if (!conservativeSpeakerInference) {
     const currentActor = paragraphEvidence[segment.sourceIndex]?.actorSpeaker ?? null;
-    addSpeakerEvidence(
-      candidates,
-      suppressAddressedSpeaker(currentActor),
-      EVIDENCE_CURRENT_FOCUS_SCORE,
-      'current paragraph focus',
-      source,
-    );
+    addSpeakerEvidence(candidates, suppressAddressedSpeaker(currentActor), EVIDENCE_CURRENT_FOCUS_SCORE, source);
 
     if (allowCrossParagraphEvidence) {
-      addSpeakerEvidence(
-        candidates,
-        previousParagraphActor,
-        EVIDENCE_PREVIOUS_ACTOR_ADDRESS_SCORE,
-        'previous paragraph actor address quote',
-        source,
-      );
+      addSpeakerEvidence(candidates, previousParagraphActor, EVIDENCE_PREVIOUS_ACTOR_ADDRESS_SCORE, source);
 
       const recentFocus = findRecentFocusEvidence(segment.sourceIndex - 1, paragraphEvidence);
       if (
@@ -2054,7 +1884,6 @@ function resolveQuoteSegmentSpeakerByEvidence(
           candidates,
           suppressWeakContextSpeaker(recentFocus.speaker),
           Math.max(EVIDENCE_RECENT_FOCUS_SCORE - recentFocus.distance * 8, EVIDENCE_ACCEPT_SCORE),
-          'recent focus',
           source,
         );
       }
@@ -2070,7 +1899,6 @@ function resolveQuoteSegmentSpeakerByEvidence(
           candidates,
           suppressWeakContextSpeaker(previousDialogueSpeaker),
           EVIDENCE_PREVIOUS_DIALOGUE_SCORE,
-          'previous dialogue carry',
           source,
         );
       }
@@ -2082,7 +1910,6 @@ function resolveQuoteSegmentSpeakerByEvidence(
       candidates,
       suppressWeakContextSpeaker(segment.speaker),
       EVIDENCE_INITIAL_RESOLUTION_SCORE,
-      'initial local resolution',
       source,
     );
   }
@@ -2090,70 +1917,56 @@ function resolveQuoteSegmentSpeakerByEvidence(
   return chooseSpeakerByEvidence(candidates);
 }
 
-function resolveSegmentsWithEvidence(segments: DialogueSegment[], paragraphs: string[], source: DialogueSource) {
-  const paragraphEvidence = collectParagraphEvidence(paragraphs, source);
-  const conservativeSpeakerInference = shouldUseConservativeSpeakerInference(source);
-  let previousDialogueSpeaker: string | null = null;
-  let previousDialogueParagraphIndex: number | null = null;
-  let previousDialogueSpeakerWasMapped = false;
-
-  return segments.map(segment => {
-    if (segment.presentation === 'cameo') return segment;
-    if (segment.speakerSource === 'map') {
-      if (segment.speaker !== null && isStableContextSpeaker(segment.speaker, source)) {
-        previousDialogueSpeaker = segment.speaker;
-        previousDialogueParagraphIndex = segment.sourceIndex;
-        previousDialogueSpeakerWasMapped = true;
+function resolveSegmentsWithEvidence(
+  segments: DialogueSegment[],
+  paragraphs: string[],
+  evidence: ParagraphEvidence[],
+  source: ParserSource,
+  state: ParagraphState,
+) {
+  const conservative = shouldUseConservativeSpeakerInference(source);
+  const trackSpeaker = !conservative || hasDialogueMapEntries(source);
+  for (const segment of segments) {
+    if (segment.presentation === 'cameo') continue;
+    let mapped = segment.speakerSource === 'map';
+    const quote = mapped ? undefined : source.segmentQuotes.get(segment);
+    if (quote) {
+      const index = segment.sourceIndex;
+      if (!conservative && evidence.length <= index) collectParagraphEvidence(evidence, index, paragraphs, source);
+      const missingMap = !hasDialogueMapForSourceParagraph(source, index);
+      let speaker = resolveQuoteSegmentSpeakerByEvidence(
+        segment,
+        quote.matches[quote.index],
+        paragraphs,
+        evidence,
+        source,
+        state.previousSpeaker,
+        state.previousIndex,
+        conservative,
+        missingMap,
+      );
+      if (
+        speaker === null &&
+        state.previousMapped &&
+        missingMap &&
+        state.previousIndex !== null &&
+        index - state.previousIndex <= MISSING_MAP_SPEAKER_CARRY_MAX_PARAGRAPHS
+      ) {
+        speaker = state.previousSpeaker;
+        mapped = true;
       }
-
-      return segment;
+      const role = resolveSegmentKind(speaker, source);
+      segment.kind = role.kind;
+      segment.side = role.side;
+      segment.speaker = normalizeSpeakerForResolvedRole(speaker, role, source);
     }
-
-    if (!isQuoteDialogueSegment(segment)) {
-      if (segment.speaker !== null && isStableContextSpeaker(segment.speaker, source)) {
-        previousDialogueSpeaker = segment.speaker;
-        previousDialogueParagraphIndex = segment.sourceIndex;
-        previousDialogueSpeakerWasMapped = segment.speakerSource === 'map';
-      }
-
-      return segment;
+    if (trackSpeaker && segment.speaker !== null && isStableContextSpeaker(segment.speaker, source)) {
+      state.previousSpeaker = segment.speaker;
+      state.previousIndex = segment.sourceIndex;
+      state.previousMapped = mapped;
     }
-
-    const evidenceSpeaker = resolveQuoteSegmentSpeakerByEvidence(
-      segment,
-      paragraphs,
-      paragraphEvidence,
-      source,
-      previousDialogueSpeaker,
-      previousDialogueParagraphIndex,
-      conservativeSpeakerInference,
-      !hasDialogueMapForSourceParagraph(source, segment.sourceIndex),
-    );
-    const canCarryMappedSpeakerAcrossMissingParagraph =
-      evidenceSpeaker === null &&
-      previousDialogueSpeaker !== null &&
-      previousDialogueSpeakerWasMapped &&
-      previousDialogueParagraphIndex !== null &&
-      !hasDialogueMapForSourceParagraph(source, segment.sourceIndex) &&
-      segment.sourceIndex - previousDialogueParagraphIndex <= MISSING_MAP_SPEAKER_CARRY_MAX_PARAGRAPHS;
-    const speaker = canCarryMappedSpeakerAcrossMissingParagraph ? previousDialogueSpeaker : evidenceSpeaker;
-    const role = resolveSegmentKind(speaker, source);
-    const resolvedSegment = {
-      ...segment,
-      kind: role.kind,
-      side: role.side,
-      speaker: normalizeSpeakerForResolvedRole(speaker, role, source),
-    };
-
-    if (resolvedSegment.speaker !== null && isStableContextSpeaker(resolvedSegment.speaker, source)) {
-      previousDialogueSpeaker = resolvedSegment.speaker;
-      previousDialogueParagraphIndex = segment.sourceIndex;
-      previousDialogueSpeakerWasMapped =
-        resolvedSegment.speakerSource === 'map' || canCarryMappedSpeakerAcrossMissingParagraph;
-    }
-
-    return resolvedSegment;
-  });
+  }
+  return segments;
 }
 
 function isDisplayNoiseSegment(segment: DialogueSegment) {
@@ -2162,13 +1975,13 @@ function isDisplayNoiseSegment(segment: DialogueSegment) {
   );
 }
 
-function isSpeechDisplaySegment(segment: DialogueSegment) {
+function isSpeechDisplaySegment(segment: DialogueSegment, source: ParserSource) {
   return (
     segment.kind === 'npc' ||
     segment.kind === 'user' ||
     segment.mapKind === 'speech' ||
     isDirectSpeechMapSegment(segment) ||
-    hasDialogueLikeQuote(segment.text)
+    hasDialogueLikeQuote(segment.text, source)
   );
 }
 
@@ -2193,13 +2006,13 @@ function isTrailingSpeechAttributionDisplayText(text: string) {
 function canMergeTrailingAttributionIntoSpeech(
   previousSegment: DialogueSegment,
   segment: DialogueSegment,
-  source: DialogueSource,
+  source: ParserSource,
 ) {
   if (
-    !isSpeechDisplaySegment(previousSegment) ||
     segment.kind !== 'narration' ||
     segment.speaker !== null ||
-    !isTrailingSpeechAttributionDisplayText(segment.text)
+    !isTrailingSpeechAttributionDisplayText(segment.text) ||
+    !isSpeechDisplaySegment(previousSegment, source)
   ) {
     return false;
   }
@@ -2217,39 +2030,25 @@ function canMergeTrailingAttributionIntoSpeech(
   return segment.sourceIndex <= previousSegment.sourceIndex + 1;
 }
 
-function removeTrailingAttributionDisplaySegments(segments: DialogueSegment[], source: DialogueSource) {
-  const cleanedSegments: DialogueSegment[] = [];
-
-  for (const segment of segments) {
-    if (isDisplayNoiseSegment(segment)) {
-      continue;
-    }
-
-    const previousSegment = cleanedSegments[cleanedSegments.length - 1];
-    if (previousSegment !== undefined && canMergeTrailingAttributionIntoSpeech(previousSegment, segment, source)) {
-      continue;
-    }
-
-    cleanedSegments.push(segment);
-  }
-
-  return cleanedSegments;
-}
-
 function hasTrailingVoiceNoteDisplayText(text: string) {
   return TRAILING_VOICE_NOTE_TAIL_DISPLAY_PATTERN.test(text.trim());
 }
 
-function canMergeVoiceContinuedSpeech(previousSegment: DialogueSegment, segment: DialogueSegment) {
+function canMergeVoiceContinuedSpeech(
+  previousSegment: DialogueSegment,
+  segment: DialogueSegment,
+  source: ParserSource,
+) {
   if (
-    !isSpeechDisplaySegment(previousSegment) ||
-    !isSpeechDisplaySegment(segment) ||
+    previousSegment.mood !== segment.mood ||
     previousSegment.speaker === null ||
     previousSegment.speaker === undefined ||
     segment.speaker === null ||
     segment.speaker === undefined ||
     !isSameSpeakerName(previousSegment.speaker, segment.speaker) ||
-    !hasTrailingVoiceNoteDisplayText(previousSegment.text)
+    !hasTrailingVoiceNoteDisplayText(previousSegment.text) ||
+    !isSpeechDisplaySegment(previousSegment, source) ||
+    !isSpeechDisplaySegment(segment, source)
   ) {
     return false;
   }
@@ -2267,132 +2066,39 @@ function joinVoiceContinuedSpeechText(leftText: string, rightText: string) {
   return `${normalizedLeftText} ${normalizedRightText}`.trim();
 }
 
-function mergeVoiceContinuedSpeechSegments(segments: DialogueSegment[]) {
-  const mergedSegments: DialogueSegment[] = [];
-
-  for (const segment of segments) {
-    const previousSegment = mergedSegments[mergedSegments.length - 1];
-    if (previousSegment !== undefined && canMergeVoiceContinuedSpeech(previousSegment, segment)) {
-      const mergedText = joinVoiceContinuedSpeechText(previousSegment.text, segment.text);
-      mergedSegments[mergedSegments.length - 1] = withEmotion(
-        {
-          ...previousSegment,
-          id: `${previousSegment.id}-voice-continuation`,
-          focusSpeaker: previousSegment.focusSpeaker ?? segment.focusSpeaker ?? null,
-          mapAnchor: previousSegment.mapAnchor ?? segment.mapAnchor ?? null,
-          mapKind: previousSegment.mapKind ?? segment.mapKind ?? null,
-          speakerSource:
-            previousSegment.speakerSource === 'map' || segment.speakerSource === 'map'
-              ? 'map'
-              : previousSegment.speakerSource,
-          text: mergedText,
-          ...joinRgbSpans([previousSegment, segment], mergedText),
-        },
-        mergedText,
-      );
-      continue;
-    }
-
-    mergedSegments.push(segment);
-  }
-
-  return mergedSegments;
+function mergeVoiceContinuation(previousSegment: DialogueSegment, segment: DialogueSegment) {
+  const mergedText = joinVoiceContinuedSpeechText(previousSegment.text, segment.text);
+  return {
+    ...previousSegment,
+    id: `${previousSegment.id}-voice-continuation`,
+    focusSpeaker: previousSegment.focusSpeaker ?? segment.focusSpeaker ?? null,
+    mapAnchor: previousSegment.mapAnchor ?? segment.mapAnchor ?? null,
+    mapKind: previousSegment.mapKind ?? segment.mapKind ?? null,
+    speakerSource: segment.speakerSource === 'map' ? 'map' : previousSegment.speakerSource,
+    moodConfidence: Math.max(previousSegment.moodConfidence, segment.moodConfidence),
+    text: mergedText,
+    ...joinRgbSpans([previousSegment, segment], mergedText),
+  } satisfies DialogueSegment;
 }
 
-function joinSourceParagraphText(leftText: string, rightText: string) {
-  const left = leftText.trim();
-  const right = rightText.trim();
-  const separator = /[A-Za-z0-9]$/.test(left) && /^[A-Za-z0-9]/.test(right) ? ' ' : '';
-  return `${left}${separator}${right}`;
-}
-
-function createSourceParagraphParts(segments: DialogueSegment[]) {
-  return segments.reduce<NonNullable<DialogueSegment['sourceParagraphParts']>>((parts, segment) => {
-    const previousPart = parts[parts.length - 1];
-    if (previousPart !== undefined && previousPart.sourceIndex === segment.sourceIndex) {
-      const joined = joinSourceParagraphText(previousPart.text, segment.text);
-      Object.assign(previousPart, joinRgbSpans([previousPart, segment], joined), { text: joined });
-      return parts;
-    }
-
-    parts.push({
-      text: segment.text.trim(),
-      ...joinRgbSpans([segment], segment.text.trim()),
-      sourceIndex: segment.sourceIndex,
-    });
-    return parts;
-  }, []);
-}
-
-function mergeShortNarrationSegments(segments: DialogueSegment[]) {
-  const mergedSegments: DialogueSegment[] = [];
-  let segmentIndex = 0;
-
-  while (segmentIndex < segments.length) {
-    const segment = segments[segmentIndex];
-    if (!isMergeableShortNarration(segment)) {
-      mergedSegments.push(segment);
-      segmentIndex += 1;
-      continue;
-    }
-
-    const group = [segment];
-    let groupLength = getCompactTextLength(segment.text);
-    let groupFocusSpeaker = segment.focusSpeaker ?? null;
-    let nextIndex = segmentIndex + 1;
-
-    while (nextIndex < segments.length && group.length < DISPLAY_NARRATION_GROUP_MAX_SEGMENTS) {
-      const nextSegment = segments[nextIndex];
-      if (!isMergeableShortNarration(nextSegment)) {
-        break;
-      }
-
-      const nextFocusSpeaker = nextSegment.focusSpeaker ?? null;
-      if (groupFocusSpeaker !== null && nextFocusSpeaker !== null && groupFocusSpeaker !== nextFocusSpeaker) {
-        break;
-      }
-
-      const nextLength = getCompactTextLength(nextSegment.text);
-      if (groupLength + nextLength > DISPLAY_NARRATION_GROUP_MAX_CHARS) {
-        break;
-      }
-
-      group.push(nextSegment);
-      groupLength += nextLength;
-      groupFocusSpeaker = groupFocusSpeaker ?? nextFocusSpeaker;
-      nextIndex += 1;
-    }
-
-    if (group.length === 1) {
-      mergedSegments.push(segment);
-      segmentIndex += 1;
-      continue;
-    }
-
-    const mergedText = group.map(item => item.text).join('\n');
-    const mapAnchor = group.map(item => item.mapAnchor ?? null).find(anchor => anchor !== null) ?? null;
-    const mapKind = group.map(item => item.mapKind ?? null).find(kind => kind !== null) ?? null;
-    const speakerSource = group.some(item => item.speakerSource === 'map') ? 'map' : group[0].speakerSource;
-    mergedSegments.push(
-      withEmotion(
-        {
-          ...group[0],
-          id: `${group[0].id}-merged-${group.length}`,
-          focusSpeaker: groupFocusSpeaker,
-          speakerSource,
-          mapAnchor,
-          mapKind,
-          text: mergedText,
-          sourceParagraphParts: createSourceParagraphParts(group),
-          ...joinRgbSpans(group, mergedText),
-        },
-        mergedText.replace(/\n/g, ' '),
-      ),
-    );
-    segmentIndex = nextIndex;
-  }
-
-  return mergedSegments;
+function mergeNarrationGroup(group: DialogueSegment[], groupFocusSpeaker: string | null) {
+  if (group.length === 1) return group[0];
+  const mergedText = group.map(item => item.text).join('\n');
+  const mapAnchor = group.map(item => item.mapAnchor ?? null).find(anchor => anchor !== null) ?? null;
+  const mapKind = group.map(item => item.mapKind ?? null).find(kind => kind !== null) ?? null;
+  const speakerSource = group.some(item => item.speakerSource === 'map') ? 'map' : group[0].speakerSource;
+  return withEmotion(
+    {
+      ...group[0],
+      id: `${group[0].id}-merged-${group.length}`,
+      focusSpeaker: groupFocusSpeaker,
+      speakerSource,
+      mapAnchor,
+      mapKind,
+      text: mergedText,
+      ...joinRgbSpans(group, mergedText),
+    },
+  );
 }
 
 function normalizeMapAnchorText(value: string) {
@@ -2402,17 +2108,18 @@ function normalizeMapAnchorText(value: string) {
     .trim();
 }
 
-function resolveMapKnownSpeaker(label: string | null, source: DialogueSource) {
+function resolveMapKnownSpeaker(label: string | null, source: ParserSource) {
   if (label === null) {
     return null;
   }
 
+  if (isPortraitLabel(label)) return resolveUserIdentitySpeaker(label, source) ?? label;
   const registeredName = resolveRegisteredCanonicalCharacterName(label);
   if (registeredName === null) return findKnownSpeaker(label, source);
   return resolveUserIdentitySpeaker(label, source) ?? registeredName;
 }
 
-function resolveMapDisplaySpeaker(label: string | null, source: DialogueSource) {
+function resolveMapDisplaySpeaker(label: string | null, source: ParserSource) {
   if (label === null) {
     return null;
   }
@@ -2432,7 +2139,7 @@ function resolveAnonymousMapSpeechSpeaker(
   return focusSpeaker ?? ANONYMOUS_NPC_SPEAKER_LABEL;
 }
 
-function resolveMappedSegmentRole(mapEntry: DialogueMapEntry, displaySpeaker: string | null, source: DialogueSource) {
+function resolveMappedSegmentRole(mapEntry: DialogueMapEntry, displaySpeaker: string | null, source: ParserSource) {
   const kind =
     mapEntry.kind !== 'speech' || displaySpeaker === null
       ? 'narration'
@@ -2445,11 +2152,7 @@ function resolveMappedSegmentRole(mapEntry: DialogueMapEntry, displaySpeaker: st
   } as const;
 }
 
-type DialogueMapEntryMatch = {
-  entry: DialogueMapEntry;
-  entryIndex: number;
-  consumedEntryIndexes: number[];
-};
+type DialogueMapEntryMatch = { entry: DialogueMapEntry; consumedIndex?: number };
 
 function getDialogueMapParagraphNumber(entry: DialogueMapEntry) {
   return Number.isInteger(entry.p) && entry.p !== null && entry.p > 0 ? entry.p : null;
@@ -2459,13 +2162,9 @@ function getSourceParagraphNumber(sourceIndex: number) {
   return sourceIndex + 1;
 }
 
-function hasDialogueMapForSourceParagraph(source: DialogueSource, sourceIndex: number) {
+function hasDialogueMapForSourceParagraph(source: ParserSource, sourceIndex: number) {
   const sourceParagraphNumber = getSourceParagraphNumber(sourceIndex);
-  return (source.dialogueMap ?? []).some(entry => getDialogueMapParagraphNumber(entry) === sourceParagraphNumber);
-}
-
-function isParagraphDialogueMapEntry(entry: DialogueMapEntry) {
-  return getDialogueMapParagraphNumber(entry) !== null;
+  return source.entriesByParagraph.has(sourceParagraphNumber);
 }
 
 function getDialogueMapCandidatePriority(
@@ -2493,30 +2192,31 @@ function compareDialogueMapCandidatePriority(
   return 0;
 }
 
-function hasDirectDialogueQuote(paragraphText: string) {
-  return findQuoteMatches(paragraphText).some(
-    match =>
-      hasDialoguePunctuation(match.text) &&
-      !isSoundEffectQuote(match.text) &&
-      (!isQuoteReferenceMatch(paragraphText, match) || hasAnonymousPersonLeadingAttribution(paragraphText, match)),
-  );
+function hasDirectDialogueQuote(paragraphText: string, source: ParserSource) {
+  return getSpeechQuotes(paragraphText, source).length > 0;
 }
 
 function isDialogueMapEntryCompatibleWithSegment(
   segment: DialogueSegment,
   entry: DialogueMapEntry,
   paragraphText: string,
+  source: ParserSource,
 ) {
   const directSpeech = isDirectSpeechMapSegment(segment);
   if (entry.kind === 'speech') {
-    return directSpeech || !hasDirectDialogueQuote(paragraphText);
+    return directSpeech || !hasDirectDialogueQuote(paragraphText, source);
   }
 
   return !directSpeech;
 }
 
-function canUseParagraphDefaultMap(segment: DialogueSegment, entry: DialogueMapEntry, paragraphText: string) {
-  if (!isDialogueMapEntryCompatibleWithSegment(segment, entry, paragraphText)) {
+function canUseParagraphDefaultMap(
+  segment: DialogueSegment,
+  entry: DialogueMapEntry,
+  paragraphText: string,
+  source: ParserSource,
+) {
+  if (!isDialogueMapEntryCompatibleWithSegment(segment, entry, paragraphText, source)) {
     return false;
   }
 
@@ -2535,47 +2235,27 @@ function canUseParagraphDefaultMap(segment: DialogueSegment, entry: DialogueMapE
     return false;
   }
 
-  return !findQuoteMatches(paragraphText).some(match => normalizeMapAnchorText(match.text).includes(normalizedAnchor));
+  return !findQuoteMatches(paragraphText, source).some(match =>
+    normalizeMapAnchorText(match.text).includes(normalizedAnchor),
+  );
 }
 
-function findWholeParagraphSpeechMapEntry(paragraph: string, paragraphIndex: number, source: DialogueSource) {
-  const dialogueMap = source.dialogueMap ?? [];
-  if (dialogueMap.length === 0) {
+function findWholeParagraphSpeechMapEntry(paragraph: string, paragraphIndex: number, source: ParserSource) {
+  const bucket = source.entriesByParagraph.get(getSourceParagraphNumber(paragraphIndex));
+  if (!bucket || bucket.some(({ entry }) => entry.kind !== 'speech') || hasDirectDialogueQuote(paragraph, source))
     return null;
-  }
-
-  if (hasDirectDialogueQuote(paragraph)) {
-    return null;
-  }
-
-  const paragraphNumber = getSourceParagraphNumber(paragraphIndex);
-  const paragraphEntries = dialogueMap.filter(entry => getDialogueMapParagraphNumber(entry) === paragraphNumber);
-  if (paragraphEntries.length === 0 || paragraphEntries.some(entry => entry.kind !== 'speech')) {
-    return null;
-  }
-
   const normalizedParagraphText = normalizeMapAnchorText(paragraph);
-  if (
-    paragraphEntries.some(entry => {
-      const normalizedAnchor = normalizeMapAnchorText(entry.anchor);
-      return normalizedAnchor.length === 0 || !normalizedParagraphText.includes(normalizedAnchor);
-    })
-  ) {
-    return null;
-  }
+  if (bucket.some(({ anchor }) => !anchor || !normalizedParagraphText.includes(anchor))) return null;
 
-  if (paragraphEntries.length === 1) {
-    return paragraphEntries[0];
-  }
-
-  const firstEntry = paragraphEntries[0];
+  const firstEntry = bucket[0].entry;
+  if (bucket.length === 1) return firstEntry;
   const firstSpeaker = resolveMapDisplaySpeaker(firstEntry.speaker, source);
   const firstFocusSpeaker = resolveMapKnownSpeaker(firstEntry.focus, source);
   if (firstEntry.speaker === null || firstSpeaker === null) {
     return null;
   }
 
-  const sameSpeechOwner = paragraphEntries.every(entry => {
+  const sameSpeechOwner = bucket.every(({ entry }) => {
     if (entry.speaker === null) {
       return false;
     }
@@ -2589,7 +2269,7 @@ function findWholeParagraphSpeechMapEntry(paragraph: string, paragraphIndex: num
   return sameSpeechOwner ? firstEntry : null;
 }
 
-function createWholeParagraphMapSpeechSegment(paragraph: string, paragraphIndex: number, source: DialogueSource) {
+function createWholeParagraphMapSpeechSegment(paragraph: string, paragraphIndex: number, source: ParserSource) {
   const mapEntry = findWholeParagraphSpeechMapEntry(paragraph, paragraphIndex, source);
   if (mapEntry === null) {
     return null;
@@ -2614,16 +2294,16 @@ function createWholeParagraphMapSpeechSegment(paragraph: string, paragraphIndex:
         text: paragraph,
         sourceIndex: paragraphIndex,
       },
-      paragraph,
+      displaySpeaker ? mapEntry.mood : undefined,
     ),
   ];
 }
 
 function findAnonymousSpeechMapEntryForSourceParagraph(
   segment: DialogueSegment,
-  dialogueMap: DialogueMapEntry[],
+  bucket: IndexedEntry[],
   paragraphs: string[],
-  source: DialogueSource,
+  source: ParserSource,
 ): DialogueMapEntryMatch | null {
   if (!isDirectSpeechMapSegment(segment)) {
     return null;
@@ -2633,61 +2313,39 @@ function findAnonymousSpeechMapEntryForSourceParagraph(
     return null;
   }
 
-  const sourceParagraphNumber = getSourceParagraphNumber(segment.sourceIndex);
-  const paragraphSpeechEntries = dialogueMap
-    .map((entry, entryIndex) => ({ entry, entryIndex }))
-    .filter(({ entry }) => entry.kind === 'speech')
-    .filter(({ entry }) => getDialogueMapParagraphNumber(entry) === sourceParagraphNumber);
+  const paragraphSpeechEntries = bucket.filter(({ entry }) => entry.kind === 'speech');
   if (paragraphSpeechEntries.length === 0 || paragraphSpeechEntries.some(({ entry }) => entry.speaker !== null)) {
     return null;
   }
 
   const bestMatch = paragraphSpeechEntries.sort((left, right) => left.entry.i - right.entry.i)[0];
-  return {
-    entry: bestMatch.entry,
-    entryIndex: bestMatch.entryIndex,
-    consumedEntryIndexes: [],
-  };
+  return { entry: bestMatch.entry };
 }
 
 function findForwardSpeechContinuationMapEntry(
   segment: DialogueSegment,
-  dialogueMap: DialogueMapEntry[],
+  bucket: IndexedEntry[],
   usedEntries: Set<number>,
   paragraphs: string[],
-  source: DialogueSource,
+  source: ParserSource,
 ): DialogueMapEntryMatch | null {
   if (!isDirectSpeechMapSegment(segment)) {
     return null;
   }
 
   const paragraphText = paragraphs[segment.sourceIndex] ?? '';
-  const quoteMatches = findQuoteMatches(paragraphText).filter(
-    match =>
-      hasDialoguePunctuation(match.text) &&
-      !isSoundEffectQuote(match.text) &&
-      (!isQuoteReferenceMatch(paragraphText, match) || hasAnonymousPersonLeadingAttribution(paragraphText, match)),
-  );
-  const quoteIndexFromId = getQuoteIndexFromSegmentId(segment.id);
-  const normalizedSegmentText = normalizeMapAnchorText(segment.text);
+  const quote = source.segmentQuotes.get(segment);
+  const quoteMatches = quote?.matches ?? getSpeechQuotes(paragraphText, source);
   const targetQuoteIndex =
-    quoteIndexFromId ?? quoteMatches.findIndex(match => normalizeMapAnchorText(match.text) === normalizedSegmentText);
+    quote?.index ??
+    quoteMatches.findIndex(match => normalizeMapAnchorText(match.text) === normalizeMapAnchorText(segment.text));
   if (targetQuoteIndex <= 0 || quoteMatches[targetQuoteIndex] === undefined) {
     return null;
   }
 
-  const sourceParagraphNumber = getSourceParagraphNumber(segment.sourceIndex);
-  const candidates = dialogueMap
-    .map((entry, entryIndex) => ({ entry, entryIndex }))
-    .filter(
-      ({ entry, entryIndex }) =>
-        usedEntries.has(entryIndex) &&
-        entry.kind === 'speech' &&
-        entry.speaker !== null &&
-        getDialogueMapParagraphNumber(entry) === sourceParagraphNumber,
-    )
-    .map(({ entry, entryIndex }) => {
-      const normalizedAnchor = normalizeMapAnchorText(entry.anchor);
+  const candidates = bucket
+    .filter(({ entry, entryIndex }) => usedEntries.has(entryIndex) && entry.kind === 'speech' && entry.speaker !== null)
+    .map(({ entry, entryIndex, anchor: normalizedAnchor }) => {
       const anchorQuoteIndex = quoteMatches.findIndex(match =>
         normalizeMapAnchorText(match.text).includes(normalizedAnchor),
       );
@@ -2707,13 +2365,13 @@ function findForwardSpeechContinuationMapEntry(
         return null;
       }
 
-      const mappedSpeakerRange = findSpeakerRange(bridgeText, mappedSpeaker);
-      const conflictingBridgeSpeaker = createSpeakerCandidates(source).find(speaker => {
+      const mappedSpeakerRange = findSpeakerRange(bridgeText, mappedSpeaker, source);
+      const conflictingBridgeSpeaker = source.names.all.find(speaker => {
         if (isSameSpeakerName(speaker, mappedSpeaker)) {
           return false;
         }
 
-        const candidateRange = findSpeakerRange(bridgeText, speaker);
+        const candidateRange = findSpeakerRange(bridgeText, speaker, source);
         if (candidateRange === null) {
           return false;
         }
@@ -2744,36 +2402,27 @@ function findForwardSpeechContinuationMapEntry(
     return null;
   }
 
-  return {
-    entry: bestMatch.entry,
-    entryIndex: bestMatch.entryIndex,
-    consumedEntryIndexes: [],
-  };
+  return { entry: bestMatch.entry };
 }
 
 function findDialogueMapEntryForSegment(
   segment: DialogueSegment,
-  dialogueMap: DialogueMapEntry[],
+  bucket: IndexedEntry[],
   usedEntries: Set<number>,
   paragraphs: string[],
-  source: DialogueSource,
+  source: ParserSource,
 ): DialogueMapEntryMatch | null {
   const normalizedSegmentText = normalizeMapAnchorText(segment.text);
   const paragraphText = paragraphs[segment.sourceIndex] ?? segment.text;
-  const sourceParagraphNumber = getSourceParagraphNumber(segment.sourceIndex);
-  const paragraphEntryMatches = dialogueMap
-    .map((entry, entryIndex) => ({ entry, entryIndex }))
-    .filter(match => getDialogueMapParagraphNumber(match.entry) === sourceParagraphNumber);
-  const availableParagraphEntryMatches = paragraphEntryMatches.filter(match => !usedEntries.has(match.entryIndex));
+  const availableParagraphEntryMatches = bucket.filter(match => !usedEntries.has(match.entryIndex));
 
   if (normalizedSegmentText.length > 0) {
     const paragraphAnchorMatches = availableParagraphEntryMatches
-      .map(({ entry, entryIndex }) => {
-        if (!isDialogueMapEntryCompatibleWithSegment(segment, entry, paragraphText)) {
+      .map(({ entry, entryIndex, anchor: normalizedAnchor }) => {
+        if (!isDialogueMapEntryCompatibleWithSegment(segment, entry, paragraphText, source)) {
           return null;
         }
 
-        const normalizedAnchor = normalizeMapAnchorText(entry.anchor);
         const anchorIndex = normalizedAnchor.length > 0 ? normalizedSegmentText.indexOf(normalizedAnchor) : -1;
         if (anchorIndex < 0) {
           return null;
@@ -2791,39 +2440,20 @@ function findDialogueMapEntryForSegment(
     if (paragraphAnchorMatches.length > 0) {
       paragraphAnchorMatches.sort((left, right) => compareDialogueMapCandidatePriority(left.priority, right.priority));
       const bestMatch = paragraphAnchorMatches[0];
-      return {
-        entry: bestMatch.entry,
-        entryIndex: bestMatch.entryIndex,
-        consumedEntryIndexes: [bestMatch.entryIndex],
-      };
-    }
-
-    if (availableParagraphEntryMatches.length === 1) {
-      const match = availableParagraphEntryMatches[0];
-      if (canUseParagraphDefaultMap(segment, match.entry, paragraphText)) {
-        return {
-          entry: match.entry,
-          entryIndex: match.entryIndex,
-          consumedEntryIndexes: [],
-        };
-      }
+      return { entry: bestMatch.entry, consumedIndex: bestMatch.entryIndex };
     }
   }
 
   if (availableParagraphEntryMatches.length === 1) {
     const match = availableParagraphEntryMatches[0];
-    if (canUseParagraphDefaultMap(segment, match.entry, paragraphText)) {
-      return {
-        entry: match.entry,
-        entryIndex: match.entryIndex,
-        consumedEntryIndexes: [],
-      };
+    if (canUseParagraphDefaultMap(segment, match.entry, paragraphText, source)) {
+      return { entry: match.entry };
     }
   }
 
   const forwardSpeechContinuationMatch = findForwardSpeechContinuationMapEntry(
     segment,
-    dialogueMap,
+    bucket,
     usedEntries,
     paragraphs,
     source,
@@ -2832,12 +2462,7 @@ function findDialogueMapEntryForSegment(
     return forwardSpeechContinuationMatch;
   }
 
-  const anonymousParagraphMatch = findAnonymousSpeechMapEntryForSourceParagraph(
-    segment,
-    dialogueMap,
-    paragraphs,
-    source,
-  );
+  const anonymousParagraphMatch = findAnonymousSpeechMapEntryForSourceParagraph(segment, bucket, paragraphs, source);
   if (anonymousParagraphMatch !== null) {
     return anonymousParagraphMatch;
   }
@@ -2862,36 +2487,22 @@ function isDirectSpeechMapSegment(segment: DialogueSegment) {
   );
 }
 
-function applyDialogueMapToSegments(segments: DialogueSegment[], source: DialogueSource, paragraphs: string[]) {
-  const dialogueMap = source.dialogueMap ?? [];
-  if (!hasDialogueMapEntries(source)) {
-    return segments.map(segment => ({
-      ...segment,
-      focusSpeaker: segment.focusSpeaker ?? null,
-      speakerSource: segment.speakerSource ?? 'fallback',
-      mapAnchor: segment.mapAnchor ?? null,
-      mapKind: segment.mapKind ?? null,
-    }));
-  }
+function applyDialogueMapToSegments(
+  segments: DialogueSegment[],
+  index: number,
+  source: ParserSource,
+  paragraphs: string[],
+) {
+  const bucket = source.entriesByParagraph.get(index + 1);
+  if (!bucket) return segments;
 
   const usedEntries = new Set<number>();
   return segments.map(segment => {
     if (segment.presentation === 'cameo') return segment;
-    const mapMatch = findDialogueMapEntryForSegment(segment, dialogueMap, usedEntries, paragraphs, source);
-    if (mapMatch === null) {
-      return {
-        ...segment,
-        focusSpeaker: segment.focusSpeaker ?? null,
-        speakerSource: segment.speakerSource ?? 'fallback',
-        mapAnchor: segment.mapAnchor ?? null,
-        mapKind: segment.mapKind ?? null,
-      };
-    }
+    const mapMatch = findDialogueMapEntryForSegment(segment, bucket, usedEntries, paragraphs, source);
+    if (mapMatch === null) return segment;
 
-    mapMatch.consumedEntryIndexes.forEach(entryIndex => usedEntries.add(entryIndex));
-    if (!isParagraphDialogueMapEntry(mapMatch.entry)) {
-      usedEntries.add(mapMatch.entryIndex);
-    }
+    if (mapMatch.consumedIndex !== undefined) usedEntries.add(mapMatch.consumedIndex);
 
     const mapEntry = mapMatch.entry;
     const speaker = resolveMapDisplaySpeaker(mapEntry.speaker, source);
@@ -2902,126 +2513,561 @@ function applyDialogueMapToSegments(segments: DialogueSegment[], source: Dialogu
     const mappedFocusSpeaker =
       role.kind === 'narration' ? (focusSpeaker ?? resolveMapKnownSpeaker(mapEntry.speaker, source)) : focusSpeaker;
 
-    return withEmotion(
-      {
-        ...segment,
-        kind: role.kind,
-        side: role.side,
-        speaker: mappedSpeaker,
-        focusSpeaker: mappedFocusSpeaker,
-        speakerSource: 'map',
-        mapAnchor: mapEntry.anchor,
-        mapKind: mapEntry.kind,
-      },
-      segment.text,
-    );
+    return withEmotion({
+      ...segment,
+      kind: role.kind,
+      side: role.side,
+      speaker: mappedSpeaker,
+      focusSpeaker: mappedFocusSpeaker,
+      speakerSource: 'map',
+      mapAnchor: mapEntry.anchor,
+      mapKind: mapEntry.kind,
+    }, mapEntry.kind === 'speech' && mappedSpeaker ? mapEntry.mood : undefined);
   });
 }
 
-export function splitDialogueSource(source: DialogueSource): DialogueSplitResult {
-  const cameoSource = maskTucaoBlocks(source.content);
-  const taggedContent = normalizeText(cameoSource.content);
-  const rgbParagraphs = taggedContent
-    .split(/\n(?:[ \t]*\n)+/)
-    .map(paragraph => paragraph.trim())
-    .filter(paragraph => paragraph.length > 0)
-    .map(parseRgbText);
-  const paragraphs = rgbParagraphs.map(paragraph => paragraph.text);
-  const content = stripRgbTags(taggedContent);
-  const declaredDialogueMap = source.dialogueMap ?? [];
-  const validatedDialogueMap = calibrateDialogueMapEntriesForSource(declaredDialogueMap, content);
-  const hasMappedSpeech = validatedDialogueMap.some(entry => entry.kind === 'speech');
-  const mapSource =
-    declaredDialogueMap.length === 0
-      ? source
-      : {
-          ...source,
-          dialogueMap: validatedDialogueMap,
-          ...(hasMappedSpeech ? { speakerInferenceMode: 'conservative' as const } : {}),
-        };
-  const conservativeSpeakerInference = shouldUseConservativeSpeakerInference(mapSource);
-  const segments: DialogueSegment[] = [];
-  let recentContextSpeaker: string | null = null;
-  let recentContextSpeakerDistance = Number.POSITIVE_INFINITY;
+type RgbParagraph = ReturnType<typeof parseRgbText>;
 
-  paragraphs.forEach((paragraph, paragraphIndex) => {
-    const cameoText = cameoSource.blocks.get(paragraph);
-    if (cameoText !== undefined) {
-      if (cameoText.length > 0)
-        segments.push(
+function isChatSpokenSegment(part: DialogueSegment) {
+  return part.kind !== 'narration' && !/(?:-prequote(?:-action)?-|-tail-)/.test(part.id);
+}
+
+function buildChatParagraphs(
+  original: RgbParagraph,
+  segments: DialogueSegment[],
+  source: ParserSource,
+): DialogueSegment[] {
+  const group = segments.filter(segment => !isDisplayNoiseSegment(segment));
+  const first = group[0];
+  if (!first) return [];
+  if (first.presentation === 'cameo') return [{ ...first, id: `chat-${first.sourceIndex}-0` }];
+
+  const spokenCount = group.reduce((count, part) => count + (isChatSpokenSegment(part) ? 1 : 0), 0);
+  if (spokenCount === 0) {
+    return [{ ...first, ...original, id: `chat-${first.sourceIndex}-0`, kind: 'narration', side: 'center', speaker: null }];
+  }
+  if (group.length === 1 && spokenCount === 1) {
+    return [{ ...first, ...original, id: `chat-${first.sourceIndex}-0` }];
+  }
+
+  // 同自然段内同时出现旁白与台词（或多位说话人台词）时，拆分为独立的旁白条与角色台词气泡。
+  const rows: DialogueSegment[] = [];
+  let cursor = 0;
+  let pendingNarration: DialogueSegment | null = null;
+  let pendingNarrationParts: string[] = [];
+
+  const flushPendingNarration = () => {
+    if (!pendingNarration || pendingNarrationParts.length === 0) {
+      pendingNarration = null;
+      pendingNarrationParts = [];
+      return;
+    }
+    const mergedText = pendingNarrationParts.join('').trim();
+    if (mergedText.length > 0) {
+      let rgbSpans = pendingNarration.rgbSpans;
+      if (original.rgbSpans.length > 0) {
+        const projection = projectRgbSpans(original.text, original.rgbSpans, mergedText, cursor);
+        cursor = projection.end;
+        rgbSpans = projection.rgbSpans.length > 0 ? projection.rgbSpans : undefined;
+      }
+      rows.push({
+        ...pendingNarration,
+        id: `chat-${first.sourceIndex}-${rows.length}`,
+        kind: 'narration',
+        side: 'center',
+        speaker: null,
+        text: mergedText,
+        rgbSpans,
+      });
+    }
+    pendingNarration = null;
+    pendingNarrationParts = [];
+  };
+
+  for (const part of group) {
+    const partText = part.text.trim();
+    if (!partText) continue;
+    if (!isChatSpokenSegment(part)) {
+      pendingNarration ??= part;
+      pendingNarrationParts.push(partText);
+      continue;
+    }
+    flushPendingNarration();
+    let rgbSpans = part.rgbSpans;
+    if (original.rgbSpans.length > 0) {
+      const projection = projectRgbSpans(original.text, original.rgbSpans, partText, cursor);
+      cursor = projection.end;
+      rgbSpans = projection.rgbSpans.length > 0 ? projection.rgbSpans : undefined;
+    }
+    rows.push({
+      ...part,
+      id: `chat-${first.sourceIndex}-${rows.length}`,
+      text: partText,
+      rgbSpans,
+    });
+  }
+  flushPendingNarration();
+
+  return rows.length > 0
+    ? rows
+    : [{ ...first, ...original, id: `chat-${first.sourceIndex}-0`, kind: 'narration', side: 'center', speaker: null }];
+}
+
+function createParserSource(
+  input: DialogueSource,
+  map: DialogueMapEntry[],
+  names = createSpeakerCandidates(input),
+): ParserSource {
+  const source: ParserSource = {
+    ...input,
+    dialogueMap: map,
+    speakerInferenceMode: map.some(entry => entry.kind === 'speech') ? 'conservative' : input.speakerInferenceMode,
+    names,
+    resolvedNames: new Map(),
+    lookups: new Map(),
+    quotes: new Map(),
+    speechQuotes: new Map(),
+    segmentQuotes: new WeakMap(),
+    entriesByParagraph: new Map(),
+    chatSpeakers: new Map(),
+  };
+  map.forEach((entry, entryIndex) => {
+    const number = getDialogueMapParagraphNumber(entry) ?? 0;
+    const indexed = { entry, entryIndex, anchor: normalizeMapAnchorText(entry.anchor) };
+    const bucket = source.entriesByParagraph.get(number);
+    if (bucket) bucket.push(indexed);
+    else source.entriesByParagraph.set(number, [indexed]);
+    if (number && entry.kind === 'speech' && entry.speaker) {
+      const name = resolveMapDisplaySpeaker(entry.speaker, source) ?? entry.speaker;
+      const speakers = source.chatSpeakers.get(number);
+      if (speakers) speakers.add(name);
+      else source.chatSpeakers.set(number, new Set([name]));
+    }
+  });
+  return source;
+}
+
+interface ParagraphState {
+  recentSpeaker: string | null;
+  recentDistance: number;
+  previousSpeaker: string | null;
+  previousIndex: number | null;
+  previousMapped: boolean;
+  lastClean: DialogueSegment | null;
+  voice: DialogueSegment | null;
+  group: DialogueSegment[];
+  groupLength: number;
+  groupFocus: string | null;
+}
+
+function initialState(): ParagraphState {
+  return {
+    recentSpeaker: null,
+    recentDistance: Infinity,
+    previousSpeaker: null,
+    previousIndex: null,
+    previousMapped: false,
+    lastClean: null,
+    voice: null,
+    group: [],
+    groupLength: 0,
+    groupFocus: null,
+  };
+}
+
+function flushNarration(out: DialogueSegment[], state: ParagraphState) {
+  if (!state.group.length) return;
+  out.push(mergeNarrationGroup(state.group, state.groupFocus));
+  state.group = [];
+  state.groupLength = 0;
+  state.groupFocus = null;
+}
+
+function appendNarration(
+  out: DialogueSegment[],
+  state: ParagraphState,
+  segment: DialogueSegment,
+  source: ParserSource,
+) {
+  if (!isMergeableShortNarration(segment, source)) {
+    flushNarration(out, state);
+    out.push(segment);
+    return;
+  }
+  const length = getCompactTextLength(segment.text);
+  const focus = segment.focusSpeaker ?? null;
+  if (
+    state.groupLength + length > DISPLAY_NARRATION_GROUP_MAX_CHARS ||
+    (focus !== null && state.groupFocus !== null && focus !== state.groupFocus)
+  )
+    flushNarration(out, state);
+  state.group = [...state.group, segment];
+  state.groupLength += length;
+  state.groupFocus ??= focus;
+  if (state.group.length === DISPLAY_NARRATION_GROUP_MAX_SEGMENTS) flushNarration(out, state);
+}
+
+function appendDisplaySegments(
+  out: DialogueSegment[],
+  state: ParagraphState,
+  segments: DialogueSegment[],
+  rgb: RgbParagraph,
+  source: ParserSource,
+) {
+  let cursor = 0;
+  for (let segment of segments) {
+    if (
+      isDisplayNoiseSegment(segment) ||
+      (state.lastClean && canMergeTrailingAttributionIntoSpeech(state.lastClean, segment, source))
+    )
+      continue;
+    state.lastClean = segment;
+    if (segment.presentation !== 'cameo' && rgb.rgbSpans.length) {
+      const projection = projectRgbSpans(rgb.text, rgb.rgbSpans, segment.text, cursor);
+      cursor = projection.end;
+      if (projection.rgbSpans.length) segment = { ...segment, rgbSpans: projection.rgbSpans };
+    }
+    if (state.voice && canMergeVoiceContinuedSpeech(state.voice, segment, source)) {
+      state.voice = mergeVoiceContinuation(state.voice, segment);
+    } else {
+      if (state.voice) appendNarration(out, state, state.voice, source);
+      state.voice = segment;
+    }
+  }
+}
+
+function finishDisplay(out: DialogueSegment[], state: ParagraphState, source: ParserSource) {
+  if (state.voice) appendNarration(out, state, state.voice, source);
+  flushNarration(out, state);
+}
+
+function firstPass(
+  paragraphs: string[],
+  index: number,
+  cameo: string | undefined,
+  source: ParserSource,
+  state: ParagraphState,
+) {
+  if (cameo !== undefined) {
+    return cameo
+      ? [
           withEmotion({
-            id: `segment-${paragraphIndex}-tucao`,
+            id: `segment-${index}-tucao`,
             kind: 'npc',
             side: 'center',
             speaker: TUCAO_SPEAKER,
             focusSpeaker: null,
             speakerSource: 'tucao',
             presentation: 'cameo',
-            ...parseRgbText(cameoText),
-            sourceIndex: paragraphIndex,
+            ...parseRgbText(cameo),
+            sourceIndex: index,
+            ...(hasDialogueMapEntries(source) ? {} : { mapAnchor: null, mapKind: null }),
           }),
-        );
-      return;
-    }
-    const paragraphHasDialogueMap = hasDialogueMapForSourceParagraph(mapSource, paragraphIndex);
-    const carriedSpeaker =
-      !conservativeSpeakerInference &&
-      !paragraphHasDialogueMap &&
-      recentContextSpeakerDistance <= SPEAKER_CARRY_MAX_PARAGRAPHS
-        ? recentContextSpeaker
-        : null;
-    const paragraphSegments =
-      createWholeParagraphMapSpeechSegment(paragraph, paragraphIndex, mapSource) ??
-      splitParagraph(
-        paragraph,
-        paragraphIndex,
-        mapSource,
-        paragraphs.slice(paragraphIndex + 1, paragraphIndex + 1 + QUOTE_ATTRIBUTION_LOOKAHEAD_PARAGRAPHS),
-        carriedSpeaker,
-        conservativeSpeakerInference || paragraphHasDialogueMap,
-      );
-    const explicitSpeaker = findLastStableExplicitSpeaker(paragraphSegments, mapSource);
-    const paragraphActor = inferParagraphActorSpeaker(paragraph, mapSource, carriedSpeaker);
-
-    segments.push(...paragraphSegments);
-
-    const contextSpeaker =
-      explicitSpeaker ??
-      (paragraphActor !== null && isStableContextSpeaker(paragraphActor, mapSource) ? paragraphActor : null);
-
-    if (contextSpeaker !== null) {
-      recentContextSpeaker = contextSpeaker;
-      recentContextSpeakerDistance = 0;
-      return;
-    }
-
-    recentContextSpeakerDistance += 1;
-  });
-
-  const mappedSegments = applyDialogueMapToSegments(segments, mapSource, paragraphs);
-  const resolvedSegments = resolveSegmentsWithEvidence(mappedSegments, paragraphs, mapSource);
-  const attributionCleanedSegments = removeTrailingAttributionDisplaySegments(resolvedSegments, mapSource);
-  const rgbCursors = new Map<number, number>();
-  const coloredSegments = attributionCleanedSegments.map(segment => {
-    if (segment.presentation === 'cameo') return segment;
-    const paragraph = rgbParagraphs[segment.sourceIndex];
-    if (!paragraph?.rgbSpans.length) return segment;
-    const projection = projectRgbSpans(
-      paragraph.text,
-      paragraph.rgbSpans,
-      segment.text,
-      rgbCursors.get(segment.sourceIndex) ?? 0,
+        ]
+      : [];
+  }
+  const paragraph = paragraphs[index];
+  const conservative = shouldUseConservativeSpeakerInference(source);
+  const mapped = hasDialogueMapForSourceParagraph(source, index);
+  const carried =
+    !conservative && !mapped && state.recentDistance <= SPEAKER_CARRY_MAX_PARAGRAPHS ? state.recentSpeaker : null;
+  const segments =
+    createWholeParagraphMapSpeechSegment(paragraph, index, source) ??
+    splitParagraph(
+      paragraph,
+      index,
+      source,
+      paragraphs.slice(index + 1, index + 1 + QUOTE_ATTRIBUTION_LOOKAHEAD_PARAGRAPHS),
+      carried,
+      conservative || mapped,
     );
-    rgbCursors.set(segment.sourceIndex, projection.end);
-    return projection.rgbSpans.length ? { ...segment, rgbSpans: projection.rgbSpans } : segment;
-  });
-  const voiceContinuedSegments = mergeVoiceContinuedSpeechSegments(coloredSegments);
-  const displaySegments = mergeShortNarrationSegments(voiceContinuedSegments);
+  if (conservative) return segments;
+  let recent = findLastStableExplicitSpeaker(segments, source);
+  if (recent === null) {
+    const actor = inferParagraphActorSpeaker(paragraph, source, carried);
+    if (actor !== null && isStableContextSpeaker(actor, source)) recent = actor;
+  }
+  if (recent !== null) {
+    state.recentSpeaker = recent;
+    state.recentDistance = 0;
+  } else state.recentDistance++;
+  return segments;
+}
 
+function readParagraph(tagged: string): RgbParagraph {
+  return tagged.includes('<') ? parseRgbText(tagged) : { text: tagged, rgbSpans: [] };
+}
+
+function prepareContent(raw: string) {
+  const cameo = maskTucaoBlocks(raw);
+  const tagged = raw.includes('<')
+    ? normalizeText(cameo.content)
+    : raw
+        .replace(/\r\n/g, '\n')
+        .replace(/\u00a0/g, ' ')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+  const visible = stripRgbTags(tagged);
   return {
-    segments: displaySegments,
+    tagged: tagged
+      .split(/\n(?:[ \t]*\n)+/)
+      .map(text => text.trim())
+      .filter(Boolean),
+    cameos: cameo.blocks,
+    visible,
+    hash: hashContent(cameo.blocks.size ? raw : visible),
+  };
+}
+
+function parseParagraphAt(
+  index: number,
+  paragraphs: string[],
+  rgb: RgbParagraph,
+  cameo: string | undefined,
+  source: ParserSource,
+  state: ParagraphState,
+  evidence: ParagraphEvidence[],
+  out: DialogueSegment[],
+  chat: DialogueSegment[],
+) {
+  const original = firstPass(paragraphs, index, cameo, source, state);
+  const mapped = applyDialogueMapToSegments(original, index, source, paragraphs);
+  const resolved = resolveSegmentsWithEvidence(mapped, paragraphs, evidence, source, state);
+  appendDisplaySegments(out, state, resolved, rgb, source);
+  const rows = buildChatParagraphs(rgb, resolved, source);
+  if (rows.length > 0) chat.push(...rows);
+}
+
+function result(
+  source: DialogueSource,
+  hash: number,
+  segments: DialogueSegment[],
+  chatParagraphs: DialogueSegment[],
+): DialogueSplitResult {
+  return {
+    segments,
+    chatParagraphs,
     sourceMessageId: source.messageId,
-    sourceContentHash: hashContent(cameoSource.blocks.size > 0 ? source.content : content),
+    sourceContentHash: 'bp-' + (hash >>> 0).toString(16),
     knownCharacters: source.knownCharacters,
+  };
+}
+
+export function splitDialogueSource(source: DialogueSource): DialogueSplitResult {
+  const content = prepareContent(source.content);
+  const parser = createParserSource(
+    source,
+    calibrateDialogueMapEntriesForSource(source.dialogueMap ?? [], content.visible),
+  );
+  const rgb = content.tagged.map(readParagraph);
+  const paragraphs = rgb.map(part => part.text);
+  const state = initialState();
+  const evidence: ParagraphEvidence[] = [];
+  const out: DialogueSegment[] = [];
+  const chat: DialogueSegment[] = [];
+  for (let i = 0; i < paragraphs.length; i++) {
+    parseParagraphAt(i, paragraphs, rgb[i], content.cameos.get(paragraphs[i]), parser, state, evidence, out, chat);
+  }
+  finishDisplay(out, state, parser);
+  return result(source, content.hash, out, chat);
+}
+
+type StreamInput = Omit<DialogueSource, 'content'> & { content?: string };
+type StreamUpdate = Partial<Omit<DialogueSource, 'id' | 'messageId' | 'content'>>;
+
+function sameNames(left: string[], right: string[]) {
+  return left.length === right.length && left.every((value, i) => value === right[i]);
+}
+
+function firstMapChange(before: DialogueMapEntry[], after: DialogueMapEntry[]) {
+  if (!before.length || !after.length) return before.length === after.length ? Infinity : 0;
+  let from = Infinity;
+  for (let i = 0; i < Math.max(before.length, after.length); i++) {
+    const a = before[i],
+      b = after[i];
+    if (
+      a &&
+      b &&
+      a.i === b.i &&
+      a.p === b.p &&
+      a.anchor === b.anchor &&
+      a.kind === b.kind &&
+      a.mood === b.mood &&
+      a.speaker === b.speaker &&
+      a.focus === b.focus
+    )
+      continue;
+    if (a) from = Math.min(from, (getDialogueMapParagraphNumber(a) ?? 1) - 1);
+    if (b) from = Math.min(from, (getDialogueMapParagraphNumber(b) ?? 1) - 1);
+  }
+  return from;
+}
+
+/**
+ * append 接收新增原文，replace 从指定 UTF-16 位置换掉余文，finish 返回当前完整快照。
+ * 可随更新传入新的角色表或映射。按正文发现角色时，可提供与整篇解析一致的取名函数。
+ */
+export function createIncrementalDialogueSplitter(
+  initial: StreamInput,
+  knownCharactersForContent?: (text: string) => string[],
+) {
+  let input: DialogueSource = { ...initial, content: '' };
+  let parser: ParserSource | undefined;
+  let names: string[] = [],
+    aliases: string[] = [];
+  let plain = true,
+    tailStart = 0,
+    sealed = 0;
+  let hash = 5381,
+    visibleHash = 5381,
+    started = false,
+    lineFeeds = 0;
+  let snapshot: DialogueSplitResult | undefined;
+
+  const tagged: string[] = [];
+  const paragraphs: string[] = [];
+  const rgb: RgbParagraph[] = [];
+  const cameos: (string | undefined)[] = [];
+  const out: DialogueSegment[] = [];
+  const chat: DialogueSegment[] = [];
+  const evidence: ParagraphEvidence[] = [];
+  const marks = [{ state: initialState(), out: 0, chat: 0 }];
+  const lookahead: boolean[] = [];
+
+  function updateParagraphs(from: number, next: string[], blocks?: Map<string, string>) {
+    let dirty = Infinity;
+    for (let j = 0; j < next.length; j++) {
+      const i = from + j;
+      const changed = tagged[i] !== next[j];
+      const part = changed ? readParagraph(next[j]) : rgb[i];
+      const cameo = blocks?.get(part.text);
+      if (changed || cameo !== cameos[i]) {
+        dirty = Math.min(dirty, i);
+        tagged[i] = next[j];
+        paragraphs[i] = part.text;
+        rgb[i] = part;
+        cameos[i] = cameo;
+      }
+    }
+    const length = from + next.length;
+    if (length < tagged.length) dirty = Math.min(dirty, length);
+    tagged.length = paragraphs.length = rgb.length = cameos.length = length;
+    return dirty;
+  }
+
+  function appendPlain(delta: string) {
+    for (let i = 0; i < delta.length; i++) {
+      const code = delta.charCodeAt(i);
+      const space = /\s/.test(delta[i]);
+      if (!started && space) continue;
+      started = true;
+      lineFeeds = code === 10 ? lineFeeds + 1 : 0;
+      if (lineFeeds > 2) continue;
+      hash = updateHash(hash, code);
+      if (!space) visibleHash = hash;
+    }
+    const tail = input.content.slice(tailStart);
+    const next: string[] = [];
+    const from = sealed;
+    let start = 0;
+    for (const match of tail.matchAll(/\n(?:[ \t]*\n)+/g)) {
+      const paragraph = tail.slice(start, match.index).trim();
+      if (paragraph) next.push(paragraph);
+      start = match.index + match[0].length;
+    }
+    sealed += next.length;
+    tailStart += start;
+    const last = tail.slice(start).trim();
+    if (last) next.push(last);
+    return updateParagraphs(from, next);
+  }
+
+  function publish(delta: string, update?: StreamUpdate, replaceFrom?: number) {
+    const edit = replaceFrom !== undefined;
+    const content = (edit ? input.content.slice(0, replaceFrom) : input.content) + delta;
+    input = { ...input, ...update, content };
+    if (knownCharactersForContent && !update?.knownCharacters)
+      input.knownCharacters = knownCharactersForContent(content);
+    if (edit) {
+      plain = true;
+      tailStart = sealed = lineFeeds = 0;
+      hash = visibleHash = 5381;
+      started = false;
+    }
+    const added = edit ? content : delta;
+    plain = plain && !/[<\r\u00a0]/.test(added);
+    let dirty: number;
+    let visible: string;
+    if (plain) {
+      dirty = appendPlain(added);
+      visible = input.dialogueMap?.length ? content.replace(/\n{3,}/g, '\n\n').trim() : '';
+    } else {
+      const prepared = prepareContent(content);
+      dirty = updateParagraphs(0, prepared.tagged, prepared.cameos);
+      visible = prepared.visible;
+      visibleHash = prepared.hash;
+    }
+
+    // 一个后到的全名可以激活早先的单字简称。段界重复或全局偏移也可以撤销已生效的映射。
+    const rosterChanged =
+      !parser ||
+      !sameNames(names, input.knownCharacters) ||
+      !sameNames(aliases, input.userAliases) ||
+      parser.primaryUserName !== input.primaryUserName;
+    const map = calibrateDialogueMapEntriesForSource(input.dialogueMap ?? [], visible);
+    const mapFrom = firstMapChange(parser?.dialogueMap ?? [], map);
+    const mode = map.some(entry => entry.kind === 'speech') ? 'conservative' : input.speakerInferenceMode;
+    if (!parser || rosterChanged || mode !== parser.speakerInferenceMode || mapFrom < Infinity) {
+      if (rosterChanged || mode !== parser?.speakerInferenceMode) dirty = 0;
+      else dirty = Math.min(dirty, mapFrom);
+      if (rosterChanged) {
+        names = input.knownCharacters.slice();
+        aliases = input.userAliases.slice();
+      }
+      parser = createParserSource(
+        input,
+        map.map(entry => ({ ...entry })),
+        rosterChanged ? undefined : parser?.names,
+      );
+    } else {
+      parser.resolvedNames.clear();
+      parser.lookups.clear();
+      parser.quotes.clear();
+      parser.speechQuotes.clear();
+      parser.segmentQuotes = new WeakMap();
+    }
+    if (dirty < Infinity) {
+      dirty = Math.min(dirty, paragraphs.length, marks.length - 1);
+      for (let i = Math.max(0, dirty - QUOTE_ATTRIBUTION_LOOKAHEAD_PARAGRAPHS); i < dirty; i++) {
+        if (lookahead[i]) {
+          dirty = i;
+          break;
+        }
+      }
+      const mark = marks[dirty];
+      const state = { ...mark.state };
+      out.length = mark.out;
+      chat.length = mark.chat;
+      evidence.length = Math.min(dirty, evidence.length);
+      marks.length = dirty + 1;
+      lookahead.length = dirty;
+      for (let i = dirty; i < paragraphs.length; i++) {
+        parseParagraphAt(i, paragraphs, rgb[i], cameos[i], parser, state, evidence, out, chat);
+        const firstQuote = findQuoteMatches(paragraphs[i], parser)[0];
+        lookahead.push(!!firstQuote && isStandaloneQuoteMatch(paragraphs[i], firstQuote));
+        marks.push({ state: { ...state }, out: out.length, chat: chat.length });
+      }
+    }
+    const display = out.slice();
+    finishDisplay(display, { ...marks[marks.length - 1].state }, parser);
+    snapshot = result(input, visibleHash, display, chat.slice());
+    return snapshot;
+  }
+
+  if (initial.content) publish(initial.content);
+  return {
+    append: (delta: string, update?: StreamUpdate) => publish(delta, update),
+    replace: (fromOffset: number, text: string, update?: StreamUpdate) => publish(text, update, fromOffset),
+    finish: () => snapshot ?? publish(''),
   };
 }

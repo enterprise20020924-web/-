@@ -1,0 +1,1087 @@
+.a39-veil.inspection {
+  padding: 0;
+  background: linear-gradient(126deg, #001148ba, #000842d9);
+  backdrop-filter: blur(5px);
+  --hero: #0052d9;
+  --foe: #ce2162;
+}
+.dossier {
+  position: relative;
+  width: min(88cqw, 146cqh);
+  height: min(86cqh, max(490px, 54cqw));
+  isolation: isolate;
+  --sheet: #effaff;
+  --track: #c3d6ec;
+  --night-ink: #000e40;
+  --ink: #031645;
+  --cyan: #25f3ff;
+  --stamp: var(--hero);
+  --tab-shadow: #10c9ff;
+  --text: clamp(13px, min(1.55cqw, 2.47cqh), 32px);
+  font-size: var(--text);
+  font-weight: 780;
+  color: var(--ink);
+  animation: open-spread 0.29s cubic-bezier(0.14, 0.8, 0.24, 1.12) both;
+  &[data-subject='enemy'] {
+    --stamp: var(--foe);
+  }
+}
+.folio {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+.star-chart {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  color: #c0ac86;
+  opacity: 0.61;
+}
+.measure-dial {
+  --sigil-cut: var(--night-ink);
+  --jewel: #ffe83e;
+  position: absolute;
+  top: 4.5%;
+  left: 4.3%;
+  z-index: 3;
+  width: 19.5%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  color: var(--cyan);
+  rotate: -10deg;
+  pointer-events: none;
+}
+.measure-dial .dial-rim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.measure-dial .dial-index {
+  transition: rotate 0.27s cubic-bezier(0.19, 0.74, 0.27, 1.23);
+}
+.arena39 .dossier .measure-dial .move-sigil {
+  position: relative;
+  color: white;
+  width: 52%;
+  height: 52%;
+  animation: sigil-flip 0.23s ease-out;
+}
+@keyframes sigil-flip {
+  from {
+    rotate: 23deg;
+    scale: 0.62;
+    opacity: 0.35;
+  }
+}
+.portrait-window {
+  position: absolute;
+  inset: 1% 61% 0 -1%;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 19% 0 0 6%;
+  touch-action: pan-y;
+  clip-path: ellipse(74% 58% at 24% 50%);
+  background: radial-gradient(ellipse at 3% 9%, #00e6ff 0 23%, #078aff 23.1% 48%, #0141f3 48.1% 81%, #004bc9 81.1%);
+}
+.dossier-dial {
+  position: absolute;
+  top: 2%;
+  left: -24%;
+  width: 136%;
+  height: auto;
+  color: #c3faff;
+  opacity: 0.88;
+}
+.dossier-take {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  --sign-accent: #00feff;
+  --sign-stroke: #052cbc;
+}
+.dossier-take.enemy {
+  --sign-stroke: #6a0752;
+  --sign-accent: #ff5287;
+}
+.dossier-image {
+  position: absolute;
+  inset: 0;
+}
+.dossier-image img {
+  position: absolute;
+  max-width: none;
+  width: auto;
+  left: 46%;
+  top: 40%;
+  filter: drop-shadow(-0.65em 0.18em #0734ba) drop-shadow(-0.16em 0 #96faff);
+  animation: face-in 0.28s cubic-bezier(0.1, 0.84, 0.26, 1.02) both;
+}
+.dossier-image svg {
+  width: 62%;
+  height: 64%;
+  color: white;
+  position: absolute;
+  top: 14%;
+  left: 17%;
+}
+.dossier-take::after {
+  content: '';
+  position: absolute;
+  inset: 53% 0 0;
+  background: linear-gradient(0deg, #000f6b, transparent);
+  z-index: 1;
+}
+.signature {
+  position: absolute;
+  z-index: 2;
+  left: 6%;
+  right: 5%;
+  bottom: 14%;
+  color: white;
+  transform: rotate(-8deg) skewX(-12deg);
+}
+.signature svg {
+  position: absolute;
+  width: 118%;
+  height: 3.9em;
+  left: -8%;
+  bottom: -0.12em;
+  z-index: -1;
+}
+.dossier .signature.long-name strong {
+  font-size: 1.68em;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.signature span {
+  display: block;
+  width: fit-content;
+  padding: 0.13em 0.86em 0.14em 0.47em;
+  line-height: 1;
+  color: #00124c;
+  font: italic 1000 1.42em/1 var(--a-num);
+  background: #ffef52;
+  clip-path: polygon(0 0, 100% 0, 86% 100%, 0 95%);
+}
+.signature strong {
+  display: block;
+  margin-top: 0.12em;
+  padding: 0 0.15em 0.18em;
+  font-size: 2.66em;
+  font-weight: 1000;
+  line-height: 1.15;
+  letter-spacing: -0.05em;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.15em #001447;
+  text-shadow: 0.08em 0.11em #0031dd;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dossier-close {
+  position: absolute;
+  right: -0.2em;
+  top: -0.1em;
+  width: max(44px, 3.5em);
+  aspect-ratio: 1;
+  z-index: 5;
+  transition: rotate 0.21s;
+}
+.dossier .dossier-close {
+  color: var(--cyan);
+}
+.dossier-close:hover {
+  rotate: 15deg;
+}
+.dossier-close svg {
+  width: 100%;
+  height: 100%;
+}
+.dossier .dossier-close:focus-visible,
+.dossier .folio-tabs button:focus-visible,
+.dossier .measure-grid button:focus-visible,
+.dossier .booth-note:focus-visible {
+  outline: none;
+}
+.dossier-close:focus-visible svg circle {
+  stroke: #fff06b;
+  stroke-width: 4px;
+}
+.dossier .dossier-close:focus-visible svg,
+.dossier .folio-tabs button:focus-visible .tab-ink,
+.dossier .booth-note:focus-visible .whisper {
+  filter: drop-shadow(0 0 3px #ffba1a) drop-shadow(0 1px 1px #061358);
+}
+.dossier .measure-grid button:focus-visible::after {
+  box-shadow: inset 0 -3px var(--stamp);
+}
+.dossier-body {
+  position: absolute;
+  inset: 8% 5.9% 8.8% 39%;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 0.91em;
+}
+.folio-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.42em;
+}
+.dossier .folio-tabs button {
+  position: relative;
+  display: flex;
+  gap: 0.54em;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.91em 0.25em 0.55em;
+  height: max(41px, 2.94em);
+  min-width: 29%;
+  --tab-fill: #0531a4;
+  --tab-shadow: #52d4ff;
+  color: #f6feff;
+  isolation: isolate;
+  font-weight: 1000;
+  transition: translate 0.15s;
+}
+.folio-tabs .tab-ink {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+.folio-tabs i {
+  display: block;
+  position: relative;
+  width: 2.26em;
+  height: 2.25em;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1px solid #fff;
+  background: #1e5e9b;
+}
+.folio-tabs i img {
+  position: absolute;
+  max-width: none;
+  width: auto;
+  top: 50%;
+  left: 50%;
+}
+.folio-tabs .duel-sign {
+  width: 1.7em;
+}
+.folio-tabs span {
+  transform: skew(-11deg) rotate(-3deg);
+  font-size: 1.18em;
+}
+.dossier .folio-tabs button[aria-pressed='true'] {
+  --tab-fill: #fff152;
+  --tab-shadow: #0075e5;
+  color: #001550;
+}
+.dossier .folio-tabs button:hover {
+  translate: 0 -0.14em;
+}
+.dossier-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--stamp) transparent;
+}
+.folio-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 97%;
+  align-content: space-between;
+  gap: 0.7em;
+  padding: 0.12em 0.75em 0.36em 0.08em;
+  transform-origin: left;
+  animation: folio-in 0.22s ease-out;
+}
+.vitals {
+  display: flex;
+  gap: 1.21em;
+}
+.vital-column {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 0.61em;
+}
+.vital {
+  --meter-color: #005cdd;
+}
+.vital.heat {
+  --meter-color: #e02970;
+}
+.vital > div {
+  display: flex;
+  gap: 0.49em;
+  align-items: center;
+}
+.vital > div svg {
+  width: 1.29em;
+  height: 1.29em;
+  color: var(--meter-color);
+}
+.vital output {
+  margin-left: auto;
+  font: italic 1000 1.6em/1 var(--a-num);
+  color: var(--meter-color);
+}
+.vital output small {
+  font-size: 0.62em;
+  color: var(--ink);
+  font-weight: 780;
+}
+.vital > svg {
+  margin-top: 0.29em;
+  width: 100%;
+  height: 0.81em;
+  color: var(--meter-color);
+}
+.judgement {
+  display: flex;
+  align-items: center;
+  gap: 0.54em;
+  font-size: 0.84em;
+}
+.judgement i {
+  width: 0.8em;
+  aspect-ratio: 1;
+  rotate: 45deg;
+  box-shadow: inset 0 0 0 1.6px var(--stamp);
+}
+.judgement .spent {
+  background: var(--foe);
+}
+.judgement b {
+  margin-left: auto;
+  font: italic 950 1.18em var(--a-num);
+}
+.measure-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.19em 1.15em;
+}
+.measure-grid > div {
+  display: flex;
+  align-items: center;
+  gap: 0.51em;
+  min-width: 0;
+  position: relative;
+  padding: 0.41em 0.38em;
+  border-bottom: 1px solid #4784c550;
+}
+.measure-grid dt {
+  display: flex;
+  align-items: center;
+  gap: 0.62em;
+  font-weight: 780;
+}
+.measure-grid button {
+  display: flex;
+  align-items: center;
+  gap: 0.52em;
+  white-space: nowrap;
+  color: inherit;
+}
+.measure-grid button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.measure-grid .is-read {
+  color: var(--stamp);
+  background: linear-gradient(95deg, #1fb8ff29, transparent);
+  border-color: var(--stamp);
+}
+.measure-grid .is-read::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10%;
+  height: 70%;
+  width: 3px;
+  background: currentColor;
+  transform: skew(-12deg);
+}
+.measure-grid .move-sigil {
+  color: var(--stamp);
+  --sigil-cut: var(--sheet);
+  width: 1.48em;
+  height: 1.48em;
+}
+.measure-grid dd {
+  margin-left: auto;
+  font: italic 1000 1.47em/1 var(--a-num);
+  letter-spacing: -0.025em;
+}
+.measure-grid dd small {
+  font-size: 0.65em;
+}
+.dossier .booth-note {
+  display: flex;
+  align-items: center;
+  position: relative;
+  isolation: isolate;
+  gap: 0.93em;
+  color: white;
+  min-height: 3.25em;
+  padding: 0 1.68em 0 0.3em;
+  text-align: left;
+}
+.booth-note .whisper {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+.booth-note i {
+  position: relative;
+  flex: none;
+  width: 3.48em;
+  height: 3.48em;
+  background: radial-gradient(ellipse at 55% 100%, #d6c0ff, #492bb6);
+  border-radius: 50%;
+  border: 2px solid var(--cyan);
+  box-shadow: 0 0.12em 0 #042ba3;
+  clip-path: ellipse(68% 83% at 50% 18%);
+}
+.booth-note i img {
+  position: absolute;
+  max-width: none;
+  width: 168%;
+  left: -31%;
+  top: -20%;
+  height: auto;
+}
+.booth-note i svg {
+  width: 80%;
+  margin: 10%;
+  --sigil-cut: var(--night-ink);
+}
+.booth-note span span {
+  display: block;
+  line-height: 1.32;
+  animation: folio-in 0.16s ease-out;
+}
+.booth-note b {
+  color: #ffe162;
+  font-size: 1.12em;
+}
+.booth-note .jump-duel {
+  width: 1.16em;
+  color: var(--cyan);
+  margin-left: auto;
+  transition: translate 0.14s;
+}
+.booth-note:hover .jump-duel {
+  translate: 0.36em 0;
+}
+.booth-note:hover i {
+  rotate: -7deg;
+}
+.effects-index {
+  display: grid;
+  gap: 0.4em;
+  overflow-wrap: anywhere;
+}
+.effects-index.empty {
+  color: var(--trace-note, #485e87);
+  font-size: 0.81em;
+}
+.effects-index > div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.64em;
+  font-size: 0.92em;
+}
+.effects-index b {
+  color: var(--stamp);
+  flex: none;
+  max-width: 38%;
+}
+.effects-index small {
+  color: var(--stamp);
+  white-space: nowrap;
+}
+.dossier.is-duel {
+  .portrait-window {
+    background: #012066;
+  }
+  .dossier-take.player {
+    inset: 0 0 48%;
+    clip-path: polygon(0 0, 100% 0, 100% 84%, 0 100%);
+    background: linear-gradient(165deg, #04bafe, #002599);
+  }
+  .dossier-take.enemy {
+    inset: 44% 0 0;
+    clip-path: polygon(0 16%, 100% 1%, 100% 100%, 0 100%);
+    background: linear-gradient(165deg, #d7296e, #3b0c76);
+  }
+  .dossier-take.enemy .dossier-image img {
+    animation-name: rival-in;
+  }
+  .duel-arc {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    color: var(--sign-accent);
+  }
+  .enemy .duel-arc {
+    transform: rotate(25deg);
+  }
+  .dossier-take img {
+    top: 47%;
+    left: 51%;
+  }
+  .dossier-take.enemy img {
+    left: 56%;
+  }
+  .signature {
+    font-size: 0.61em;
+    bottom: 14%;
+  }
+  .folio-page {
+    gap: 0.52em;
+  }
+  .vital > div {
+    font-size: 0.78em;
+    gap: 0.23em;
+  }
+  .vital output {
+    font-size: 1.4em;
+  }
+  .vital > svg {
+    height: 0.57em;
+    margin-top: 0.15em;
+  }
+  .vital-column {
+    gap: 0.46em;
+  }
+  .compare-key {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 0.55em;
+    align-items: center;
+  }
+  .compare-key b {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+    line-height: 1.14;
+    overflow: hidden;
+    color: var(--hero);
+    font-size: 1.11em;
+  }
+  .compare-key span {
+    font-size: 0.79em;
+  }
+  .compare-key b:last-child {
+    color: var(--foe);
+    text-align: right;
+  }
+  .measure-grid {
+    grid-template-columns: 1fr;
+  }
+  .measure-grid > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 0.29em;
+    padding: 0.28em 0.31em;
+    border: 0;
+  }
+  .measure-grid dt {
+    grid-row: 1;
+    grid-column: 2;
+    font-size: 0.9em;
+  }
+  .measure-grid .is-read {
+    background: linear-gradient(92deg, #1fb8ff23, #1fb8ff11, #fd7aa51e);
+    color: var(--ink);
+  }
+  .measure-grid .is-read dt {
+    color: var(--stamp);
+  }
+  .measure-grid .is-read::before {
+    display: none;
+  }
+  .measure-grid dd {
+    grid-row: 1;
+    font-size: 1.13em;
+    opacity: 0.8;
+  }
+  .measure-grid .player {
+    grid-column: 1;
+    margin-left: 0;
+  }
+  .measure-grid .enemy {
+    grid-column: 3;
+    text-align: right;
+  }
+  .measure-grid dd.leading {
+    opacity: 1;
+    color: var(--hero);
+  }
+  .measure-grid dd.leading::before {
+    content: '';
+    display: inline-block;
+    vertical-align: 0.15em;
+    width: 0.37em;
+    height: 0.37em;
+    rotate: 45deg;
+    background: currentColor;
+    margin-right: 0.44em;
+  }
+  .measure-grid .enemy.leading {
+    color: var(--foe);
+  }
+  .duel-track {
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: var(--foe);
+    opacity: 0.75;
+  }
+  .duel-track i {
+    display: block;
+    height: 100%;
+    background: var(--hero);
+    border-right: 2px solid var(--sheet);
+  }
+}
+[data-design='stellar'] .dossier {
+  --sheet: #101a30;
+  --ink: #fffbef;
+  --track: #445574;
+  --cyan: #ffe2a6;
+  --hero: #79ece1;
+  --foe: #ff9d8e;
+  --trace-note: #adbfdb;
+  background: radial-gradient(ellipse at 13% 40%, #234d73, #101a30 53%);
+  border-block: 1px solid #ddc285;
+  box-shadow: 0 1.7em 4em #0007;
+  border-radius: 0 3em 0 3em;
+  .folio {
+    display: none;
+  }
+  .portrait-window {
+    background: radial-gradient(ellipse, #415884, #101a30);
+    border-bottom-left-radius: 3em;
+  }
+  .dossier-image img {
+    filter: drop-shadow(1px 4px 12px #86caff69);
+  }
+  .dossier-dial {
+    color: var(--cyan);
+  }
+  .dossier-take::after {
+    background: linear-gradient(0deg, #0d172f, transparent);
+  }
+  .signature {
+    transform: none;
+    bottom: 12%;
+  }
+  .signature svg {
+    display: none;
+  }
+  .signature strong {
+    font-weight: 790;
+    font-size: 2.29em;
+    letter-spacing: 0.03em;
+    text-shadow: 0 2px 3px #03122b;
+    -webkit-text-stroke: 0;
+  }
+  .signature span {
+    background: none;
+    color: var(--cyan);
+    padding: 0;
+    clip-path: none;
+  }
+  .signature.long-name strong {
+    font-size: 1.58em;
+  }
+  .measure-dial {
+    --jewel: white;
+    --night-ink: #0f1937;
+  }
+  .vital {
+    --meter-color: #70e2d7;
+  }
+  .vital.heat {
+    --meter-color: #ff96a2;
+  }
+  .folio-tabs button {
+    padding: 0 0.64em 0.2em;
+    color: #e0e5f1;
+    --tab-fill: #23334b;
+    --tab-shadow: #395779;
+  }
+  .folio-tabs button[aria-pressed='true'] {
+    --tab-fill: #f3e7d0;
+    --tab-shadow: #c09957;
+    color: #101c35;
+  }
+  .folio-tabs span {
+    transform: none;
+    font-weight: 750;
+    font-size: 1em;
+  }
+  .booth-note {
+    --night-ink: #233455;
+    --tab-shadow: #ad8a44;
+  }
+  .booth-note i {
+    box-shadow: none;
+  }
+  .booth-note b {
+    color: #ffdb90;
+  }
+  &.is-duel .dossier-take.player {
+    background: linear-gradient(145deg, #1a7a8e, #182240);
+    --sign-accent: #89eadc88;
+  }
+  &.is-duel .dossier-take.enemy {
+    background: linear-gradient(145deg, #8e4446, #201338);
+    --sign-accent: #ffc6a27e;
+  }
+}
+@keyframes open-spread {
+  from {
+    opacity: 0;
+    translate: 3cqw 4cqh;
+    rotate: 4deg;
+  }
+}
+@keyframes face-in {
+  from {
+    opacity: 0.35;
+    translate: -6cqw 0;
+  }
+}
+@keyframes rival-in {
+  from {
+    opacity: 0.35;
+    translate: 6cqw 0;
+  }
+}
+@keyframes folio-in {
+  from {
+    opacity: 0.7;
+    scale: 0.96 1;
+  }
+}
+@container battle-viewport (min-width:1021px) and (min-height:620px) {
+  [data-scale='1.2'] .dossier {
+    width: min(94cqw, 155cqh);
+    height: min(92cqh, 58cqw);
+    font-size: calc(1.08 * var(--text));
+  }
+}
+@container battle-viewport (max-height:560px) and (orientation:landscape) {
+  .dossier {
+    width: min(94cqw, 161cqh);
+    height: 92cqh;
+    --text: clamp(12px, 2.63cqh, 15px);
+  }
+  .dossier-body {
+    inset: 7% 6% 8% 39%;
+    gap: 0.41em;
+  }
+  .folio-page {
+    gap: 0.38em;
+  }
+  .vital-column {
+    gap: 0.34em;
+  }
+  .dossier .folio-tabs button {
+    min-height: 32px;
+    height: 2.71em;
+  }
+}
+@container battle-viewport (max-aspect-ratio:6/5) {
+  .dossier {
+    width: 92cqw;
+  }
+  .signature {
+    font-size: 0.92em;
+  }
+  .dossier .folio-tabs button {
+    gap: 0.22em;
+    padding-inline: 0.57em;
+  }
+}
+@container battle-viewport (max-aspect-ratio:4/5) or ((max-width:680px) and (orientation:portrait)) {
+  .dossier {
+    width: min(94cqw, 600px);
+    height: min(93cqh, 170cqw, 928px);
+    --text: clamp(13px, min(4cqw, 2.23cqh), 20px);
+    background: var(--sheet);
+    border-radius: 38% 0 6% 0;
+  }
+  .dossier .folio {
+    display: none;
+  }
+  .dossier .portrait-window {
+    inset: 0 0 66%;
+    clip-path: ellipse(75% 85% at 45% 11%);
+    border-radius: 3em 0 0;
+  }
+  .dossier .dossier-image img {
+    left: 70%;
+    top: 42%;
+  }
+  .dossier:not(.is-duel) .dossier-image svg {
+    left: 49%;
+    top: 5%;
+    width: 45%;
+    height: 84%;
+  }
+  .dossier .measure-dial {
+    width: min(16%, 7.3cqh);
+    left: 7%;
+    top: 7%;
+  }
+  .dossier .dossier-dial {
+    top: -55%;
+    left: -8%;
+    width: 97%;
+  }
+  .inspection .dossier .signature {
+    left: 4%;
+    right: 48%;
+    bottom: 26%;
+    font-size: 0.81em;
+  }
+  .inspection .dossier .signature strong {
+    font-size: 2.12em;
+  }
+  .inspection .dossier .signature.long-name strong {
+    font-size: 1.39em;
+  }
+  .inspection .dossier .signature.long-name {
+    bottom: 21%;
+  }
+  .dossier .portrait-window:has(.long-name) .measure-dial {
+    width: min(13%, 6.2cqh);
+  }
+  .dossier .dossier-close {
+    right: 1%;
+    top: 0.4%;
+  }
+  .dossier-body {
+    inset: 30% 5% 3% 5%;
+    gap: 0.68em;
+  }
+  .folio-page {
+    gap: 0.56em;
+    padding-right: 0.18em;
+    min-height: 99%;
+  }
+  .dossier .folio-tabs {
+    justify-content: space-between;
+    gap: 0.26em;
+  }
+  .dossier .folio-tabs button {
+    flex: 1;
+    min-width: 0;
+    gap: 0.46em;
+  }
+  .dossier .folio-tabs i {
+    width: 1.88em;
+    height: 1.88em;
+  }
+  .measure-grid {
+    gap: 0.13em 0.86em;
+  }
+  .measure-grid dt,
+  .measure-grid button {
+    gap: 0.32em;
+  }
+  .measure-grid > div {
+    padding: 0.49em 0.16em 0.49em 0.32em;
+  }
+  .measure-grid dd {
+    font-size: 1.23em;
+  }
+  .dossier .booth-note {
+    gap: 0.64em;
+    font-size: 0.95em;
+    padding-right: 1em;
+  }
+  .booth-note span span {
+    font-size: 0.93em;
+    text-wrap: balance;
+  }
+  .booth-note .jump-duel {
+    width: 0.94em;
+    margin-right: 0.44em;
+  }
+  .dossier.is-duel .dossier-take.player {
+    inset: 0 47% 0 0;
+    clip-path: polygon(0 0, 100% 0, 81% 100%, 0 100%);
+  }
+  .dossier.is-duel .dossier-take.enemy {
+    inset: 0 0 0 44%;
+    clip-path: polygon(19% 0, 100% 0, 100% 100%, 0 100%);
+  }
+  .inspection .dossier.is-duel .signature {
+    left: 6%;
+    right: 14%;
+    bottom: 22%;
+    font-size: 0.56em;
+  }
+  .inspection .dossier.is-duel .enemy .signature {
+    left: 24%;
+    right: 6%;
+  }
+  .dossier.is-duel .dossier-take.enemy img {
+    left: 55%;
+  }
+  .dossier.is-duel .vitals {
+    gap: 0.75em;
+  }
+  .dossier.is-duel .vital > div {
+    font-size: max(11px, 0.81em);
+  }
+  .dossier.is-duel .judgement {
+    font-size: max(11px, 0.78em);
+  }
+  .dossier.is-duel .measure-grid > div {
+    padding: 0.33em 0;
+  }
+  .dossier.is-duel .vital output {
+    font-size: max(13px, 1.24em);
+  }
+  .dossier.is-duel .vital output small {
+    font-size: max(10px, 0.75em);
+  }
+  .dossier.is-duel .vital-column {
+    gap: 0.41em;
+  }
+}
+@container battle-viewport (max-width:340px) and (orientation:portrait) {
+  .dossier.is-duel .measure-grid > div {
+    padding-block: 0.26em;
+  }
+}
+@container battle-viewport (max-height:555px) and (orientation:portrait) {
+  .inspection .dossier {
+    --text: 13px;
+    height: 95cqh;
+  }
+  .dossier-body {
+    inset-block: 26.5% 2.7%;
+    gap: 0.36em;
+  }
+  .dossier .portrait-window {
+    bottom: 70%;
+  }
+  .dossier .folio-page {
+    gap: 0.35em;
+  }
+  .dossier .measure-grid > div {
+    padding-block: 0.33em;
+  }
+  .dossier.is-duel .measure-grid > div {
+    padding-block: 0.17em;
+  }
+  .dossier .vital-column {
+    gap: 0.31em;
+  }
+  .dossier .dossier-dial {
+    opacity: 0.42;
+  }
+  .dossier .measure-dial {
+    top: 6%;
+    width: min(13%, 6.8cqh);
+  }
+  .dossier .portrait-window:has(.long-name) .measure-dial {
+    display: none;
+  }
+}
+@container battle-viewport (max-height:455px) and (orientation:landscape) {
+  .dossier {
+    height: 95cqh;
+    width: min(97cqw, 172cqh);
+  }
+  .dossier-body {
+    gap: 0.38em;
+  }
+  .dossier .folio-tabs button {
+    height: 2.64em;
+    min-height: 31px;
+  }
+  .measure-grid > div {
+    padding: 0.28em;
+  }
+  .dossier.is-duel .measure-grid > div {
+    padding: 0.12em;
+  }
+  .dossier.is-duel .measure-grid {
+    gap: 0.11em;
+  }
+  .dossier.is-duel .vital-column {
+    gap: 0.21em;
+  }
+  .dossier.is-duel .vital > div {
+    font-size: 10.5px;
+  }
+  .dossier.is-duel .folio-page {
+    gap: 0.25em;
+  }
+  .dossier-close {
+    right: -0.05em;
+    top: 0.1em;
+  }
+}
+@container battle-viewport (max-height:351px) and (orientation:landscape) {
+  .dossier .measure-grid > div {
+    padding-block: 0.12em;
+  }
+  .dossier.is-duel .measure-grid > div {
+    padding-block: 0.04em;
+  }
+  .dossier .measure-grid .move-sigil {
+    width: 1.13em;
+    height: 1.13em;
+  }
+  .dossier .vital-column {
+    gap: 0.12em;
+  }
+  .dossier .vital > svg {
+    margin-top: 0.12em;
+    height: 0.6em;
+  }
+  .dossier .folio-page {
+    gap: 0.18em;
+  }
+  .dossier.is-duel .folio-page {
+    gap: 0.15em;
+  }
+  .dossier .booth-note {
+    font-size: 11px;
+  }
+}

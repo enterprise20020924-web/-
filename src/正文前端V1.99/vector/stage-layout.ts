@@ -8,26 +8,19 @@ export interface StageRect {
 export const STAGE_VIEWBOX = { width: 1600, height: 1000 };
 const LEFT_RAIL = { shoulder: 18, turnY: 303 };
 const MAP_EDGE_SLOPE = 26 / 31;
-const WIDE_MAP = { x: 530, y: 924, width: 540, height: 61 };
-const TALENT_VERTICAL_INSET = 10;
+const WIDE_MAP = { x: 560, y: 928, width: 480, height: 52 };
 
 // The SVG cutout and the HTML hit regions must derive from the same geometry.
 export const stageLayouts = {
   wide: {
     window: { x: 64, y: 78, width: 1472, height: 846 },
-    controls: { x: 1074, y: 29, width: 306, height: 48 },
+    controls: { x: 1058, y: 31, width: 356, height: 42 },
     battle: { x: 282, y: 29, width: 230, height: 42 },
     chest: { x: 16, y: 98, width: 64, height: 228 },
     trace: { x: 1547, y: 105, width: 41, height: 233 },
     clock: { x: 550, y: 10, width: 500, height: 72 },
     location: { x: 610, y: 88, width: 380, height: 51 },
     map: WIDE_MAP,
-    talent: {
-      x: 220 + TALENT_VERTICAL_INSET * MAP_EDGE_SLOPE,
-      y: WIDE_MAP.y + TALENT_VERTICAL_INSET,
-      width: WIDE_MAP.x - 220 + (WIDE_MAP.height - TALENT_VERTICAL_INSET * 2) * MAP_EDGE_SLOPE,
-      height: WIDE_MAP.height - TALENT_VERTICAL_INSET * 2,
-    },
   },
   compact: {
     window: { x: 60, y: 245, width: 1480, height: 560 },
@@ -119,14 +112,6 @@ export function stageMapDockPath({ x, y, width, height }: StageRect, inset = 0) 
   return `M${x + topInset} ${y + inset}H${x + width - topInset}L${x + width - bottomInset} ${y + height - inset}H${x + bottomInset}Z`;
 }
 
-export function stageTalentDockPath({ x, y, width, height }: StageRect, inset = 0) {
-  const cut = stageDockCut({ x, y, width, height });
-  const slope = cut / height;
-  const sideInset = inset * Math.hypot(1, slope);
-  // Both sides lean with the map's left edge; their outer geometry meets exactly.
-  return `M${x + sideInset + inset * slope} ${y + inset}H${x + width - cut - sideInset + inset * slope}L${x + width - sideInset - inset * slope} ${y + height - inset}H${x + cut + sideInset - inset * slope}Z`;
-}
-
 export function insetStageRect(rect: StageRect, horizontal: number, vertical = horizontal): StageRect {
   return {
     x: rect.x + horizontal,
@@ -140,6 +125,38 @@ export function bevelStageRect({ x, y, width, height }: StageRect, cut = 16) {
   const c = Math.min(cut, width / 3, height / 3);
   return `M${x + c} ${y}H${x + width - c}L${x + width} ${y + c}V${y + height - c}L${x + width - c} ${y + height}H${x + c}L${x} ${y + height - c}V${y + c}Z`;
 }
+
+function timePlatePath({ x, y, width, height }: StageRect) {
+  const cut = height / 3;
+  return `M${x + cut} ${y}H${x + width - cut}L${x + width} ${y + height / 2}L${x + width - cut} ${y + height}H${x + cut}L${x} ${y + height / 2}Z`;
+}
+
+function locationPlatePath({ x, y, width, height }: StageRect) {
+  const taper = height * 0.45;
+  const radius = 6;
+  const turn = (taper / height) * radius;
+  const right = x + width;
+  const bottom = y + height;
+  return `M${x + radius} ${y}H${right - radius}Q${right} ${y} ${right - turn} ${y + radius}L${right - taper + turn} ${bottom - radius}Q${right - taper} ${bottom} ${right - taper - radius} ${bottom}H${x + taper + radius}Q${x + taper} ${bottom} ${x + taper - turn} ${bottom - radius}L${x + turn} ${y + radius}Q${x} ${y} ${x + radius} ${y}Z`;
+}
+
+function buildStageFramePaths(mode: StageLayoutMode) {
+  const { clock, location } = stageLayouts[mode];
+  const windowPath = stageWindowPath(mode);
+  return {
+    window: windowPath,
+    outer: `M45 22H1555l39 39v904l-39 35H45L6 961V61Z ${windowPath}`,
+    inlay: `M50 32H1550l33 33v894l-32 30H50l-33-32V65Z ${windowPath}`,
+    windowInset: stageWindowPath(mode, -5),
+    location: locationPlatePath(location),
+    locationAccent: `M${location.x + location.height * 0.45 + 18} ${location.y + location.height - 2.5}H${location.x + location.width - location.height * 0.45 - 18}`,
+    time: timePlatePath(clock),
+    timeAccent: `M${clock.x + clock.height / 3 + 6} ${clock.y + 2.5}H${clock.x + clock.height / 3 + 42}`,
+  };
+}
+
+export const stageFramePaths = { wide: buildStageFramePaths('wide'), compact: buildStageFramePaths('compact') };
+export const wideMapSlotPath = stageMapDockPath(stageLayouts.wide.map, -2);
 
 export const stageLayoutCssVariables = Object.fromEntries(
   Object.entries(stageLayouts).flatMap(([mode, layout]) =>

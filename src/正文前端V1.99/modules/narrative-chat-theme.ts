@@ -65,3 +65,35 @@ export function useNarrativeChatTheme(targetWindow: Window | null = typeof windo
 
   return { isMidnightMode, toggleMidnightMode };
 }
+
+export function readNarrativeChatMidnightMode(
+  targetWindow: Window | null = typeof window === 'undefined' ? null : window,
+): boolean {
+  try {
+    return readNarrativeChatTheme(targetWindow?.localStorage ?? null);
+  } catch {
+    return false;
+  }
+}
+
+export function subscribeNarrativeChatTheme(
+  listener: (midnight: boolean) => void,
+  targetWindow: Window | null = typeof window === 'undefined' ? null : window,
+): () => void {
+  if (!targetWindow) return () => {};
+  const onEvent = (event: Event) => {
+    const value = (event as CustomEvent<unknown>).detail;
+    if (typeof value === 'boolean') listener(value);
+  };
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === NARRATIVE_CHAT_THEME_STORAGE_KEY || event.key === null) {
+      listener(normalizeNarrativeChatTheme(event.newValue));
+    }
+  };
+  targetWindow.addEventListener(THEME_CHANGE_EVENT, onEvent);
+  targetWindow.addEventListener('storage', onStorage);
+  return () => {
+    targetWindow.removeEventListener(THEME_CHANGE_EVENT, onEvent);
+    targetWindow.removeEventListener('storage', onStorage);
+  };
+}

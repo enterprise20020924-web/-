@@ -1,5 +1,6 @@
 import { runWithSuppressedMessageMutation } from '../engine/renderer-host';
 import { bindForkImageCache, getForkImagePreloader } from '../assets/image-preload-runtime';
+import { loadAmamiVector } from '../vector/amami-vector';
 import type { OpeningFrameElement } from './embedded-context';
 import { createOpeningBridge } from './opening-context';
 import { getOpeningDocument } from './opening-document';
@@ -87,6 +88,7 @@ export function renderOpeningMessage(messageId: number, mesText: HTMLElement, so
   };
   host.__bpOpeningContext = {
     bindImageCache: target => bindForkImageCache(target, slot.ownerDocument.defaultView!),
+    loadAmamiVector,
     imagePreloader: getForkImagePreloader(slot.ownerDocument.defaultView!),
     initialize: bridge.initialize,
     ready: (root, unmount) => {
@@ -100,11 +102,6 @@ export function renderOpeningMessage(messageId: number, mesText: HTMLElement, so
     failed,
   };
   states.set(messageId, state);
-  void getOpeningDocument()
-    .then(html => {
-      if (states.get(messageId) !== state || !slot.isConnected) return;
-      host.srcdoc = html;
-      runWithSuppressedMessageMutation(slot, () => slot.append(host));
-    })
-    .catch(failed);
+  host.srcdoc = getOpeningDocument();
+  runWithSuppressedMessageMutation(slot, () => slot.append(host));
 }

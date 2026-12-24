@@ -11,6 +11,8 @@ import {
 export const PLAYER_AVATAR_STORAGE_KEY = 'xuedou_player_avatar_url';
 export const ACTIVATED_CHEAT_CODES_STORAGE_KEY = 'xuedou_activated_cheat_codes';
 export const UNLOCKED_CG_STORAGE_KEY = 'xuedou_unlocked_cgs';
+export const LEGACY_CG_MIGRATED_STORAGE_KEY = 'xuedou_cg_legacy_migrated_v2';
+export const CHARACTER_CG_FALLBACK_STORAGE_KEY = 'xuedou_character_cg_unlocks_fallback_v1';
 export const SPECIAL_BATTLE_UNLOCK_STORAGE_KEY = 'xuedou_shop_special_battle_unlocked';
 export const PLAYER_AVATAR_UPDATED_EVENT = 'fatria-player-avatar-updated';
 
@@ -18,22 +20,34 @@ const LEGACY_PLAYER_AVATAR_KEYS = ['xuedou_profile_avatar_url', 'combat_player_c
 const LEGACY_UNLOCKED_CG_KEYS = ['unlocked_cgs'];
 const LEGACY_SPECIAL_BATTLE_UNLOCK_KEYS = ['shop_unlock_special_battle'];
 
+export type CGGenderKey = 'male' | 'female';
+export type CGResultKey = 'defeat' | 'victory';
+
 function getStorage(): Storage | null {
   try {
-    return window.localStorage;
+    return typeof window !== 'undefined' ? window.localStorage : null;
   } catch (error) {
     console.warn('[性斗学园] localStorage 不可用:', error);
     return null;
   }
 }
 
-export function getCurrentChatScope(): string {
+export function getResolvedChatScope(): string | null {
   try {
+    if (typeof window === 'undefined') {
+      return null;
+    }
     const globalAny = window as any;
-    return String(globalAny.SillyTavern?.getCurrentChatId?.() || 'global');
+    const chatId = globalAny.SillyTavern?.getCurrentChatId?.();
+    const normalized = typeof chatId === 'string' || typeof chatId === 'number' ? String(chatId).trim() : '';
+    return normalized.length > 0 ? normalized : null;
   } catch {
-    return 'global';
+    return null;
   }
+}
+
+export function getCurrentChatScope(): string {
+  return getResolvedChatScope() || 'global';
 }
 
 function scopedKey(baseKey: string): string {
@@ -217,34 +231,112 @@ function parseStoredStringSet(rawValue: string | null, label: string): Set<strin
   }
 }
 
+function listScopedUnlockedCGStorageKeys(storage: Storage): string[] {
+  const prefix = `${UNLOCKED_CG_STORAGE_KEY}:`;
+  const keys: string[] = [];
+  for (let i = 0; i < storage.length; i++) {
+    const key = storage.key(i);
+    if (key && key.startsWith(prefix)) {
+      keys.push(key);
+    }
+  }
+  return keys;
+}
+
+export function isLegacyCGStorageMigrated(): boolean {
+  const storage = getStorage();
+  if (!storage) return true;
+  return storage.getItem(LEGACY_CG_MIGRATED_STORAGE_KEY) === '1';
+}
+
 export function getUnlockedCGKeys(): Set<string> {
   const storage = getStorage();
-  if (!storage) return new Set();
+  if (!storage || storage.getItem(LEGACY_CG_MIGRATED_STORAGE_KEY) === '1') {
+    return new Set();
+  }
 
-  const primaryKey = scopedKey(UNLOCKED_CG_STORAGE_KEY);
-  const unlockedKeys = parseStoredStringSet(storage.getItem(primaryKey), 'CG解锁记录');
-
-  for (const legacyKey of LEGACY_UNLOCKED_CG_KEYS) {
-    const legacyKeys = parseStoredStringSet(storage.getItem(legacyKey), '旧CG解锁记录');
-    for (const key of legacyKeys) {
+  const unlockedKeys = new Set<string>();
+  const resolvedScope = getResolvedChatScope();
+  if (resolvedScope) {
+    const primaryKey = `${UNLOCKED_CG_STORAGE_KEY}:${resolvedScope}`;
+    for (const key of parseStoredStringSet(storage.getItem(primaryKey), 'CG解锁记录')) {
       unlockedKeys.add(key);
     }
   }
 
-  if (unlockedKeys.size > 0) {
-    storage.setItem(primaryKey, JSON.stringify([...unlockedKeys]));
+  for (const legacyKey of LEGACY_UNLOCKED_CG_KEYS) {
+    for (const key of parseStoredStringSet(storage.getItem(legacyKey), '旧CG解锁记录')) {
+      unlockedKeys.add(key);
+    }
   }
 
   return unlockedKeys;
 }
 
-export function saveUnlockedCGKeys(keys: Iterable<string>): void {
+export function markLegacyCGKeysMigratedAndCleanup(): void {
   const storage = getStorage();
   if (!storage) return;
-  storage.setItem(scopedKey(UNLOCKED_CG_STORAGE_KEY), JSON.stringify([...keys]));
+
+  for (const legacyKey of LEGACY_UNLOCKED_CG_KEYS) {
+    storage.removeItem(legacyKey);
+  }
+  for (const scoped of listScopedUnlockedCGStorageKeys(storage)) {
+    storage.removeItem(scoped);
+  }
+  storage.setItem(LEGACY_CG_MIGRATED_STORAGE_KEY, '1');
+}
+
+export function clearAllLocalCGUnlockStorage(): void {
+  const storage = getStorage();
+  if (!storage) return;
+
+  for (const legacyKey of LEGACY_UNLOCKED_CG_KEYS) {
+    storage.removeItem(legacyKey);
+  }
+  for (const scoped of listScopedUnlockedCGStorageKeys(storage)) {
+    storage.removeItem(scoped);
+  }
+  storage.removeItem(CHARACTER_CG_FALLBACK_STORAGE_KEY);
+  storage.setItem(LEGACY_CG_MIGRATED_STORAGE_KEY, '1');
+}
+
+export function readFallbackCharacterCGUnlockMap(): Record<string, string[]> {
+  const storage = getStorage();
+  if (!storage) return {};
+
+  const rawValue = storage.getItem(CHARACTER_CG_FALLBACK_STORAGE_KEY);
+  if (!rawValue) return {};
+
+  try {
+    const parsed = JSON.parse(rawValue);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return {};
+    }
+    return parsed as Record<string, string[]>;
+  } catch (error) {
+    console.warn('[性斗学园] 本地角色CG缓存解析失败，将忽略:', error);
+    return {};
+  }
+}
+
+export function saveFallbackCharacterCGUnlockMap(unlockMap: Record<string, string[]>): void {
+  const storage = getStorage();
+  if (!storage) return;
+  storage.setItem(CHARACTER_CG_FALLBACK_STORAGE_KEY, JSON.stringify(unlockMap));
+}
+
+export function saveUnlockedCGKeys(keys: Iterable<string>): void {
+  const storage = getStorage();
+  const resolvedScope = getResolvedChatScope();
+  if (!storage || !resolvedScope) return;
+  storage.setItem(`${UNLOCKED_CG_STORAGE_KEY}:${resolvedScope}`, JSON.stringify([...keys]));
 }
 
 export function unlockCGKey(cgKey: string): boolean {
+  const resolvedScope = getResolvedChatScope();
+  if (!resolvedScope) {
+    return false;
+  }
   const unlockedKeys = getUnlockedCGKeys();
   if (unlockedKeys.has(cgKey)) {
     return false;
@@ -257,6 +349,15 @@ export function unlockCGKey(cgKey: string): boolean {
 
 export function getCGImageKey(cgId: string, imageIndex: number): string {
   return `${cgId}-${imageIndex}`;
+}
+
+export function getCGSlotKey(
+  genderKey: CGGenderKey,
+  resultKey: CGResultKey,
+  cgId: string,
+  imageIndex: number,
+): string {
+  return `${genderKey}:${resultKey}:${cgId}-${imageIndex}`;
 }
 
 export function isSpecialBattleUnlocked(): boolean {

@@ -1,0 +1,193 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1672 941" width="1672" height="941" fill="none">
+  <defs>
+    <radialGradient id="amber">
+      <stop stop-color="#fffce3"/>
+      <stop offset=".18" stop-color="#ffc058" stop-opacity=".9"/>
+      <stop offset=".46" stop-color="#ff7a12" stop-opacity=".38"/>
+      <stop offset="1" stop-color="#e95508" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cyan">
+      <stop stop-color="#caffff"/>
+      <stop offset=".21" stop-color="#6be9ff" stop-opacity=".96"/>
+      <stop offset=".48" stop-color="#00d1ff" stop-opacity=".48"/>
+      <stop offset="1" stop-color="#1262ef" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glazing" x2="1" y2=".25">
+      <stop stop-color="#8ce9ff"/>
+      <stop offset=".17" stop-color="#00b2ff" stop-opacity=".12"/>
+      <stop offset=".62" stop-color="#1db7ff" stop-opacity=".7"/>
+      <stop offset="1" stop-color="#99faff" stop-opacity=".26"/>
+    </linearGradient>
+    <linearGradient id="shaft" x1="0" x2="0" y2="1">
+      <stop stop-color="#aaffff" stop-opacity="0"/>
+      <stop offset=".85" stop-color="#00d7ff" stop-opacity=".38"/>
+      <stop offset="1" stop-color="#ccffff" stop-opacity=".7"/>
+    </linearGradient>
+    <g id="lamp">
+      <ellipse rx="19" ry="15" fill="url(#amber)" opacity=".72"/>
+      <circle r="2.1" fill="#fffad6"/>
+      <path d="M0-7V7M-5 0H5" stroke="#ffffdf" stroke-width=".8"/>
+    </g>
+    <g id="beacon">
+      <circle r="28" fill="url(#cyan)"/>
+      <path d="M0-19 2-2 19 0 2 1 0 18-2 2-18 0-2-2Z" fill="white"/>
+    </g>
+    <g id="pier">
+      <path d="M0 0V20" stroke="#ffde8b" stroke-width="9"/>
+      <circle r="18" fill="url(#amber)"/>
+      <circle r="3.4" fill="#fffedc"/>
+      <ellipse cy="18" rx="20" ry="36" fill="url(#amber)" opacity=".4"/>
+    </g>
+    <g id="tower">
+      <path d="M0 0V98M15 0V100M29 0V100M44 0V98M61 0V100" stroke="#17beff" stroke-width="6" opacity=".34"/>
+      <path d="M15 12V30M15 47V80M0 0V18M0 39V52M0 80V91M29 0V47M29 60V86M44 18V39M44 60V90M61 5V36M61 48V68M61 79V102" stroke="#fff6bc" stroke-dasharray="6 4" stroke-width="5"/>
+      <path d="M-9 103H73M-4-4H68" stroke="#68edff" stroke-width="1.4"/>
+      <ellipse cx="30" cy="8" rx="58" ry="18" fill="url(#cyan)" opacity=".38"/>
+      <path d="M-6 1V90M72 0V90" stroke="#38aaff" stroke-width="1.5"/>
+      <path d="M2 110H26M32 110H52M57 110H68" stroke="#ffdc7a" stroke-width="8" opacity=".88"/>
+      <use href="#lamp" x="30" y="-8"/>
+      <use href="#lamp" x="30" y="126"/>
+    </g>
+    <g id="turret">
+      <path d="M0 0V56M22 0V52" stroke="#68d9ff" stroke-width="1.7"/>
+      <path d="M5 2V25M16 2V13M16 26V42M5 32V56" stroke="#ffe9ae" stroke-width="6" stroke-dasharray="7 3"/>
+      <ellipse cx="10" cy="54" rx="26" ry="15" fill="url(#amber)" opacity=".43"/>
+    </g>
+  </defs>
+  <g id="hill">
+    <path d="M486 115H517M542 115H575M609 162H622M635 161H649" stroke="#ffde8b" stroke-width="9" stroke-dasharray="7 2"/>
+    <path d="M487 124H571M486 105Q528 112 578 105M373 158 416 161M373 164 418 167" stroke="#ff965b" stroke-width="2"/>
+    <ellipse cx="527" cy="121" rx="80" ry="33" fill="url(#amber)" opacity=".66"/>
+    <path d="M519 136 468 225M537 135 512 227M352 213 393 153M594 171 629 196 620 222" stroke="#ffbd58" stroke-dasharray="2 8" stroke-width="2.2"/>
+    <use href="#lamp" x="384" y="168"/>
+    <use href="#lamp" x="407" y="169"/>
+    <use href="#lamp" x="630" y="163"/>
+    <use href="#lamp" x="520" y="125"/>
+    <use href="#lamp" x="546" y="125"/>
+  </g>
+  <g id="observatory">
+    <ellipse cx="328" cy="280" rx="156" ry="100" fill="url(#cyan)" opacity=".39"/>
+    <path d="M258 255Q279 199 338 210 400 220 401 275Q370 312 294 298 258 291 258 255Z" fill="url(#glazing)" opacity=".74"/>
+    <path d="M259 264C260 304 383 317 401 259M246 296Q283 342 392 312" stroke="#4eeaff" stroke-width="2.3"/>
+    <path d="M247 322Q309 365 409 320" stroke="#ffde8b" stroke-width="9" stroke-dasharray="9 2 12 8 3 4"/>
+    <use href="#beacon" x="326" y="212"/>
+    <use href="#lamp" x="326" y="353"/>
+    <path d="M474 348 493 269Q515 239 545 269L533 351Q506 321 474 348ZM539 353 554 269Q584 242 606 269L593 349Q569 327 539 353Z" fill="url(#glazing)" opacity=".82"/>
+    <path d="M473 351Q497 324 532 353Q553 327 589 353M461 368H595" stroke="#88f6ff" stroke-width="2"/>
+    <path d="M479 358H527M539 358H587M480 379H524M543 379H587" stroke="#ffd986" stroke-width="6" stroke-dasharray="9 3 8 4 2 2"/>
+    <ellipse cx="533" cy="382" rx="105" ry="40" fill="url(#amber)" opacity=".55"/>
+  </g>
+  <g id="campus">
+    <path d="M123 536H159 M206 529H240M248 547H308 M345 548H411 M412 538H448M210 420H260M272 426H420" stroke="#50ecff" stroke-width="1.5"/>
+    <use href="#turret" x="132" y="551"/>
+    <use href="#turret" x="212" y="544"/>
+    <use href="#turret" x="416" y="551"/>
+    <path d="M257 558H297M253 577H294M257 592H298M361 558H397M360 576H398M364 589H393M221 435H252M215 454H257M276 437H412M280 459H418" stroke="#ffd58d" stroke-width="7" stroke-dasharray="10 4 3 3 6 5"/>
+    <path d="M172 513 193 454M171 535 186 503M243 572 255 523M451 569 468 457M465 536 478 429" stroke="#4edfff" stroke-width="4" stroke-dasharray="6 4"/>
+    <path d="M312 575H338M325 558V601" stroke="#ffde8b" stroke-width="11"/>
+    <ellipse cx="325" cy="597" rx="82" ry="50" fill="url(#amber)" opacity=".78"/>
+    <use href="#lamp" x="325" y="548"/>
+    <use href="#lamp" x="300" y="606"/>
+    <use href="#lamp" x="352" y="606"/>
+  </g>
+  <g id="crown">
+    <path d="M782 412 813 162 792 7H876L862 162 898 412Z" fill="url(#shaft)" opacity=".34"/>
+    <ellipse cx="835" cy="247" rx="93" ry="201" fill="url(#cyan)" opacity=".52"/>
+    <path d="M813 165Q834 184 860 166V213L849 223V330H820V220L813 209Z" fill="url(#glazing)"/>
+    <path d="M814 167Q835 179 858 167M820 227H849M793 211 818 227V328L791 316ZM875 209 853 226 852 330 878 315Z" stroke="#5dedff" stroke-width="2.8"/>
+    <path d="M797 210V318M875 211V318" stroke="#fff3c4" stroke-width="5" stroke-dasharray="7 5"/>
+    <path d="M823 179V217M835 175V222M848 184V209M827 246V326M840 231V305" stroke="#dfffff" stroke-width="4" stroke-dasharray="6 5"/>
+    <path d="M835 67V119M807 152Q836 186 866 151M754 350H804L835 326 870 350 914 349" stroke="#ffe27d" stroke-width="2.2"/>
+    <path d="M763 365H805M819 365H849M870 365H908" stroke="#ffda74" stroke-width="12" stroke-dasharray="9 4"/>
+    <ellipse cx="835" cy="367" rx="96" ry="49" fill="url(#amber)" opacity=".66"/>
+    <use href="#lamp" x="835" y="116"/>
+    <use href="#beacon" x="835" y="132"/>
+    <use href="#lamp" x="835" y="344"/>
+    <use href="#tower" x="923" y="88"/>
+    <use href="#tower" x="1066" y="88"/>
+    <path d="M997 192Q1020 169 1047 192" stroke="#85faff" stroke-width="2"/>
+  </g>
+  <g id="court">
+    <path d="M1092 283H1144M1167 283H1196M1077 370H1164 M1226 223H1253 M1274 191H1338 M1318 268H1409 M1360 217H1412" stroke="#ffcc77" stroke-width="10" stroke-dasharray="11 6 14 6 6 2"/>
+    <path d="M1084 269H1199M1081 352H1162M1275 179H1334M1230 210H1255M1322 257H1392" stroke="#84deff" stroke-width="2"/>
+    <ellipse cx="1127" cy="332" rx="70" ry="58" fill="url(#amber)" opacity=".46"/>
+    <use href="#lamp" x="1084" y="376"/>
+    <use href="#lamp" x="1162" y="376"/>
+    <use href="#lamp" x="1320" y="270"/>
+    <use href="#lamp" x="1371" y="270"/>
+    <use href="#lamp" x="1192" y="293"/>
+  </g>
+  <g id="sports">
+    <path d="M1230 350Q1229 322 1275 319H1450Q1493 322 1500 350L1516 397Q1525 433 1480 437H1305Q1263 438 1250 416Z" stroke="#ff7657" stroke-width="3"/>
+    <path d="M1258 338H1468L1492 418H1279Z" fill="#4ecbaf" opacity=".27"/>
+    <ellipse cx="1375" cy="380" rx="163" ry="72" fill="url(#cyan)" opacity=".54"/>
+    <path d="M1310 320H1450" stroke="#9ffaff" stroke-width="7" stroke-dasharray="16 5"/>
+    <path d="M1292 479Q1344 447 1407 480L1424 519Q1376 494 1306 522Z" fill="url(#glazing)"/>
+    <path d="M1303 524Q1367 501 1426 524M1297 478Q1348 450 1406 478" stroke="#8dfbff" stroke-width="2"/>
+    <path d="M1280 553H1297M1310 553H1423M1436 553H1461M1280 568H1297M1316 569H1421M1435 570H1460" stroke="#ffd580" stroke-width="9" stroke-dasharray="7 3 5 3"/>
+    <ellipse cx="1365" cy="565" rx="114" ry="36" fill="url(#amber)" opacity=".41"/>
+    <ellipse cx="1513" cy="510" rx="55" ry="56" fill="url(#cyan)" opacity=".61"/>
+    <use href="#beacon" x="1496" y="389"/>
+    <use href="#beacon" x="1240" y="377"/>
+    <use href="#lamp" x="1373" y="572"/>
+    <use href="#lamp" x="1120" y="560"/>
+  </g>
+  <g id="shore">
+    <ellipse cx="1205" cy="661" rx="164" ry="61" fill="url(#amber)" opacity=".61"/>
+    <path d="M1091 643H1155M1178 643H1262M1283 641H1344M1123 783H1169M1239 767H1300" stroke="#ffd492" stroke-width="10" stroke-dasharray="13 4"/>
+    <path d="M1073 636H1149M1176 632H1270M1113 760H1162M1188 755H1223M1240 760H1305M1421 618H1532" stroke="#5eedff" stroke-width="2.2"/>
+    <path d="M1079 619V654M1539 613V636" stroke="#19faff" stroke-width="4"/>
+    <use href="#lamp" x="1171" y="666"/>
+    <use href="#lamp" x="1196" y="666"/>
+    <use href="#lamp" x="1221" y="666"/>
+    <use href="#lamp" x="1246" y="666"/>
+    <use href="#lamp" x="1269" y="666"/>
+    <use href="#beacon" x="1214" y="745"/>
+    <use href="#lamp" x="1488" y="649"/>
+    <use href="#pier" x="1414" y="763"/>
+    <use href="#pier" x="1546" y="687"/>
+    <use href="#lamp" x="1541" y="743"/>
+    <path d="M1349 841 1529 916M1369 817 1550 881" stroke="#ffc782" stroke-width="3" stroke-dasharray="3 11"/>
+    <use href="#lamp" x="1367" y="822"/>
+    <use href="#lamp" x="1401" y="845"/>
+    <use href="#lamp" x="1432" y="853"/>
+    <use href="#lamp" x="1470" y="861"/>
+    <use href="#lamp" x="1496" y="875"/>
+    <use href="#lamp" x="1520" y="892"/>
+  </g>
+  <g id="boulevards">
+    <path d="M807 409V438M866 404V437M791 538V585M882 535V582M766 455 703 460M900 455 966 460M743 484H695M912 484H970M615 344 570 589M1043 334 1084 584M288 647 142 630M446 649 611 641M965 563H1020M1043 589 1251 598M1381 584 1384 649M375 387 764 394M903 393 1266 396M648 233 657 256M1169 268 1353 264" stroke="#ffe8ac" opacity=".88" stroke-width="3" stroke-linecap="round" stroke-dasharray=".5 12"/>
+    <path d="M676 289 651 455M657 500 639 587M988 289 1004 456M1012 500 1020 581" stroke="#0aeafa" stroke-width="19" opacity=".27"/>
+    <path d="M673 291 649 456M655 500 637 590M993 289 1010 457M1020 502 1028 587" stroke="#71faff" stroke-dasharray="17 5 8 9" stroke-width="1.8"/>
+    <use href="#lamp" x="697" y="412"/>
+    <use href="#lamp" x="686" y="501"/>
+    <use href="#lamp" x="973" y="412"/>
+    <use href="#lamp" x="978" y="503"/>
+    <use href="#lamp" x="811" y="386"/>
+    <use href="#lamp" x="856" y="386"/>
+    <use href="#lamp" x="650" y="477"/>
+    <use href="#lamp" x="1011" y="475"/>
+    <ellipse cx="835" cy="473" rx="141" ry="91" fill="url(#cyan)" opacity=".84"/>
+    <ellipse cx="835" cy="474" rx="72" ry="43" stroke="#ffce6c" stroke-width="2.6" stroke-dasharray="5 4"/>
+    <ellipse cx="835" cy="474" rx="49" ry="30" stroke="#7befff" stroke-width="3"/>
+    <path d="M796 474Q805 429 834 461Q868 430 877 475M812 489Q813 453 834 463 849 449 859 489M835 463V427" stroke="#c6ffff" stroke-width="1.6"/>
+    <use href="#beacon" x="835" y="433"/>
+  </g>
+  <g id="south">
+    <path d="M691 601V620M964 593V622M616 660V686M1028 661V687M780 659V692M887 657V694" stroke="#9ffbff" stroke-width="8" stroke-dasharray="9 2"/>
+    <path d="M720 647H765M900 647H943M686 648H705M954 648H971" stroke="#ffd16d" stroke-width="13" stroke-dasharray="9 2"/>
+    <path d="M804 689V658Q807 642 836 638Q861 643 864 657V690" stroke="#fff2ac" stroke-width="3"/>
+    <ellipse cx="835" cy="661" rx="102" ry="52" fill="url(#amber)" opacity=".8"/>
+    <path d="M796 711 774 941M868 713 861 942" stroke="#49dfff" stroke-width="2"/>
+    <path d="M801 716 779 941M862 710 854 941" stroke="#ffdd94" stroke-width="4" stroke-dasharray="2 12"/>
+    <use href="#lamp" x="835" y="626"/>
+    <use href="#lamp" x="625" y="614"/>
+    <use href="#lamp" x="1024" y="614"/>
+    <use href="#pier" x="777" y="825"/>
+    <use href="#pier" x="871" y="825"/>
+    <use href="#beacon" x="732" y="800"/>
+    <use href="#beacon" x="920" y="801"/>
+    <use href="#beacon" x="779" y="711"/>
+    <use href="#beacon" x="887" y="711"/>
+  </g>
+</svg>

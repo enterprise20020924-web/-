@@ -1,29 +1,33 @@
 <template>
   <div class="dashboard-page">
-    <SkylinkModuleHeader
-      code="01"
-      label="VITAL MONITOR"
-      title="学园行动概览"
-      description="实时状态、任务进度与行动参数。"
-      icon="fas fa-wave-square"
-    />
+    <SkylinkModuleHeader title="今日概览">
+      {{ characterData.角色基础?._姓名 || characterData.角色基础?.姓名 || '学园访客' }} · {{ characterData.角色基础?._段位 || '未定级' }}
+    </SkylinkModuleHeader>
 
     <!-- 顶部信息栏 -->
     <div class="top-row">
       <!-- 日期卡片 -->
       <div class="date-card">
+        <svg v-if="isDocked" class="shittim-register" viewBox="0 0 28 24" aria-hidden="true">
+          <path d="M2 4h16l6 6v11M17 4v3m-4-3v3m-4-3v3" fill="none" stroke="currentColor" stroke-width=".85" vector-effect="non-scaling-stroke" />
+          <path d="M20 3h5v5Z" fill="currentColor" />
+        </svg>
         <div class="card-icon">
           <i class="fas fa-calendar-day"></i>
         </div>
         <div class="card-content">
           <div class="card-label">日期</div>
-          <div class="card-value">{{ timeData.日期 || '' }}</div>
-          <div class="card-sub">{{ weekdayText(timeData.星期) }}</div>
+          <div class="card-value">{{ dateLabel }}</div>
+          <div class="card-sub">{{ dayLabel }}</div>
         </div>
       </div>
 
       <!-- 位置卡片 -->
       <div class="location-card">
+        <svg v-if="isDocked" class="shittim-register" viewBox="0 0 28 24" aria-hidden="true">
+          <path d="M2 4h16l6 6v11M17 4v3m-4-3v3m-4-3v3" fill="none" stroke="currentColor" stroke-width=".85" vector-effect="non-scaling-stroke" />
+          <path d="M20 3h5v5Z" fill="currentColor" />
+        </svg>
         <div class="card-icon">
           <i class="fas fa-map-marker-alt"></i>
         </div>
@@ -35,7 +39,8 @@
       </div>
 
       <!-- 天海信用点卡片 -->
-      <div class="coins-card">
+      <ShittimCreditBanner v-if="isDocked" :amount="characterData.物品系统?._天海信用点 || 0" />
+      <div v-else class="coins-card">
         <div class="card-icon">
           <i class="fas fa-coins"></i>
         </div>
@@ -48,12 +53,14 @@
 
     <!-- 角色状态卡片 -->
     <div class="character-card">
+      <ShittimGlassPlate v-if="isDocked" variant="hero" show-halo />
       <div class="character-header">
         <div class="character-info">
           <div class="character-level">Lv.{{ characterData.角色基础?._等级 || 1 }}</div>
-          <div class="character-rank">{{ characterData.角色基础?._段位 || '无段位' }}</div>
+          <div v-if="!isDocked" class="character-rank">{{ characterData.角色基础?._段位 || '无段位' }}</div>
         </div>
         <div class="combat-stats">
+          <ShittimRankEmblem v-if="isDocked" :rank="characterData.角色基础?._段位 || '无段位'" />
           <div class="stat-item">
             <i class="fas fa-fire"></i>
             <span>{{ derivedStats.sexPower }}</span>
@@ -71,11 +78,13 @@
           <div class="bar-header">
             <i class="fas fa-bolt stamina-icon"></i>
             <span class="bar-label">耐力</span>
-            <span class="bar-value"
+            <span v-if="isDocked" class="bar-value">{{ Math.round(characterData.核心状态?.$耐力 ?? 0) }} / {{ Math.round(characterData.核心状态?.$最大耐力 ?? 100) }}</span>
+            <span v-else class="bar-value"
               >{{ characterData.核心状态?.$耐力 || 0 }}/{{ characterData.核心状态?.$最大耐力 || 100 }}</span
             >
           </div>
-          <div class="bar-track">
+          <ShittimKineticGauge v-if="isDocked" :value="characterData.核心状态?.$耐力 ?? 0" :max="characterData.核心状态?.$最大耐力 ?? 100" tone="stamina" />
+          <div v-else class="bar-track">
             <div
               class="bar-fill stamina"
               :style="{
@@ -89,11 +98,13 @@
           <div class="bar-header">
             <i class="fas fa-heart-pulse lust-icon"></i>
             <span class="bar-label">快感</span>
-            <span class="bar-value"
+            <span v-if="isDocked" class="bar-value">{{ Math.round(characterData.核心状态?.$快感 ?? 0) }} / {{ Math.round(characterData.核心状态?.$最大快感 ?? 100) }}</span>
+            <span v-else class="bar-value"
               >{{ characterData.核心状态?.$快感 || 0 }}/{{ characterData.核心状态?.$最大快感 || 100 }}</span
             >
           </div>
-          <div class="bar-track">
+          <ShittimKineticGauge v-if="isDocked" :value="characterData.核心状态?.$快感 ?? 0" :max="characterData.核心状态?.$最大快感 ?? 100" tone="pleasure" />
+          <div v-else class="bar-track">
             <div
               class="bar-fill lust"
               :style="{
@@ -108,18 +119,22 @@
     <!-- 快捷属性 -->
     <div class="quick-stats">
       <div class="quick-stat">
+        <i v-if="isDocked" class="qs-icon charm fas fa-heart" aria-hidden="true"></i>
         <span class="qs-label">魅力</span>
         <span class="qs-value charm">{{ derivedStats.charm }}</span>
       </div>
       <div class="quick-stat">
+        <i v-if="isDocked" class="qs-icon luck fas fa-clover" aria-hidden="true"></i>
         <span class="qs-label">幸运</span>
         <span class="qs-value luck">{{ derivedStats.luck }}</span>
       </div>
       <div class="quick-stat">
+        <i v-if="isDocked" class="qs-icon dodge fas fa-person-running" aria-hidden="true"></i>
         <span class="qs-label">闪避</span>
         <span class="qs-value dodge">{{ derivedStats.evasion }}%</span>
       </div>
       <div class="quick-stat">
+        <i v-if="isDocked" class="qs-icon crit fas fa-crosshairs" aria-hidden="true"></i>
         <span class="qs-label">暴击</span>
         <span class="qs-value crit">{{ derivedStats.crit }}%</span>
       </div>
@@ -127,6 +142,7 @@
 
     <!-- 当前任务 -->
     <div class="quest-card" v-if="mainQuest && mainQuest.名称">
+      <ShittimGlassPlate v-if="isDocked" variant="card" />
       <div class="quest-header">
         <i class="fas fa-scroll"></i>
         <span>当前任务</span>
@@ -142,6 +158,7 @@
 
     <!-- 难度调节 -->
     <div class="difficulty-card">
+      <ShittimGlassPlate v-if="isDocked" variant="card" />
       <div class="difficulty-header">
         <i class="fas fa-sliders"></i>
         <span>难度调节</span>
@@ -169,6 +186,25 @@
         </div>
       </div>
     </div>
+
+    <footer v-if="isDocked" class="shittim-dashboard-footer">
+      <ShittimGlassPlate variant="card" :show-slashes="false" />
+      <div class="shittim-sync-label">
+        <svg viewBox="0 0 40 40" fill="none" aria-hidden="true">
+          <g stroke="currentColor" stroke-linecap="round">
+            <ellipse cx="20" cy="22" rx="16" ry="5.3" transform="rotate(-14 20 22)" opacity=".48" />
+            <path d="M7 17a14 14 0 0 1 22-8M32 23a13 13 0 0 1-20 8" stroke-width="1.4" />
+            <path d="m20 10 2.6 6.6 6.5 2.5-6.5 2.6-2.6 6.5-2.5-6.5-6.6-2.6 6.6-2.5Z" fill="currentColor" fill-opacity=".14" stroke-width="1.4" />
+          </g>
+          <circle cx="31" cy="10" r="1.6" fill="currentColor" />
+        </svg>
+        <strong>什亭终端 · 实时同步</strong>
+      </div>
+      <dl class="shittim-sync-readings">
+        <div><dt>堕落度</dt><dd>{{ syncReadings.corruption }}</dd></div>
+        <div><dt>潜力</dt><dd>{{ syncReadings.potential }}</dd></div>
+      </dl>
+    </footer>
 
     <!-- 难度确认弹窗 -->
     <div v-if="showConfirmModal" class="confirm-modal-overlay" @click.self="cancelDifficultyChange">
@@ -202,12 +238,19 @@
 </template>
 
 <script setup lang="ts">
+import { useShittimDockedContext } from '../shittim-ui/shittimContext';
+import ShittimCreditBanner from '../shittim-ui/ShittimCreditBanner.vue';
+import ShittimGlassPlate from '../shittim-ui/ShittimGlassPlate.vue';
+import ShittimKineticGauge from '../shittim-ui/ShittimKineticGauge.vue';
+import ShittimRankEmblem from '../shittim-ui/ShittimRankEmblem.vue';
+import { unwrapMvuValue } from '../../../../../engine/tavern-variable-runtime';
 import { collectMoneyTasks } from '../../../../../money/tasks';
 import SkylinkModuleHeader from '../../../shared/SkylinkModuleHeader.vue';
 import { computed, ref } from 'vue';
 import { getLatestMvuData, replaceLatestMvuData, runLatestMvuTransaction } from '../../../shared/mvuStore';
-import { getPlayerDerivedStats } from '../../../shared/statSelectors';
+import { getPlayerDerivedStats } from '../../../shared/playerStatSelectors';
 
+const { isDocked } = useShittimDockedContext();
 const props = defineProps<{
   characterData: any;
 }>();
@@ -219,6 +262,10 @@ const locationData = computed(() => {
 const timeData = computed(() => {
   return props.characterData.时间系统 || {};
 });
+const dateLabel = computed(() => String(timeData.value.日期 || '').replace(/\s*(?:星期|周)[一二三四五六日天]$/, ''));
+const dayLabel = computed(() =>
+  String(timeData.value.日期 || '').match(/(?:星期|周)[一二三四五六日天]$/)?.[0] || weekdayText(timeData.value.星期),
+);
 
 const mainQuest = computed(() => {
   const tasks = collectMoneyTasks(props.characterData);
@@ -227,6 +274,13 @@ const mainQuest = computed(() => {
 });
 
 const derivedStats = computed(() => getPlayerDerivedStats(props.characterData || {}));
+const syncReadings = computed(() => {
+  const core = props.characterData.核心状态;
+  return {
+    corruption: unwrapMvuValue(core?.堕落度 ?? core?.$堕落度 ?? core?._堕落度) ?? 0,
+    potential: unwrapMvuValue(core?._潜力 ?? core?.潜力) ?? 5,
+  };
+});
 
 // 难度选项定义
 const difficultyOptions = [

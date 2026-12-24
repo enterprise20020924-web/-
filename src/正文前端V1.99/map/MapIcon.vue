@@ -15,6 +15,10 @@
 
 <script setup lang="ts">
 const paths = {
+  grid: 'M4 4h7v7H4V4Zm9 0h7v7h-7V4ZM4 13h7v7H4v-7Zm9 0h7v7h-7v-7Z',
+  list: 'M4 6h16M4 12h16M4 18h16',
+  building: 'M4 21V5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v16M16 10h3a1 1 0 0 1 1 1v10M2 21h20M8 8h2m2 0h1M8 12h2m2 0h1M8 16h2m2 0h1',
+  send: 'M5 12h14m-6-6 6 6-6 6',
   map: 'm3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2V5Zm6-2v16m6-14v16',
   pin: 'M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0ZM12 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
   target: 'M12 2v4m0 12v4M2 12h4m12 0h4M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm0 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z',
@@ -39,3 +43,11 @@ const paths = {
 } as const;
 defineProps<{ name: keyof typeof paths }>();
 </script>
+
+<style>
+:where(.amami-map-icon) {
+  width: 1.15em;
+  height: 1.15em;
+  flex-shrink: 0;
+}
+</style>

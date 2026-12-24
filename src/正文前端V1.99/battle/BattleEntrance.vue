@@ -1,99 +1,104 @@
 <template>
   <div
+    ref="rootEl"
     class="battle-entrance"
-    :class="[`is-${stage}`, { 'is-reduced': reduceMotion }]"
+    :class="[`is-${stage}`, `is-${mode}`, { 'is-reduced': reduceMotion }]"
     role="region"
     aria-label="对战开场"
   >
-    <div class="entrance-scene">
-      <div class="entrance-sky"></div>
-      <svg class="entrance-orbits" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <g class="entrance-orbit-turn" fill="none" stroke="currentColor">
-          <circle cx="800" cy="500" r="330" stroke-width="1" />
-          <circle cx="800" cy="500" r="350" stroke-width="2" stroke-dasharray="130 16 2 16" />
-          <circle cx="800" cy="500" r="395" stroke-width="1" />
-          <path
-            d="M800 80v60m0 720v60M380 500h60m720 0h60M516 216l28 28m512 512 28 28M516 784l28-28m512-512 28-28"
-            stroke-width="3"
-          />
-        </g>
-        <path d="M-80 850 1100-50M500 1050 1680 150" fill="none" stroke="currentColor" stroke-width="48" opacity=".1" />
-      </svg>
-      <span class="entrance-watermark" aria-hidden="true">BATTLE FUCK</span>
+    <div v-if="mode === '3d'" ref="stageHost" class="entrance-stage-3d" aria-hidden="true"></div>
 
-      <div class="entrance-fighter is-player">
-        <div class="entrance-fighter-inner">
-          <span class="entrance-side-word" aria-hidden="true">CHALLENGER</span>
-          <div class="entrance-image-window">
-            <img
-              v-if="playerImage"
-              :src="playerImage"
-              :alt="playerName"
-              :class="{ 'is-loaded': playerLoaded, 'is-standee': isStandee(playerImage) }"
-              @load="playerLoaded = true"
-              @error="portraitError('player')"
+    <template v-else>
+      <div class="entrance-scene">
+        <div class="entrance-sky"></div>
+        <svg class="entrance-orbits" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <g class="entrance-orbit-turn" fill="none" stroke="currentColor">
+            <circle cx="800" cy="500" r="330" stroke-width="1" />
+            <circle cx="800" cy="500" r="350" stroke-width="2" stroke-dasharray="130 16 2 16" />
+            <circle cx="800" cy="500" r="395" stroke-width="1" />
+            <path
+              d="M800 80v60m0 720v60M380 500h60m720 0h60M516 216l28 28m512 512 28 28M516 784l28-28m512-512 28-28"
+              stroke-width="3"
             />
-            <span v-else class="entrance-monogram" aria-hidden="true">{{ playerName.slice(0, 1) }}</span>
-          </div>
-          <div class="entrance-fighter-shade"></div>
-          <span class="entrance-edge"></span>
-        </div>
-      </div>
-      <div class="entrance-fighter is-enemy">
-        <div class="entrance-fighter-inner">
-          <span class="entrance-side-word" aria-hidden="true">OPPONENT</span>
-          <div class="entrance-image-window">
-            <img
-              v-if="enemyImage"
-              :src="enemyImage"
-              :alt="enemyName"
-              :class="{ 'is-loaded': enemyLoaded, 'is-standee': isStandee(enemyImage) }"
-              @load="enemyLoaded = true"
-              @error="portraitError('enemy')"
-            />
-            <span v-else class="entrance-monogram" aria-hidden="true">{{ enemyName.slice(0, 1) }}</span>
-          </div>
-          <div class="entrance-fighter-shade"></div>
-          <span class="entrance-edge"></span>
-        </div>
-      </div>
-
-      <div class="entrance-versus" aria-hidden="true">
-        <svg class="entrance-impact" viewBox="0 0 400 400" fill="none">
-          <path
-            d="M200 18 217 165 354 78 236 185 386 200 236 216 320 352 215 237 200 386 184 237 48 320 164 216 14 200 164 184 78 46 184 163Z"
-            fill="currentColor"
-          />
-          <circle cx="200" cy="200" r="120" stroke="currentColor" stroke-width="1" />
+          </g>
+          <path d="M-80 850 1100-50M500 1050 1680 150" fill="none" stroke="currentColor" stroke-width="48" opacity=".1" />
         </svg>
-        <div class="entrance-vs-diamond"></div>
-        <span class="entrance-vs-echo">VS</span><strong>VS</strong>
-        <small>CROSS THE LINE</small>
+        <span class="entrance-watermark" aria-hidden="true">BATTLE FUCK</span>
+
+        <div class="entrance-fighter is-player">
+          <div class="entrance-fighter-inner">
+            <span class="entrance-side-word" aria-hidden="true">CHALLENGER</span>
+            <div class="entrance-image-window">
+              <img
+                v-if="playerImage"
+                :src="playerImage"
+                :alt="playerName"
+                :class="{ 'is-loaded': playerLoaded, 'is-standee': isStandee(playerImage) }"
+                @load="playerLoaded = true"
+                @error="portraitError('player')"
+              />
+              <span v-else class="entrance-monogram" aria-hidden="true">{{ playerName.slice(0, 1) }}</span>
+            </div>
+            <div class="entrance-fighter-shade"></div>
+            <span class="entrance-edge"></span>
+          </div>
+        </div>
+        <div class="entrance-fighter is-enemy">
+          <div class="entrance-fighter-inner">
+            <span class="entrance-side-word" aria-hidden="true">OPPONENT</span>
+            <div class="entrance-image-window">
+              <img
+                v-if="enemyImage"
+                :src="enemyImage"
+                :alt="enemyName"
+                :class="{ 'is-loaded': enemyLoaded, 'is-standee': isStandee(enemyImage) }"
+                @load="enemyLoaded = true"
+                @error="portraitError('enemy')"
+              />
+              <span v-else class="entrance-monogram" aria-hidden="true">{{ enemyName.slice(0, 1) }}</span>
+            </div>
+            <div class="entrance-fighter-shade"></div>
+            <span class="entrance-edge"></span>
+          </div>
+        </div>
+
+        <div class="entrance-versus" aria-hidden="true">
+          <svg class="entrance-impact" viewBox="0 0 400 400" fill="none">
+            <path
+              d="M200 18 217 165 354 78 236 185 386 200 236 216 320 352 215 237 200 386 184 237 48 320 164 216 14 200 164 184 78 46 184 163Z"
+              fill="currentColor"
+            />
+            <circle cx="200" cy="200" r="120" stroke="currentColor" stroke-width="1" />
+          </svg>
+          <div class="entrance-vs-diamond"></div>
+          <span class="entrance-vs-echo">VS</span><strong>VS</strong>
+          <small>CROSS THE LINE</small>
+        </div>
+
+        <div class="entrance-nameplate is-player">
+          <small><i></i> CHALLENGER</small>
+          <strong :title="playerName" :class="{ 'is-long': playerName.length > 7 }">{{ playerName }}</strong>
+          <span>以此刻，回应挑战。</span>
+        </div>
+        <div class="entrance-nameplate is-enemy">
+          <small>OPPONENT <i></i></small>
+          <strong :title="enemyName" :class="{ 'is-long': enemyName.length > 7 }">{{ enemyName }}</strong>
+          <span>性斗，于此开始。</span>
+        </div>
+
+        <div class="entrance-topline" aria-hidden="true"><span>ENCOUNTER / 对战即将开始</span><i></i><b>天海学园</b></div>
+        <div class="entrance-bottomline" aria-hidden="true"><i></i><span>READY TO CROSS</span><i></i></div>
+        <div class="entrance-speed-lines" aria-hidden="true">
+          <i v-for="n in 5" :key="n" :style="{ '--line': n }"></i>
+        </div>
+        <EntranceEncounter :opening="stage !== 'arrival'" :reduced-motion="reduceMotion" />
       </div>
 
-      <div class="entrance-nameplate is-player">
-        <small><i></i> CHALLENGER</small>
-        <strong :title="playerName" :class="{ 'is-long': playerName.length > 7 }">{{ playerName }}</strong>
-        <span>以此刻，回应挑战。</span>
-      </div>
-      <div class="entrance-nameplate is-enemy">
-        <small>OPPONENT <i></i></small>
-        <strong :title="enemyName" :class="{ 'is-long': enemyName.length > 7 }">{{ enemyName }}</strong>
-        <span>性斗，于此开始。</span>
-      </div>
-
-      <div class="entrance-topline" aria-hidden="true"><span>ENCOUNTER / 对战即将开始</span><i></i><b>天海学园</b></div>
-      <div class="entrance-bottomline" aria-hidden="true"><i></i><span>READY TO CROSS</span><i></i></div>
-      <div class="entrance-speed-lines" aria-hidden="true">
-        <i v-for="n in 5" :key="n" :style="{ '--line': n }"></i>
-      </div>
-      <EntranceEncounter :opening="stage !== 'arrival'" :reduced-motion="reduceMotion" />
-    </div>
-
-    <EntranceBattleStart
-      :phase="stage === 'cut' || stage === 'reveal' ? stage : 'idle'"
-      :reduced-motion="reduceMotion"
-    />
+      <EntranceBattleStart
+        :phase="stage === 'cut' || stage === 'reveal' ? stage : 'idle'"
+        :reduced-motion="reduceMotion"
+      />
+    </template>
 
     <nav v-if="stage !== 'reveal'" class="entrance-controls" aria-label="开场控制">
       <button type="button" @click="emit('return')">返回正文</button>
@@ -103,19 +108,21 @@
       </button>
     </nav>
     <div v-if="failed" class="entrance-status" role="status">
-      <span>战场暂未就绪</span><button type="button" @click="emit('retry')">重新进入</button>
+      <span>战场暂未就绪</span><button type="button" @pointerenter="prewarmBattleEntrance" @focus="prewarmBattleEntrance" @click="emit('retry')">重新进入</button>
     </div>
-    <div v-else-if="dwellComplete && !ready" class="entrance-status" role="status">
+    <div v-else-if="waitingForBattle" class="entrance-status" role="status">
       <i></i><span>正在准备战场…</span>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { prewarmBattleEntrance } from '../map/shared-three-loader';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { getEntranceFallbackPortrait } from './entrance-portraits';
 import EntranceEncounter from './EntranceEncounter.vue';
 import EntranceBattleStart from './EntranceBattleStart.vue';
+import type { BattleIntro3DHandle } from './battle-intro-3d';
 
 const props = defineProps<{
   playerName: string;
@@ -128,18 +135,37 @@ const props = defineProps<{
   reducedMotion?: boolean;
 }>();
 const emit = defineEmits<{ reveal: []; complete: []; retry: []; return: [] }>();
+
+const rootEl = ref<HTMLElement | null>(null);
+const stageHost = ref<HTMLElement | null>(null);
+const mode = ref<'3d' | '2d'>(props.reducedMotion ? '2d' : '3d');
 const stage = ref<'arrival' | 'faceoff' | 'cut' | 'reveal'>('arrival');
 const systemReduced = ref(false);
 const reduceMotion = computed(() => props.reducedMotion || systemReduced.value);
+
 const playerImage = ref(props.playerPortrait);
 const enemyImage = ref(props.enemyPortrait);
 const playerLoaded = ref(!props.playerPortrait);
 const enemyLoaded = ref(!props.enemyPortrait);
 const arrivalComplete = ref(false);
 const dwellComplete = ref(false);
+const waiting3D = ref(false);
 const skipRequested = ref(false);
+
+const waitingForBattle = computed(() => {
+  if (props.ready || props.failed) return false;
+  return mode.value === '3d' ? waiting3D.value : dwellComplete.value;
+});
+
 const timers = new Set<ReturnType<typeof setTimeout>>();
 let motionQuery: MediaQueryList | undefined;
+let cancelPreparation: (() => void) | undefined;
+let intro3D: BattleIntro3DHandle | null = null;
+let fallback2DStarted = false;
+let unmounted = false;
+let revealed = false;
+let completed = false;
+
 function isStandee(url: string) {
   return /全身立绘|%E5%85%A8%E8%BA%AB%E7%AB%8B%E7%BB%98/i.test(url);
 }
@@ -151,72 +177,199 @@ function later(action: () => void, delay: number) {
   }, delay);
   timers.add(timer);
 }
+
+function destroy3D() {
+  cancelPreparation?.();
+  cancelPreparation = undefined;
+  intro3D = null;
+  waiting3D.value = false;
+}
+
+function emitRevealOnce() {
+  if (revealed || unmounted) return;
+  revealed = true;
+  stage.value = 'reveal';
+  emit('reveal');
+}
+
+function emitCompleteOnce() {
+  if (completed || unmounted) return;
+  emitRevealOnce();
+  completed = true;
+  destroy3D();
+  emit('complete');
+}
+
 function portraitError(side: 'player' | 'enemy') {
   const source = side === 'player' ? playerImage : enemyImage;
   const loaded = side === 'player' ? playerLoaded : enemyLoaded;
-  const fallback = side === 'player' && props.playerFallbackPortrait !== undefined
-    ? props.playerFallbackPortrait
-    : getEntranceFallbackPortrait(side === 'player' ? props.playerName : props.enemyName);
+  const fallback =
+    side === 'player' && props.playerFallbackPortrait !== undefined
+      ? props.playerFallbackPortrait
+      : getEntranceFallbackPortrait(side === 'player' ? props.playerName : props.enemyName);
   if (fallback && source.value !== fallback) source.value = fallback;
   else {
     source.value = '';
     loaded.value = true;
   }
 }
+
 function enterFaceoff() {
-  if (stage.value !== 'arrival' || !arrivalComplete.value) return;
+  if (mode.value !== '2d' || stage.value !== 'arrival' || !arrivalComplete.value) return;
   stage.value = 'faceoff';
   later(
     () => {
       dwellComplete.value = true;
-      tryReveal();
+      tryReveal2D();
     },
     reduceMotion.value ? 900 : 3000,
   );
 }
-function tryReveal() {
+
+function tryReveal2D() {
   if (
+    mode.value !== '2d' ||
     !props.ready ||
     props.failed ||
     (!dwellComplete.value && !skipRequested.value) ||
     stage.value === 'cut' ||
     stage.value === 'reveal'
-  )
+  ) {
     return;
+  }
   stage.value = 'cut';
   later(
     () => {
-      stage.value = 'reveal';
-      emit('reveal');
-      later(() => emit('complete'), reduceMotion.value ? 240 : 760);
+      emitRevealOnce();
+      later(() => emitCompleteOnce(), reduceMotion.value ? 240 : 760);
     },
     reduceMotion.value ? 140 : 800,
   );
 }
-function skip() {
-  skipRequested.value = true;
-  tryReveal();
-}
-function updateMotion(event: MediaQueryListEvent) {
-  systemReduced.value = event.matches;
-}
-watch([playerLoaded, enemyLoaded, arrivalComplete], ([player, enemy, arrived]) => {
-  if (player && enemy && arrived) enterFaceoff();
-});
-watch(() => [props.ready, props.failed], tryReveal);
-onMounted(() => {
-  motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-  systemReduced.value = motionQuery.matches;
-  motionQuery.addEventListener('change', updateMotion);
+
+function start2DSequence() {
+  if (fallback2DStarted || unmounted || completed) return;
+  fallback2DStarted = true;
   later(
     () => {
       arrivalComplete.value = true;
     },
     reduceMotion.value ? 100 : 900,
   );
-  later(enterFaceoff, 1800);
+  later(enterFaceoff, reduceMotion.value ? 180 : 1800);
+  if (skipRequested.value) tryReveal2D();
+}
+
+function fallbackTo2D(reason?: unknown) {
+  if (unmounted || completed || revealed) return;
+  if (reason) console.warn('[性斗开场] 3D 演出不可用，已切换至 2D 开场', reason);
+  destroy3D();
+  mode.value = '2d';
+  start2DSequence();
+}
+
+function collectPortraits(primary: string, extraFallback: string | undefined, name: string) {
+  return [primary, extraFallback ?? '', getEntranceFallbackPortrait(name)].filter(Boolean);
+}
+
+async function mount3D() {
+  const host = stageHost.value;
+  if (!host) {
+    fallbackTo2D();
+    return;
+  }
+  try {
+    const { createBattleIntro3D } = await import(/* webpackChunkName: "battle-intro-3d" */ './battle-intro-3d');
+    if (unmounted || completed || mode.value !== '3d' || !host.isConnected) return;
+
+    const preparation = createBattleIntro3D(host, {
+      playerName: props.playerName,
+      enemyName: props.enemyName,
+      playerPortraits: collectPortraits(props.playerPortrait, props.playerFallbackPortrait, props.playerName),
+      enemyPortraits: collectPortraits(props.enemyPortrait, undefined, props.enemyName),
+      onWaitingChange: value => {
+        waiting3D.value = value;
+      },
+      onReveal: () => {
+        emitRevealOnce();
+      },
+      onComplete: () => {
+        emitCompleteOnce();
+      },
+      onContextLost: () => {
+        if (!revealed && !completed) fallbackTo2D('WebGL context lost');
+      },
+    });
+    cancelPreparation = preparation.destroy;
+    const handle = await preparation.ready;
+
+    if (unmounted || completed || mode.value !== '3d') {
+      handle.destroy();
+      return;
+    }
+
+    intro3D = handle;
+    handle.setReady(props.ready && !props.failed);
+    handle.play();
+    if (skipRequested.value) handle.skip();
+  } catch (error) {
+    if (mode.value === '3d') fallbackTo2D(error);
+  }
+}
+
+function skip() {
+  skipRequested.value = true;
+  if (mode.value === '3d') {
+    if (props.ready && !props.failed) {
+      emitCompleteOnce();
+      return;
+    }
+    intro3D?.skip();
+    return;
+  }
+  tryReveal2D();
+}
+
+function updateMotion(event: MediaQueryListEvent) {
+  systemReduced.value = event.matches;
+}
+
+watch([playerLoaded, enemyLoaded, arrivalComplete], ([player, enemy, arrived]) => {
+  if (mode.value === '2d' && player && enemy && arrived) enterFaceoff();
 });
+
+watch(
+  () => [props.ready, props.failed] as const,
+  ([ready, failed]) => {
+    if (mode.value === '3d') {
+      intro3D?.setReady(ready && !failed);
+      if (ready && !failed && skipRequested.value) {
+        emitCompleteOnce();
+      }
+      return;
+    }
+    tryReveal2D();
+  },
+);
+
+onMounted(() => {
+  const ownerWin = rootEl.value?.ownerDocument.defaultView ?? window;
+  motionQuery = ownerWin.matchMedia('(prefers-reduced-motion: reduce)');
+  systemReduced.value = motionQuery.matches;
+  motionQuery.addEventListener('change', updateMotion);
+
+  if (reduceMotion.value) {
+    mode.value = '2d';
+    start2DSequence();
+    return;
+  }
+
+  void mount3D();
+});
+
 onBeforeUnmount(() => {
+  unmounted = true;
+  destroy3D();
   timers.forEach(clearTimeout);
   motionQuery?.removeEventListener('change', updateMotion);
 });
@@ -233,6 +386,18 @@ onBeforeUnmount(() => {
   color: #fff;
   font-family: 'Bahnschrift', 'Microsoft YaHei', sans-serif;
   --intro-ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+.battle-entrance.is-3d {
+  background: #030918;
+}
+.battle-entrance.is-3d.is-reveal {
+  background: transparent;
+  pointer-events: none;
+}
+.entrance-stage-3d {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
 }
 .entrance-scene {
   position: absolute;
@@ -535,9 +700,9 @@ onBeforeUnmount(() => {
   transform: rotate(-12deg);
   opacity: 0;
 }
-.is-faceoff,
-.is-cut,
-.is-reveal {
+.is-2d.is-faceoff,
+.is-2d.is-cut,
+.is-2d.is-reveal {
   .entrance-fighter.is-player {
     animation: intro-player 0.95s var(--intro-ease) both;
   }
@@ -560,7 +725,7 @@ onBeforeUnmount(() => {
     animation: intro-speed 0.8s calc(0.45s + var(--line) * 0.09s) ease-out both;
   }
 }
-.is-reveal {
+.is-2d.is-reveal {
   .entrance-scene {
     visibility: hidden;
   }
@@ -704,6 +869,19 @@ onBeforeUnmount(() => {
     font-size: 7px;
     letter-spacing: 0.25em;
   }
+}
+@media (max-height:500px), (max-width:520px) {
+  .entrance-controls { top:max(5px,var(--bp-safe-top,0px)); right:max(8px,var(--bp-safe-right,0px)); gap:4px; }
+  .entrance-controls button { min-height:30px; padding:4px 8px; }
+  .entrance-fighter { top:12%; bottom:12%; }
+  .entrance-image-window img { object-position:50% 0; }
+  .entrance-nameplate { width:36%; bottom:14%; }
+  .entrance-nameplate strong { font-size:clamp(17px,3.1cqi,27px); }
+  .entrance-versus { width:min(18%,96px); }
+  .entrance-versus strong, .entrance-vs-echo { font-size:clamp(34px,8cqi,65px); }
+  .entrance-topline { top:10%; }
+  .entrance-bottomline { bottom:5%; }
+  .entrance-status { bottom:max(3%,var(--bp-safe-bottom,0px)); padding:4px 8px; }
 }
 @keyframes intro-orbit {
   to {

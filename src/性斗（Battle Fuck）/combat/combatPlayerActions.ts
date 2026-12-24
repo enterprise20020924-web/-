@@ -4,6 +4,7 @@ export interface SkillCostContext {
   bossId?: string;
   edenStaminaCostMultiplier?: number;
   heisakiSkillCost?: number;
+  staminaCostMultiplier?: number;
 }
 
 export interface MuxinlanHonorMedalState {
@@ -24,6 +25,15 @@ export function calculateSkillDisplayCost(skill: Skill, context: SkillCostContex
 
   if (context.bossId === 'heisaki' && typeof context.heisakiSkillCost === 'number') {
     cost = context.heisakiSkillCost;
+  }
+
+  if (
+    typeof context.staminaCostMultiplier === 'number' &&
+    Number.isFinite(context.staminaCostMultiplier) &&
+    context.staminaCostMultiplier >= 0 &&
+    context.staminaCostMultiplier !== 1
+  ) {
+    cost = Math.floor(cost * context.staminaCostMultiplier);
   }
 
   return Math.max(0, Math.floor(cost));
@@ -118,12 +128,16 @@ export function createTemptedStatusBonus(stats: CombatStats): Record<string, num
   };
 }
 
+export const tributeRange = { experience: [20, 80], credit: [100, 1000] } as const;
+
+export function equipmentSkillConsumesTurn(skill: { id: string }): boolean {
+  return skill.id === 'equipment_smiling_blade_strike' || skill.id === 'equipment_undying_star_flare';
+}
+
 export function rollTributePenalty(random = Math.random): {
   expLoss: number;
   coinLoss: number;
 } {
-  return {
-    expLoss: 20 + Math.floor(random() * 61),
-    coinLoss: 100 + Math.floor(random() * 901),
-  };
+  const roll = ([min, max]: readonly [number, number]) => min + Math.floor(random() * (max - min + 1));
+  return { expLoss: roll(tributeRange.experience), coinLoss: roll(tributeRange.credit) };
 }

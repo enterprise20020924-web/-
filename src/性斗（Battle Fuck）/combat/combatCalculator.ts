@@ -199,15 +199,11 @@ export function checkCritical(
   skillCritModifier: number,
   critRateBonus = 0,
 ): boolean {
-  // 计算最终暴击率 = 基础暴击率 + (幸运 / 8) + 技能修正
-  const finalCritRate = attackerCrit + attackerLuck / 8 + skillCritModifier + critRateBonus;
+  return Math.random() * 100 < criticalChance(attackerCrit, attackerLuck, skillCritModifier, critRateBonus);
+}
 
-  // 暴击率最低0%,最高100%
-  const clampedCritRate = Math.max(0, Math.min(100, finalCritRate));
-
-  // 随机判定
-  const roll = Math.random() * 100;
-  return roll < clampedCritRate;
+function criticalChance(crit: number, luck: number, skillBonus: number, bonus = 0) {
+  return Math.max(0, Math.min(100, crit + luck / 8 + skillBonus + bonus));
 }
 
 /**
@@ -247,6 +243,88 @@ function getDamageModifier(attacker: Character, target: Character): number {
   return modifier;
 }
 
+export type AttackModifiers = {
+  guaranteedHit?: boolean;
+  lockedHitRate?: number;
+  guaranteedCrit?: boolean;
+  damageMultiplier?: number;
+  critDamageBoost?: number;
+  extraHitCount?: number;
+  critRateBonus?: number;
+  attackerLevelOverride?: number;
+  targetLevelOverride?: number;
+};
+
+function hitValues(
+  attacker: Character,
+  target: Character,
+  base: number,
+  isPlayer: boolean,
+  mods: AttackModifiers | undefined,
+  modifier: number,
+  cap: number,
+  critical: boolean,
+  partial: boolean,
+) {
+  const criticalScale = 1.5 + (mods?.critDamageBoost || 0) / 100;
+  let value = critical ? Math.floor(base * criticalScale) : base;
+  const factor = mods?.damageMultiplier;
+  if (factor && factor > 0 && factor !== 1) value = Math.floor(value * factor);
+  const reduced = applyDefenseReduction(
+    value,
+    target.stats.baseEndurance,
+    isPlayer,
+    mods?.attackerLevelOverride ?? attacker.stats.level,
+    mods?.targetLevelOverride ?? target.stats.level,
+  );
+  const beforeCap = Math.max(1, Math.floor(reduced * modifier));
+  const bounded = Math.min(cap, beforeCap);
+  return { damage: partial ? Math.floor(bounded * 0.5) : bounded, beforeCap, criticalScale };
+}
+
+function hitCountFor(skill: SkillData, mods?: AttackModifiers) {
+  const raw = Number(skill.hitCount ?? 1);
+  return (Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 1) + (mods?.extraHitCount || 0);
+}
+function evadeFor(attacker: Character, target: Character, skill: SkillData, mods?: AttackModifiers) {
+  const rate = mods?.lockedHitRate;
+  const lockedHitRate = typeof rate === 'number' && Number.isFinite(rate) ? Math.min(100, Math.max(0, rate)) : null;
+  const dodge =
+    lockedHitRate !== null
+      ? { dodgeChance: 100 - lockedHitRate, partialDodgeChance: 0, fullDodgeChance: 100 - lockedHitRate }
+      : mods?.guaranteedHit
+        ? null
+        : calculateDodgeChances(
+            attacker.stats.luck,
+            target.stats.evasion,
+            skill.accuracy,
+            target.stats.dodgeProfileEvasion,
+          );
+  return { lockedHitRate, dodge };
+}
+export function forecastAttack(attacker: Character, target: Character, skill: SkillData, mods?: AttackModifiers) {
+  const base = calculateBaseDamage(attacker, target, skill);
+  const count = skill.damageFormula.length ? Math.max(0, hitCountFor(skill, mods)) : 0;
+  const modifier = getDamageModifier(attacker, target),
+    cap = Math.floor(target.stats.maxPleasure * 0.4);
+  const hit = (critical: boolean, partial = false) =>
+    hitValues(attacker, target, base, true, mods, modifier, cap, critical, partial).damage * count;
+  const crit = mods?.guaranteedCrit
+    ? 100
+    : criticalChance(attacker.stats.crit, attacker.stats.luck, skill.critModifier, mods?.critRateBonus);
+  const dodge = evadeFor(attacker, target, skill, mods).dodge ?? { partialDodgeChance: 0, fullDodgeChance: 0 };
+  const normal = hit(crit >= 100);
+  const high = crit > 0 ? hit(true) : normal;
+  return {
+    normal,
+    high,
+    low: dodge.fullDodgeChance > 0 ? 0 : dodge.partialDodgeChance > 0 ? hit(crit >= 100, true) : normal,
+    count,
+    crit,
+    ...dodge,
+  };
+}
+
 /**
  * 执行完整的战斗计算
  * @param attacker 攻击者
@@ -260,16 +338,7 @@ export function executeAttack(
   target: Character,
   skill: SkillData,
   isPlayerAttacking: boolean = false,
-  talentModifiers?: {
-    guaranteedHit?: boolean;
-    guaranteedCrit?: boolean;
-    damageMultiplier?: number;
-    critDamageBoost?: number;
-    extraHitCount?: number;
-    critRateBonus?: number;
-    attackerLevelOverride?: number;
-    targetLevelOverride?: number;
-  },
+  talentModifiers?: AttackModifiers,
 ): CombatResult {
   attacker = toRaw(attacker);
   target = toRaw(target);
@@ -283,10 +352,8 @@ export function executeAttack(
   }[] = [];
 
   // 获取连击次数，默认为1。hitCount=0 是纯支援/控制技能，不能被 || 误判为1段攻击。
-  const normalizedHitCount = Number(skill.hitCount ?? 1);
-  const baseHitCount = Number.isFinite(normalizedHitCount) ? Math.max(0, Math.floor(normalizedHitCount)) : 1;
   const extraHits = talentModifiers?.extraHitCount || 0;
-  const hitCount = baseHitCount + extraHits;
+  const hitCount = hitCountFor(skill, talentModifiers);
 
   if (extraHits > 0) {
     logs.push(`【天赋效果】连击+${extraHits}`);
@@ -319,14 +386,10 @@ export function executeAttack(
 
   const modifier = getDamageModifier(attacker, target);
   const maxPleasureCap = Math.floor(target.stats.maxPleasure * 0.4);
-  const dodge = talentModifiers?.guaranteedHit
-    ? null
-    : calculateDodgeChances(
-        attacker.stats.luck,
-        target.stats.evasion,
-        skill.accuracy,
-        target.stats.dodgeProfileEvasion,
-      );
+  const { dodge, lockedHitRate } = evadeFor(attacker, target, skill, talentModifiers);
+  if (lockedHitRate !== null) {
+    logs.push(`【魔装锁命】绝对命中率锁定为 ${lockedHitRate}%（无视双方增减益）`);
+  }
   // 对每次攻击进行独立判定
   for (let i = 0; i < hitCount; i++) {
     if (hitCount > 1) {
@@ -361,12 +424,23 @@ export function executeAttack(
         );
     if (critical) criticalHits++;
 
-    let finalDamage = baseDamage;
+    const {
+      damage: finalDamage,
+      beforeCap: damageBeforeCapAfterModifiers,
+      criticalScale: critMultiplier,
+    } = hitValues(
+      attacker,
+      target,
+      baseDamage,
+      isPlayerAttacking,
+      talentModifiers,
+      modifier,
+      maxPleasureCap,
+      critical,
+      isPartiallyDodged,
+    );
 
     if (critical) {
-      // 基础暴击倍率1.5，天赋可额外增加
-      const critMultiplier = 1.5 + (talentModifiers?.critDamageBoost || 0) / 100;
-      finalDamage = Math.floor(baseDamage * critMultiplier);
       if (talentModifiers?.critDamageBoost) {
         logs.push(`暴击! 伤害提升${Math.floor(critMultiplier * 100)}%（含天赋加成）`);
       } else {
@@ -382,36 +456,10 @@ export function executeAttack(
       talentModifiers.damageMultiplier > 0 &&
       talentModifiers.damageMultiplier !== 1
     ) {
-      finalDamage = Math.floor(finalDamage * talentModifiers.damageMultiplier);
       logs.push(`伤害倍率: x${talentModifiers.damageMultiplier}`);
     }
 
-    // 4. 应用防御减伤（玩家攻击时应用等级压制）
-    const targetEndurance = target.stats.baseEndurance;
-    const damageAfterDefense = applyDefenseReduction(
-      finalDamage,
-      targetEndurance,
-      isPlayerAttacking,
-      talentModifiers?.attackerLevelOverride ?? attacker.stats.level,
-      talentModifiers?.targetLevelOverride ?? target.stats.level,
-    );
-    finalDamage = damageAfterDefense;
-
-    // 5. 应用buff修正
-    finalDamage = Math.max(1, Math.floor(finalDamage * modifier));
-    const damageBeforeCapAfterModifiers = finalDamage;
-
-    // 6. 应用快感上限限制（每次攻击独立计算，最多造成目标最大快感的40%）
-    let cappedByLimit = false;
-    if (finalDamage > maxPleasureCap) {
-      finalDamage = maxPleasureCap;
-      cappedByLimit = true;
-    }
-
-    if (isPartiallyDodged) {
-      // 先应用每次攻击的快感上限，再减半，确保部分闪避最多承受半个上限。
-      finalDamage = Math.floor(finalDamage * 0.5);
-    }
+    const cappedByLimit = damageBeforeCapAfterModifiers > maxPleasureCap;
 
     hits.push({ damage: finalDamage, isCritical: critical, isDodged: false, isPartiallyDodged });
     totalActualDamage += finalDamage;

@@ -40,8 +40,8 @@ export function createCampusTravelDraft(
   period: CampusSchedulePeriod,
   selectedName: string | null,
   random: () => number = Math.random,
+  candidates = getCampusTravelCandidates(destination, period),
 ): CampusTravelDraft {
-  const candidates = getCampusTravelCandidates(destination, period);
   if (selectedName !== null && !candidates.some(entry => entry.person.name === selectedName)) {
     throw new Error('对方已不在这个地点，请重新选择。');
   }

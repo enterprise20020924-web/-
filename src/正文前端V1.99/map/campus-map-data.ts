@@ -339,6 +339,15 @@ export const campusLocations = campusDestinations.map(destination => {
 });
 export type CampusLocation = (typeof campusLocations)[number];
 
+export const campusLocationById = new Map<number, CampusLocation>(campusLocations.map(loc => [loc.id, loc]));
+export const campusRegionDirectory = new Map(campusRegions.map(region => {
+  const locations = campusLocations.filter(loc => loc.region === region);
+  const categories = new Set<string>([region.category, ...locations.map(loc => loc.landmark.category)]);
+  const names = locations.map(loc => loc.name + loc.landmark.aliases.join('')).join('');
+  const searchText = (region.name + region.category + names).toLowerCase();
+  return [region.id, { region, locations, categories, searchText }] as const;
+}));
+
 function normalize(value: string) {
   return value
     .normalize('NFKC')

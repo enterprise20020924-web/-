@@ -3,7 +3,7 @@
     <button
       ref="trigger"
       type="button"
-      class="amami-map-quick-tab amami-map-follow-tab"
+      class="amami-map-follow-tab"
       :class="{ 'has-places': people.length > 0 }"
       aria-label="关注的人"
       title="打开关注的人"
@@ -11,8 +11,7 @@
       :aria-controls="panelId"
       @click="emit('update:open', !open)"
     >
-      <MapIcon name="heart" /><span>关注的人</span><b v-if="people.length">{{ people.length }}</b
-      ><MapIcon name="chevron" />
+      <MapIcon name="heart" /><span>关注的人</span><b v-if="people.length">{{ people.length }}</b>
     </button>
     <Transition name="amami-quick-drawer">
       <aside
@@ -112,7 +111,7 @@ function close(restoreFocus = false) {
   if (restoreFocus) nextTick(() => trigger.value?.focus({ preventScroll: true }));
 }
 function handleOutside(event: PointerEvent) {
-  if (props.open && root.value && !event.composedPath().includes(root.value)) close();
+  if (props.open && root.value && !root.value.closest('[inert]') && !event.composedPath().includes(root.value)) close();
 }
 async function removePerson(name: string) {
   const index = visiblePeople.value.findIndex(entry => entry.person.name === name);

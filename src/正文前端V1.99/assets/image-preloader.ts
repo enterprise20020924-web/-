@@ -1,3 +1,4 @@
+import { canonicalImageSource } from './persistent-image-cache';
 import type {
   ImageAssetGroup,
   ImagePreloadController,
@@ -12,16 +13,10 @@ const GROUP_LABELS: Record<ImageAssetGroup, string> = {
   scenes: '校园场景',
   cg: '战斗 CG',
 };
-type AssetState = { asset: PreloadImageAsset; status: 'pending' | 'loading' | 'loaded' | 'failed'; reason: string };
 export type ImageAssetLoader = (url: string, signal: AbortSignal) => Promise<void>;
 
 /** Warm normal <img> requests, so all existing frames reuse the HTTP image cache. */
 export function createBrowserImageLoader(host: Window & typeof globalThis, timeoutMs = 45_000): ImageAssetLoader {
-  // Keep a bounded decoded working set; the full collection remains in the HTTP cache.
-  const decodedImages = new Map<string, HTMLImageElement>();
-  const decodedBudget = 96 * 1024 * 1024;
-  let decodedBytes = 0;
-
   return (url, signal) =>
     new Promise<void>((resolve, reject) => {
       const image = new host.Image();
@@ -37,13 +32,6 @@ export function createBrowserImageLoader(host: Window & typeof globalThis, timeo
           image.removeAttribute('src');
           reject(error);
           return;
-        }
-        decodedImages.set(url, image);
-        decodedBytes += image.naturalWidth * image.naturalHeight * 4;
-        while (decodedBytes > decodedBudget && decodedImages.size > 0) {
-          const [key, oldest] = decodedImages.entries().next().value!;
-          decodedBytes -= oldest.naturalWidth * oldest.naturalHeight * 4;
-          decodedImages.delete(key);
         }
         resolve();
       };
@@ -63,129 +51,206 @@ export function createBrowserImageLoader(host: Window & typeof globalThis, timeo
         }
       };
       image.onerror = () => finish(new Error('图片地址暂时无法加载'));
-      // Deliberately keep the consumer's exact URL and request mode: no cache-busting,
-      // crossOrigin, isolated CacheStorage, or blob URL that the real <img> would miss.
       image.src = url;
     });
 }
 
+type ProgressGroup = ImagePreloadProgress['groups'][number];
+type WorkItem = { rows: PreloadImageAsset[] };
+type AssetList = PreloadImageAsset[] | (() => Promise<PreloadImageAsset[]>);
+
 export function createImagePreloader(
-  assets: PreloadImageAsset[],
+  assets: AssetList,
   load: ImageAssetLoader,
-  concurrency = 6,
+  concurrency = 2,
   restore?: () => Promise<Set<string>>,
+  foregroundPending?: () => Promise<void> | undefined,
+  host: typeof globalThis = globalThis,
 ): ImagePreloadController {
-  const states: AssetState[] = [...new Map(assets.map(asset => [new URL(asset.url).href, asset])).values()].map(
-    asset => ({ asset, status: 'pending', reason: '' }),
-  );
+  const limit = Math.min(2, Math.max(1, concurrency));
   const listeners = new Set<(progress: ImagePreloadProgress) => void>();
+  const groups = new Map<ImageAssetGroup, ProgressGroup>(
+    (Object.keys(GROUP_LABELS) as ImageAssetGroup[]).map(id => [id, { id, label: GROUP_LABELS[id], total: 0, loaded: 0 }]),
+  );
+  const failures = new Map<WorkItem, string>();
   const abort = new AbortController();
+  let queue: WorkItem[] = [];
+  let cursor = 0;
+  let total = 0, loaded = 0, failed = 0, active = 0, workers = 0;
+  let indexed = false, restored = !restore, restoring = false;
+  let framePending = false, scheduled = false;
   let status: ImagePreloadStatus = 'idle';
-  let runPromise: Promise<void> | undefined;
-  let disposed = false;
-  let restored = !restore;
+  let run: { promise: Promise<void>; finish(): void } | undefined;
+
+  function index(rows: PreloadImageAsset[]) {
+    const unique = new Map<string, WorkItem>();
+    const seen = new Set<string>();
+    for (const row of rows) {
+      const url = new URL(row.url);
+      const href = url.href;
+      if (seen.has(href)) continue;
+      seen.add(href);
+      const key = canonicalImageSource(url);
+      const asset = row.url === href ? row : { ...row, url: href };
+      const item = unique.get(key);
+      if (item) item.rows.push(asset);
+      else unique.set(key, { rows: [asset] });
+      groups.get(row.group)!.total++;
+    }
+    queue = [...unique.values()];
+    total = seen.size;
+    indexed = true;
+  }
+  if (Array.isArray(assets)) index(assets);
 
   const snapshot = (): ImagePreloadProgress => ({
-    status,
-    total: states.length,
-    loaded: states.filter(state => state.status === 'loaded').length,
-    failed: states.filter(state => state.status === 'failed').length,
-    active: states.filter(state => state.status === 'loading').length,
-    groups: (Object.keys(GROUP_LABELS) as ImageAssetGroup[]).map(id => ({
-      id,
-      label: GROUP_LABELS[id],
-      total: states.filter(state => state.asset.group === id).length,
-      loaded: states.filter(state => state.asset.group === id && state.status === 'loaded').length,
-    })),
-    failures: states.filter(state => state.status === 'failed').map(({ asset, reason }) => ({ ...asset, reason })),
+    status, total, loaded, failed, active,
+    groups: Array.from(groups.values(), group => ({ ...group })),
+    failures: Array.from(failures, ([item, reason]) => item.rows.map(row => ({ ...row, reason }))).flat(),
   });
-  const emit = () => {
-    const progress = snapshot();
-    listeners.forEach(listener => listener(progress));
-  };
-  const worker = async () => {
-    while (!disposed && status === 'running') {
-      const next = states.find(state => state.status === 'pending');
-      if (!next) return;
-      next.status = 'loading';
-      emit();
-      try {
-        await load(next.asset.url, abort.signal);
-        next.status = 'loaded';
-      } catch (error) {
-        next.status = 'failed';
-        next.reason = error instanceof Error ? error.message : String(error);
-      }
-      if (!disposed) emit();
+  function publish() {
+    if (framePending || !listeners.size) return;
+    framePending = true;
+    const frame = () => {
+      framePending = false;
+      if (!listeners.size) return;
+      const progress = snapshot();
+      listeners.forEach(listener => listener(progress));
+    };
+    if (host.requestAnimationFrame) host.requestAnimationFrame(frame);
+    else host.setTimeout(frame, 16);
+  }
+  function complete(item: WorkItem) {
+    loaded += item.rows.length;
+    for (const row of item.rows) groups.get(row.group)!.loaded++;
+  }
+  function fail(item: WorkItem, error: unknown) {
+    failed += item.rows.length;
+    failures.set(item, error instanceof Error ? error.message : String(error));
+  }
+  function finish() {
+    run?.finish();
+    run = undefined;
+    publish();
+  }
+
+  async function execute(item: WorkItem) {
+    workers++;
+    active += item.rows.length;
+    publish();
+    try {
+      await load(item.rows[0].url, abort.signal);
+      complete(item);
+    } catch (error) {
+      fail(item, error);
+    } finally {
+      workers--;
+      active -= item.rows.length;
+      publish();
+      schedule();
     }
-  };
+  }
+
+  function dispatch() {
+    scheduled = false;
+    while (status === 'running' && workers < limit && cursor < queue.length && !foregroundPending?.()) {
+      void execute(queue[cursor++]);
+    }
+    schedule();
+  }
+
+  function schedule() {
+    if (!run || restoring) return;
+    if (status === 'paused' || cursor === queue.length) {
+      if (!workers) {
+        if (status !== 'paused') status = failed ? 'partial' : 'complete';
+        finish();
+      }
+      return;
+    }
+    if (scheduled || workers >= limit) return;
+    scheduled = true;
+    const busy = foregroundPending?.();
+    if (busy) {
+      void busy.then(() => { scheduled = false; schedule(); });
+    } else if (host.requestIdleCallback) {
+      host.requestIdleCallback(dispatch, { timeout: 250 });
+    } else {
+      // WebKit gets a new task between batches. Node has no rendering loop.
+      if (host.document) host.setTimeout(dispatch, 0);
+      else queueMicrotask(dispatch);
+    }
+  }
+
+  async function restoreQueue() {
+    restoring = true;
+    try {
+      if (!indexed && typeof assets === 'function') index(await assets());
+      if (!restored) {
+        const cached = await restore!();
+        if (cached.size) {
+          queue = queue.filter(item => {
+            if (!item.rows.some(row => cached.has(row.url))) return true;
+            complete(item);
+            return false;
+          });
+        }
+        restored = true;
+      }
+    } catch (error) {
+      while (cursor < queue.length) fail(queue[cursor++], error);
+      if (!abort.signal.aborted) status = 'partial';
+      finish();
+      return;
+    } finally {
+      restoring = false;
+    }
+    if (status === 'restoring') status = 'running';
+    publish();
+    schedule();
+  }
+
   return {
     snapshot,
     subscribe(listener) {
-      if (disposed) return () => {};
+      if (abort.signal.aborted) return () => {};
       listeners.add(listener);
       listener(snapshot());
       return () => listeners.delete(listener);
     },
     start() {
-      if (disposed || status === 'complete') return Promise.resolve();
-      if (status === 'running' || status === 'restoring') return runPromise!;
-      states
-        .filter(state => state.status === 'failed')
-        .forEach(state => {
-          state.status = 'pending';
-          state.reason = '';
-        });
-      status = restored ? 'running' : 'restoring';
-      emit();
-      if (runPromise) return runPromise;
-      runPromise = (async () => {
-        if (!restored) {
-          try {
-            const cached = await restore!();
-            if (disposed) return;
-            for (const state of states) if (cached.has(new URL(state.asset.url).href)) state.status = 'loaded';
-            restored = true;
-          } catch (error) {
-            if (disposed) return;
-            for (const state of states) {
-              if (state.status === 'pending') {
-                state.status = 'failed';
-                state.reason = error instanceof Error ? error.message : String(error);
-              }
-            }
-            status = 'partial';
-            emit();
-            return;
-          }
-        }
-        if (disposed) return;
-        if (snapshot().status === 'paused') {
-          emit();
-          return;
-        }
-        status = 'running';
-        emit();
-        await Promise.all(Array.from({ length: Math.min(Math.max(1, concurrency), states.length) }, worker));
-        if (disposed) return;
-        if (states.every(state => state.status === 'loaded')) status = 'complete';
-        else if (status === 'running') status = 'partial';
-        emit();
-      })().finally(() => {
-        runPromise = undefined;
-      });
-      return runPromise;
+      if (abort.signal.aborted || status === 'complete') return Promise.resolve();
+      if (run && status !== 'paused') return run.promise;
+      if (failures.size) {
+        queue = queue.slice(cursor).concat([...failures.keys()]);
+        cursor = 0;
+        failures.clear();
+        failed = 0;
+      }
+      const needsRestore = !indexed || !restored;
+      status = needsRestore ? 'restoring' : 'running';
+      if (!run) {
+        let finishRun!: () => void;
+        const promise = new Promise<void>(resolve => { finishRun = resolve; });
+        run = { promise, finish: finishRun };
+      }
+      const { promise } = run;
+      publish();
+      if (needsRestore && !restoring) void restoreQueue();
+      else schedule();
+      return promise;
     },
     pause() {
-      if (status !== 'running' && status !== 'restoring') return;
+      if (!run) return;
       status = 'paused';
-      emit();
+      publish();
+      schedule();
     },
     dispose() {
-      disposed = true;
-      status = 'paused';
       listeners.clear();
+      status = 'paused';
       abort.abort();
+      finish();
     },
   };
 }

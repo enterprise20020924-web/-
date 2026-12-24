@@ -64,10 +64,6 @@ function isPlausibleSpeakerLabel(label: string) {
   return !/[，,。！？!?；;、]/.test(normalizedLabel);
 }
 
-function isPlausibleActionSpeakerLabel(label: string) {
-  return isPlausibleSpeakerLabel(label) && !isNonPersonSpeakerLabel(label.trim());
-}
-
 function uniqueNonEmpty(values: Array<string | null | undefined>) {
   const seen = new Set<string>();
   const result: string[] = [];
@@ -85,6 +81,64 @@ function uniqueNonEmpty(values: Array<string | null | undefined>) {
   return result;
 }
 
+const coreNames = coreCharacterNames.filter(name => name.length >= 2 && isPlausibleSpeakerLabel(name));
+const profileAliases = fullbodyPortraitProfiles.map(profile => profile.names.filter(isPlausibleSpeakerLabel));
+const registeredProfileAliases = new Map<string, string>();
+
+// 终点记录登记序号。失配时沿后缀继续，所以重叠的人名也能同时命中。
+type NameNode = { next: Map<string, number>; suffix: number; owners: number[] };
+const nameIndex: NameNode[] = [{ next: new Map(), suffix: 0, owners: [] }];
+
+function registerPattern(key: string, owner: number) {
+  let node = nameIndex[0];
+  for (const char of key) {
+    let next = node.next.get(char);
+    if (next === undefined) {
+      next = nameIndex.length;
+      node.next.set(char, next);
+      nameIndex.push({ next: new Map(), suffix: 0, owners: [] });
+    }
+    node = nameIndex[next];
+  }
+  if (!node.owners.includes(owner)) node.owners.push(owner);
+}
+
+coreNames.forEach((name, index) => registerPattern(normalizeCharacterLookupText(name), index));
+fullbodyPortraitProfiles.forEach((profile, index) => {
+  const seen = new Set<string>();
+  for (const alias of profile.names) {
+    const key = normalizeCharacterLookupText(alias);
+    if (key.length < 2 || seen.has(key)) continue;
+    seen.add(key);
+    registerPattern(key, coreNames.length + index);
+    if (!registeredProfileAliases.has(key) && isPlausibleSpeakerLabel(alias)) registeredProfileAliases.set(key, alias);
+  }
+});
+
+const queue = [...nameIndex[0].next.values()];
+for (let index = 0; index < queue.length; index++) {
+  const node = nameIndex[queue[index]];
+  for (const [char, child] of node.next) {
+    let suffix = node.suffix;
+    while (suffix && !nameIndex[suffix].next.has(char)) suffix = nameIndex[suffix].suffix;
+    const target = nameIndex[suffix].next.get(char) ?? 0;
+    nameIndex[child].suffix = target;
+    nameIndex[child].owners.push(...nameIndex[target].owners);
+    queue.push(child);
+  }
+}
+
+function findMentionedNames(text: string) {
+  const hits = new Uint8Array(coreNames.length + profileAliases.length);
+  let node = 0;
+  for (const char of normalizeCharacterLookupText(text)) {
+    while (node && !nameIndex[node].next.has(char)) node = nameIndex[node].suffix;
+    node = nameIndex[node].next.get(char) ?? 0;
+    for (const owner of nameIndex[node].owners) hits[owner] = 1;
+  }
+  return hits;
+}
+
 function resolveRegisteredProfileAlias(label: string) {
   const normalizedLabel = normalizeCharacterLookupText(label);
   if (normalizedLabel.length < 2) {
@@ -94,14 +148,7 @@ function resolveRegisteredProfileAlias(label: string) {
   const registeredName = resolveRegisteredCanonicalCharacterName(label);
   if (registeredName !== null && isPlausibleSpeakerLabel(registeredName)) return registeredName;
 
-  for (const profile of fullbodyPortraitProfiles) {
-    const alias = profile.names.find(name => normalizeCharacterLookupText(name) === normalizedLabel);
-    if (alias !== undefined && isPlausibleSpeakerLabel(alias)) {
-      return alias;
-    }
-  }
-
-  return null;
+  return registeredProfileAliases.get(normalizedLabel) ?? null;
 }
 
 export function deriveKnownCharactersForContent(
@@ -113,48 +160,25 @@ export function deriveKnownCharactersForContent(
   const speakerCandidates = new Set<string>();
   const selfNamedCandidates = new Set<string>();
   const userAliases = new Set(uniqueNonEmpty(['{{user}}', currentUserAlias, systemUserAlias, '你', '我']));
-  const normalizedContent = normalizeCharacterLookupText(content);
-  for (const name of coreCharacterNames) {
-    if (
-      name.length >= 2 &&
-      isPlausibleSpeakerLabel(name) &&
-      normalizedContent.includes(normalizeCharacterLookupText(name)) &&
-      !userAliases.has(name)
-    ) {
-      speakerCandidates.add(name);
-    }
-  }
+  const hits = findMentionedNames(content);
+  coreNames.forEach((name, index) => {
+    if (hits[index] && !userAliases.has(name)) speakerCandidates.add(name);
+  });
   const registeredFallbackNpc = resolveRegisteredProfileAlias(fallbackNpc);
-  if (
-    registeredFallbackNpc !== null &&
-    content.includes(fallbackNpc) &&
-    isPlausibleSpeakerLabel(registeredFallbackNpc) &&
-    !userAliases.has(registeredFallbackNpc)
-  ) {
+  if (registeredFallbackNpc !== null && content.includes(fallbackNpc) && !userAliases.has(registeredFallbackNpc)) {
     speakerCandidates.add(registeredFallbackNpc);
   }
 
-  for (const profile of fullbodyPortraitProfiles) {
-    const isProfileMentioned = profile.names.some(alias => {
-      const normalizedAlias = normalizeCharacterLookupText(alias);
-      return normalizedAlias.length >= 2 && normalizedContent.includes(normalizedAlias);
-    });
-
-    if (!isProfileMentioned) {
-      continue;
+  profileAliases.forEach((aliases, index) => {
+    if (hits[coreNames.length + index]) {
+      for (const alias of aliases) speakerCandidates.add(alias);
     }
-
-    for (const alias of profile.names) {
-      if (isPlausibleSpeakerLabel(alias)) {
-        speakerCandidates.add(alias);
-      }
-    }
-  }
+  });
 
   const colonMatches = content.matchAll(/^([^：:\n<>{}]{1,18})[：:]/gm);
   for (const match of colonMatches) {
     const registeredAlias = resolveRegisteredProfileAlias(match[1]);
-    if (registeredAlias !== null && isPlausibleSpeakerLabel(registeredAlias)) {
+    if (registeredAlias !== null) {
       speakerCandidates.add(registeredAlias);
     }
   }
@@ -162,7 +186,7 @@ export function deriveKnownCharactersForContent(
   const attributionMatches = content.matchAll(ATTRIBUTION_SPEAKER_PATTERN);
   for (const match of attributionMatches) {
     const registeredAlias = resolveRegisteredProfileAlias(match[1]);
-    if (registeredAlias !== null && isPlausibleSpeakerLabel(registeredAlias)) {
+    if (registeredAlias !== null) {
       speakerCandidates.add(registeredAlias);
     }
   }
@@ -170,7 +194,7 @@ export function deriveKnownCharactersForContent(
   const leadingActionMatches = content.matchAll(LEADING_ACTION_SPEAKER_PATTERN);
   for (const match of leadingActionMatches) {
     const registeredAlias = resolveRegisteredProfileAlias(match[1]);
-    if (registeredAlias !== null && isPlausibleActionSpeakerLabel(registeredAlias)) {
+    if (registeredAlias !== null) {
       speakerCandidates.add(registeredAlias);
     }
   }
@@ -178,7 +202,7 @@ export function deriveKnownCharactersForContent(
   const selfNamingMatches = content.matchAll(SELF_NAMING_PATTERN);
   for (const match of selfNamingMatches) {
     const registeredAlias = resolveRegisteredProfileAlias(match[1]);
-    if (registeredAlias !== null && isPlausibleSpeakerLabel(registeredAlias)) {
+    if (registeredAlias !== null) {
       speakerCandidates.add(registeredAlias);
       selfNamedCandidates.add(registeredAlias);
     }

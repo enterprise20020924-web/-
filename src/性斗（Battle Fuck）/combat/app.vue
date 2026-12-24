@@ -1,13 +1,15 @@
 <template>
   <div
+    ref="combatHost"
     class="combat-wrapper p3r-battle-root"
+    :data-design="stellar ? 'stellar' : 'tide'"
+    :data-paused="arenaClock.paused.value"
     :data-motion="motionReduced ? 'reduced' : 'full'"
     :class="[
       `combat-phase-${turnState.phase}`,
       `combat-menu-${activeMenu}`,
       {
         'combat-boss-mode': BossSystem.bossState.isBossFight,
-        'escape-failure-shake': isEscapeFailureShaking,
         'combat-inline': inlinePresentation,
         'is-standalone': !inlinePresentation,
       },
@@ -15,16 +17,27 @@
   >
     <P3RColiseumStage
       ref="coliseumStageRef"
+      :stellar="stellar"
+      :phone="phone"
+      :play-entrance="initialEmbeddedContext?.playEntrance ?? !phone"
+      :journal="journal"
+      :cast="cast"
+      :pending="session.pending.value"
+      :result-side="
+        isBattleFinished() && !resultOverlayDismissed
+          ? reportSide(turnState.phase, yamadaHanakoEscapeDraw, journal.record.stopped)
+          : undefined
+      "
       :player="player"
       :enemy="enemy"
       :turn-state="turnState"
-      :active-menu="activeMenu"
       :logs="logs"
       :player-bound-turns="playerBoundTurns"
       :enemy-bound-turns="enemyBoundTurns"
       :escape-actions="escapeActions"
       :equipped-equipment-skills="equippedEquipmentSkills"
       :has-equipment-skills="hasEquipmentSkills"
+      :magic-girl-ultimate="magicGirlUltimateView"
       :enemy-traits="displayedEnemyTraits"
       :player-resource-popups="playerResourcePopups"
       :enemy-resource-popups="enemyResourcePopups"
@@ -38,7 +51,6 @@
       :surrender-disabled-reason="isSinSurrenderDisabled ? '七宗罪封印' : '已封印'"
       :max-item-uses-per-battle="MAX_ITEM_USES_PER_BATTLE"
       :unusable-skill-feedback-id="unusableSkillFeedbackId"
-      :escape-failure-shaking="isEscapeFailureShaking"
       :motion-reduced="motionReduced"
       :display-mode="stageDisplayMode"
       :ui-scale="combatUiScale"
@@ -46,9 +58,14 @@
       :stage-location-label="stageLocationLabel"
       :stage-time-label="stageTimeLabel"
       :midnight-mode="stageMidnightMode"
-      :player-gender="playerGenderForAnnouncer"
       :phase-text="getPhaseText(turnState.phase)"
+      :binds-target="bindsTarget"
+      :skill-effects="getSkillEffectTooltipItems"
+      :item-effects="getItemEffectTooltipItems"
+      :phase-transition="phaseTransitionEffect"
+      :get-skill-cooldown="getSkillCooldown"
       :get-display-skill-cost="getDisplaySkillCost"
+      :estimate="estimateAttack"
       :is-skill-disabled="isSkillDisabled"
       :is-escape-action-disabled="isEscapeActionDisabledByView"
       :is-equipment-skill-disabled="isEquipmentSkillDisabled"
@@ -56,174 +73,59 @@
       :get-equipment-skill-remaining-uses="getEquipmentSkillRemainingUses"
       :has-reached-item-battle-limit="hasReachedItemBattleLimit"
       :get-item-battle-use-count="getItemBattleUseCount"
+      @toggle-design="changeDesign"
       @update:active-menu="activeMenu = $event"
-      @select-skill="handlePlayerSkill($event)"
-      @select-escape="handleEscapeActionByView($event)"
-      @select-item="handlePlayerItemClick($event)"
-      @select-equipment="handleEquipmentSkill($event)"
-      @skip-turn="handleSkipTurn"
-      @surrender="handleSurrender"
-      @self-pleasure="handleSelfPleasure"
-      @tempted="handleTempted"
-      @tribute="handleTribute"
+      @act="session.act"
       @return-to-story="handleReturnToStory"
       @toggle-motion="toggleMotion"
       @set-ui-scale="handleSetUiScale($event)"
-      @show-skill-tooltip="(skill, ev) => showSkillEffectTooltip(skill, ev)"
-      @show-escape-tooltip="(action, ev) => handleShowEscapeTooltipByView(action, ev)"
-      @show-item-tooltip="(item, ev) => showItemEffectTooltip(item, ev)"
-      @hide-tooltip="hideSkillEffectTooltip($event)"
     >
-      <template #boss-widgets>
-        <!-- 伊甸芙宁沉睡图标 -->
-        <div
-          v-if="
-            BossSystem.bossState.isBossFight &&
-            BossSystem.bossState.bossId === 'eden' &&
-            BossSystem.bossState.edenSleeping
-          "
-          class="eden-sleep-icon"
-        >
-          <i class="fas fa-bed sleep-icon" aria-label="沉睡"></i>
-        </div>
-
-        <!-- 黑崎晴雯债务显示 -->
-        <div
-          v-if="BossSystem.bossState.isBossFight && BossSystem.bossState.bossId === 'heisaki'"
-          class="heisaki-debt-display"
-        >
-          <div class="debt-container">
-            <div class="debt-icon"><i class="fas fa-coins" aria-hidden="true"></i></div>
-            <div class="debt-info">
-              <span class="debt-label">债务</span>
-              <span class="debt-value" :class="{ 'debt-danger': BossSystem.bossState.heisakiDebt > 0 }">
-                {{ BossSystem.bossState.heisakiDebt }}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <!-- 艾格妮丝卡路里显示 -->
-        <div
-          v-if="BossSystem.bossState.isBossFight && BossSystem.bossState.bossId === 'agnes'"
-          class="agnes-calorie-display"
-        >
-          <div class="calorie-container">
-            <div class="calorie-icon"><i class="fas fa-cake-candles" aria-hidden="true"></i></div>
-            <div class="calorie-info">
-              <span class="calorie-label">卡路里</span>
-              <span class="calorie-value" :class="{ 'calorie-high': BossSystem.bossState.agnesCalories >= 100 }">
-                {{ BossSystem.bossState.agnesCalories }}
-              </span>
-            </div>
-          </div>
-        </div>
-      </template>
     </P3RColiseumStage>
 
-    <!-- BOSS文字特效 -->
-    <div
-      v-if="bossOverlayText"
-      :key="bossDialogueKey"
-      class="boss-text-overlay active"
-      :class="{
-        'boss-text-muxinlan': BossSystem.bossState.isBossFight && BossSystem.bossState.bossId === 'muxinlan',
-        'boss-text-christine': BossSystem.bossState.isBossFight && BossSystem.bossState.bossId === 'christine',
-        'boss-text-eden': BossSystem.bossState.isBossFight && BossSystem.bossState.bossId === 'eden',
-      }"
-      @click="handleBossTextClick"
-    >
-      {{ bossOverlayText }}
-    </div>
-
-    <!-- BOSS阶段转换特效 -->
-    <div v-if="phaseTransitionEffect" class="phase-transition-effect" :class="phaseTransitionEffect">
-      <div class="transition-flash"></div>
-      <div class="transition-particles">
-        <div
-          v-for="i in 50"
-          :key="i"
-          class="particle"
-          :style="{ '--delay': i * 0.02 + 's', '--x': Math.random() * 100 + '%', '--y': Math.random() * 100 + '%' }"
-        ></div>
-      </div>
-      <div class="transition-shockwave"></div>
-    </div>
-
-    <!-- 粒子封印画布 -->
-    <canvas ref="sealCanvas" class="seal-canvas"></canvas>
-
     <CombatResultOverlay
-      v-if="turnState.phase === 'victory' || turnState.phase === 'defeat'"
+      v-if="(turnState.phase === 'victory' || turnState.phase === 'defeat') && !resultOverlayDismissed"
       :phase="turnState.phase"
+      :cast="cast"
+      :logs="logs"
+      :match="journal.record"
       :yamada-hanako-escape-draw="yamadaHanakoEscapeDraw"
       :cg-image-url="cgImageUrl"
       :cg-description="cgDescription"
+      :settling="settlementFinalizing"
+      :sending="sendingCombatLog"
+      :sent="combatLogSent"
+      :error-message="combatLogError"
+      :can-return-to-story="showReturnButton"
+      :title-override="resultTitleOverride"
+      :subtitle-override="resultSubtitleOverride"
       @image-error="handleCGImageError"
+      @stance="journal.record.stance = $event"
       @send-log="handleSendCombatLogToLLM"
+      @return-to-story="handleReturnToStory"
+      @close="resultOverlayDismissed = true"
     />
-
-    <div
-      v-if="skillEffectTooltip"
-      class="skill-effect-tooltip"
-      :style="{
-        left: `${skillEffectTooltip.left}px`,
-        top: `${skillEffectTooltip.top}px`,
-        width: `${skillEffectTooltip.width}px`,
-        maxHeight: `${skillEffectTooltip.maxHeight}px`,
-      }"
+    <button
+      v-if="isBattleFinished() && resultOverlayDismissed"
+      type="button"
+      class="a39-return-sheet"
+      @click="resultOverlayDismissed = false"
     >
-      <div class="skill-effect-tooltip-title">{{ skillEffectTooltip.title || '效果说明' }}</div>
-      <div
-        v-for="effect in skillEffectTooltip.effects"
-        :key="`${skillEffectTooltip.skillId}-${effect.label}-${effect.description}`"
-        class="skill-effect-tooltip-item"
-        :class="`tone-${effect.tone}`"
-      >
-        <span class="skill-effect-tooltip-label">{{ effect.label }}</span>
-        <p>{{ effect.description }}</p>
-      </div>
-    </div>
-
-    <!-- 装备技释放特效 -->
-    <div
-      v-if="equipmentSkillVisualEffect"
-      :key="equipmentSkillVisualEffect.key"
-      class="equipment-skill-visual"
-      :class="[`tone-${equipmentSkillVisualEffect.tone}`, `grade-${equipmentSkillVisualEffect.grade.toLowerCase()}`]"
-    >
-      <div class="equipment-skill-visual-sweep"></div>
-      <div class="equipment-skill-visual-sigil">
-        <span>{{ equipmentSkillVisualEffect.grade }}</span>
-      </div>
-      <div class="equipment-skill-visual-caption">
-        <span class="equipment-skill-visual-source">{{ equipmentSkillVisualEffect.equipmentName }}</span>
-        <span class="equipment-skill-visual-name">{{ equipmentSkillVisualEffect.skillName }}</span>
-      </div>
-    </div>
-
-    <!-- 协同作战立绘特效 -->
-    <div v-if="companionAssistEffect" class="companion-assist-effect">
-      <div class="companion-assist-strike"></div>
-      <img
-        v-if="companionAssistEffect.avatarUrl"
-        class="companion-assist-portrait"
-        :src="companionAssistEffect.avatarUrl"
-        :alt="companionAssistEffect.name"
-      />
-      <div class="companion-assist-caption">
-        <span class="companion-name">{{ companionAssistEffect.name }}</span>
-        <span class="companion-skill">{{ companionAssistEffect.skillName }}</span>
-      </div>
-    </div>
+      查看结算
+    </button>
   </div>
 </template>
 
 <script setup lang="ts">
-import P3RColiseumStage, { type EscapeActionView } from './components/P3RColiseumStage.vue';
+import P3RColiseumStage from './components/P3RColiseumStage.vue';
+import { arenaClock } from './arena39/clock';
+import { createMatchRecord, reportSide } from './arena39/record';
+import { createBattleSession } from './arena39/session';
+import { subject } from './arena39/framing';
+import { TIDE, EDEN } from './encounterRules';
+import type { EscapeActionView } from './arena39/stage-types';
 import { observeStageVisibility } from './stage/observeStageVisibility';
 import type { StageDisplayMode } from './stage/arena3dEngine';
-import type { AnnouncerGender } from './announcer/jikimaoAnnouncer';
+import { resolveDeviceMode } from '../../正文前端V1.99/device-mode';
 import { useSkylinkMotion } from '../shared/useSkylinkMotion';
 import {
   getEmbeddedCombatContext,
@@ -232,11 +134,45 @@ import {
   type CombatStageEnvironment,
 } from '../integration/embedded-context';
 const initialEmbeddedContext = getEmbeddedCombatContext();
+const chosenDesign = initialEmbeddedContext?.design ?? document.documentElement.dataset.arenaDesign;
+const phone = initialEmbeddedContext?.phone ?? (resolveDeviceMode(window) === 'phone');
+const stellar = ref(chosenDesign ? chosenDesign === 'stellar' : phone);
+function changeDesign() {
+  stellar.value = !stellar.value;
+  initialEmbeddedContext?.onDesignChange?.(stellar.value ? 'stellar' : 'tide');
+}
+let hostActive = initialEmbeddedContext?.initiallyVisible !== false;
+let intersects = false;
+arenaClock.pause();
+function updatePlayback() {
+  const live = hostActive && intersects && !document.hidden;
+  if (live) arenaClock.resume();
+  else arenaClock.pause();
+}
+function pause() {
+  hostActive = false;
+  updatePlayback();
+}
+function resume() {
+  hostActive = true;
+  updatePlayback();
+}
 const inlinePresentation =
-  document.documentElement.dataset.crossDistanceLayout === 'inline' || initialEmbeddedContext?.presentation === 'inline';
+  document.documentElement.dataset.crossDistanceLayout === 'inline' ||
+  initialEmbeddedContext?.presentation === 'inline';
 const { motionReduced, toggleMotion } = useSkylinkMotion();
 import _ from 'lodash';
-import { computed, defineAsyncComponent, markRaw, onMounted, onBeforeUnmount, ref, shallowRef, toRaw, watch } from 'vue';
+import {
+  computed,
+  defineAsyncComponent,
+  markRaw,
+  onMounted,
+  onBeforeUnmount,
+  ref,
+  shallowRef,
+  toRaw,
+  watch,
+} from 'vue';
 const coliseumStageRef = ref<InstanceType<typeof P3RColiseumStage> | null>(null);
 const stageDisplayMode = ref<StageDisplayMode>(
   initialEmbeddedContext?.displayMode ?? (inlinePresentation ? 'inline' : 'standalone'),
@@ -245,7 +181,6 @@ const combatUiScale = ref<1 | 1.2>(initialEmbeddedContext?.uiScale ?? 1);
 const stageLocationLabel = ref<string>(initialEmbeddedContext?.stageLocation ?? '');
 const stageTimeLabel = ref<string>(initialEmbeddedContext?.stageTime ?? '');
 const stageMidnightMode = ref<boolean>(Boolean(initialEmbeddedContext?.midnightMode));
-const playerGenderForAnnouncer = ref<AnnouncerGender>('female');
 const showReturnButton = computed(() => Boolean(getEmbeddedCombatContext()?.onReturnToStory));
 
 function handleReturnToStory() {
@@ -274,15 +209,11 @@ function isEscapeActionDisabledByView(action: EscapeActionView): boolean {
   return found ? isEscapeActionDisabled(found) : false;
 }
 
-function handleEscapeActionByView(action: EscapeActionView) {
+async function handleEscapeActionByView(action: EscapeActionView) {
   const found = escapeActions.value.find(item => item.id === action.id);
-  if (found) void handleEscapeAction(found);
+  if (found) await handleEscapeAction(found);
 }
 
-function handleShowEscapeTooltipByView(action: EscapeActionView, event: MouseEvent) {
-  const found = escapeActions.value.find(item => item.id === action.id);
-  if (found) showEscapeEffectTooltip(found, event);
-}
 import {
   applyPhaseEnemyData,
   buildChristineTransitionDialogues,
@@ -309,24 +240,8 @@ import {
   settleClimaxCount,
   type ClimaxLog,
 } from './combatClimax';
-import {
-  createBossClimaxLockActions,
-  createEdenAwakeningActions,
-  getBossClimaxTransition,
-  type BossClimaxAction,
-} from './combatClimaxBoss';
-import { buildCombatEndContext, createPostBattleRecoveryLogs, selectCombatCG } from './combatConclusion';
-import {
-  COOPERATION_CHANCE_STEP,
-  createCooperationCompanion,
-  createCooperationRoll,
-  getPresentCompanionNames,
-  hasMatchingCooperationIdentity,
-  hasActiveExorcismMazeSideQuest,
-  pickCooperationAction,
-  resolveCompanionSkillAttack,
-  type CooperationCompanion,
-} from './combatCooperation';
+import { createEdenAwakeningActions, getBossClimaxTransition, type BossClimaxAction } from './combatClimaxBoss';
+import { createPostBattleRecoveryLogs, selectCombatCG } from './combatConclusion';
 import {
   buildExorcismClimaxCounterKeys,
   createExorcismPhaseRuntimeConfig,
@@ -337,7 +252,7 @@ import {
   getExorcismSkillTags,
 } from './combatExorcismMechanics';
 import { getExorcismBossDefinitionMatch } from './exorcismBossDefinitions';
-import { buildCombatNarrationPrompt } from './combatLog';
+import { buildCombatNarrationPrompt, formatCombatAssistantMessage, type CombatNarrationOutcome } from './combatLog';
 import {
   buildSpecialNegativeItemSummary,
   calculateSelfPleasureChange,
@@ -346,6 +261,7 @@ import {
   getItemTemporaryBuffDuration,
   isSkillActionDisabled,
   rollTributePenalty,
+  equipmentSkillConsumesTurn,
   validateMuxinlanHonorMedalUse,
 } from './combatPlayerActions';
 import {
@@ -354,6 +270,9 @@ import {
   createHeisakiHighRaritySkillUsedActions,
   createHeisakiLowRarityHitActions,
   createPlayerAttackPreparation,
+  forecastPlayerAttack,
+  resolveAttackConditions,
+  passiveContext,
   createPlayerCriticalHitActions,
   createPlayerDamageDealtActions,
   createPlayerDodgedActions,
@@ -442,13 +361,7 @@ import { ensureBossBattleRecords, hasYamadaHanakoBeenChallenged } from '../share
 import { grantVictoryRewards } from './combatRewards';
 import { createCombatRuntime } from './combatRuntime';
 import { indexSpecialStatuses, statusListToEffects } from './combatStatusView';
-import {
-  createDefaultEnemy,
-  createDefaultPlayer,
-  getEnemyPortraitUrl,
-  resolvePlayerCustomAvatar,
-  savePlayerCustomAvatarBlob,
-} from './constants';
+import { createDefaultEnemy, createDefaultPlayer, getEnemyPortraitUrl, resolvePlayerCustomAvatar } from './constants';
 import {
   ENEMY_DATABASE,
   NAME_ALIASES,
@@ -518,15 +431,40 @@ import {
   type EquipmentSkillDefinition,
 } from '../shared/legendaryEquipment';
 import { XIAOYEYUE_MAGIC_GIRL_REQUIRED_NAME } from '../shared/xiaoyeyueMagicGirl';
+import {
+  MAGIC_GIRL_IDENTITY_ID,
+  MAGIC_GIRL_SLASH_SKILL_ID,
+  MAGIC_GIRL_SLASH_SKILL_NAME,
+  MAGIC_GIRL_TRANSFORM_DISMANTLE_MARGIN,
+  MAGIC_GIRL_TRANSFORM_FORM_NAME,
+  MAGIC_GIRL_TRANSFORM_LOCKED_HIT_RATE,
+  MAGIC_GIRL_TRANSFORM_NAME,
+  MAGIC_GIRL_TRANSFORM_PLEASURE_GAIN_MULTIPLIER,
+  MAGIC_GIRL_TRANSFORM_STAMINA_COST_MULTIPLIER,
+  MAGIC_GIRL_TRANSFORM_STATUS_KEY,
+  MAGIC_GIRL_ULTIMATE_NAME,
+  MAGIC_GIRL_ULTIMATE_USES_PER_BATTLE,
+  buildMagicGirlUltimateView,
+  calculateMoonshadowBonusTrueDamage,
+  createMoonshadowManaSlashSkill,
+  getBlazarStarburstDisabledReason,
+  getMagicGirlTransformDisabledReason,
+  isMagicGirlUltimateOwner,
+  remapPleasureAfterDismantle,
+  resolveBlazarStarburstPlan,
+  resolveMagicGirlTransformPlan,
+  shouldDismantleMagicGirlTransform,
+} from './magicGirlUltimate';
 import { readPlayerIdentityId } from '../../正文前端V1.99/identity/selection';
+import { readIdentityMechanismMeters } from '../../正文前端V1.99/identity/mechanisms';
 import { resolveIdentityPortraitProfile } from '../../正文前端V1.99/identity/presentation';
 import { getFullbodyPortraitUrl } from '../../正文前端V1.99/portrait-registry';
 
 import { loadEnemySkill, loadEnemySkills, loadFallbackEnemySkills } from './skills/loadEnemySkills';
 import { convertToMvuSkillFormat } from './skills/mvuFormat';
 
-const CombatResultOverlay = defineAsyncComponent(() =>
-  import(/* webpackChunkName: "battle-result" */ './components/CombatResultOverlay.vue'),
+const CombatResultOverlay = defineAsyncComponent(
+  () => import(/* webpackChunkName: "battle-result" */ './components/CombatResultOverlay.vue'),
 );
 
 // ================= 状态 =================
@@ -535,6 +473,20 @@ const enemy = ref<Character>(createDefaultEnemy());
 const enemySkillSlots = computed(() => indexSkillSlots(enemy.value.skills));
 const playerSkillSlots = computed(() => indexSkillSlots(player.value.skills));
 const combatRuntime = createCombatRuntime();
+const customPortrait = ref<string>();
+const cast = computed(() => ({
+  player: subject(
+    player.value,
+    magicGirlUltimateView.value?.transformed
+      ? magicGirlUltimateView.value.transformedPortraitUrl
+      : customPortrait.value || initialEmbeddedContext?.playerPortrait,
+  ),
+  enemy: subject(
+    enemy.value,
+    initialEmbeddedContext?.enemyName === enemy.value.name ? initialEmbeddedContext.enemyPortrait : undefined,
+  ),
+}));
+const journal = createMatchRecord(side => cast.value[side]);
 const enemyRuntimeStatuses = combatRuntime.enemyStatuses;
 const enemyStatusEffects = computed(() => statusListToEffects(enemyRuntimeStatuses.value, 'enemy_'));
 const enemySpecialStatuses = computed(() => indexSpecialStatuses(enemyRuntimeStatuses.value));
@@ -553,10 +505,31 @@ const enemyEffectiveLevelOverride = ref<number | undefined>(undefined);
 const playerEffectiveLevelOverride = ref<number | undefined>(undefined);
 let unsubscribeEnemyTraitsSetting: (() => void) | null = null;
 const turnState = combatRuntime.turnState;
+const session = createBattleSession({
+  commands: {
+    skill: handlePlayerSkill,
+    gear: handleEquipmentSkill,
+    escape: handleEscapeActionByView,
+    item: handlePlayerItem,
+    transform: handleMagicGirlTransform,
+    ultimate: handleMagicGirlUltimate,
+    wait: handleSkipTurn,
+    surrender: handleSurrender,
+    self: handleSelfPleasure,
+    tempted: handleTempted,
+    tribute: handleTribute,
+  },
+  turn: turnState,
+  waitForCue: () => coliseumStageRef.value?.waitForAttackCue(),
+  locked: isBattleFlowLocked,
+  reduced: () => motionReduced.value,
+  beginEnemy: handleEnemyTurn,
+  performEnemy: runEnemySkillAction,
+  beginPlayer: startNewTurn,
+});
 const logs = combatRuntime.logs;
-const activeMenu = ref<'main' | 'skills' | 'items' | 'equipment'>('main');
+const activeMenu = ref<'main' | 'skills' | 'items' | 'equipment' | 'ultimate'>('main');
 const allowSurrender = ref<boolean>(true); // 允许认输：true时不可认输，false时允许认输
-const showSurrenderMenu = ref<boolean>(false);
 let hasLoggedMissingPlayerSkills = false;
 let lastMissingEnemySkillKey = '';
 const playerBoundTurns = combatRuntime.playerBoundTurns; // 玩家被束缚的回合数
@@ -594,7 +567,10 @@ function calculateForceEscapeChance(luck: number): number {
 
 const escapeActions = computed<EscapeAction[]>(() => {
   const finesseChance = calculateFinesseEscapeChance(player.value, enemy.value);
-  const forceCost = calculateForceEscapeCost(player.value.stats.maxEndurance);
+  const rawForceCost = calculateForceEscapeCost(player.value.stats.maxEndurance);
+  const forceCost = magicGirlTransformed.value
+    ? Math.floor(rawForceCost * MAGIC_GIRL_TRANSFORM_STAMINA_COST_MULTIPLIER)
+    : rawForceCost;
   const forceChance = calculateForceEscapeChance(player.value.stats.luck);
 
   return [
@@ -674,13 +650,34 @@ const equipmentSkillUses = ref<Record<string, number>>({});
 const equipmentSkillCooldowns = ref<Record<string, number>>({});
 const equipmentSkillSharedCooldowns = ref<Record<string, number>>({});
 
-type EquipmentSkillVisualTone = 'bind' | 'chain' | 'rose' | 'crown' | 'blade' | 'star';
-interface EquipmentSkillVisualState {
-  key: number;
-  skillName: string;
-  equipmentName: string;
-  grade: string;
-  tone: EquipmentSkillVisualTone;
+// 魔装影姬专属变身与奥义战斗内状态（变身为自由行动、每场 1 次，距高潮不足 50 强制解体；奥义需先变身且每场限 1 次）
+const magicGirlUltimateUnlocked = ref<boolean>(false);
+const magicGirlTransformed = ref<boolean>(false);
+const magicGirlTransformUsed = ref<boolean>(false);
+const magicGirlBondValue = ref<number>(0);
+const magicGirlUltimateRemainingUses = ref<number>(0);
+const magicGirlUltimateView = computed(() =>
+  buildMagicGirlUltimateView({
+    unlocked: magicGirlUltimateUnlocked.value,
+    isTransformed: magicGirlTransformed.value,
+    transformUsed: magicGirlTransformUsed.value,
+    bondValue: magicGirlBondValue.value,
+    playerCurrentPleasure: player.value.stats.currentPleasure,
+    playerMaxPleasure: player.value.stats.maxPleasure,
+    playerCurrentEndurance: player.value.stats.currentEndurance,
+    playerMaxEndurance: player.value.stats.maxEndurance,
+    enemyCurrentPleasure: enemy.value.stats.currentPleasure,
+    enemyMaxPleasure: enemy.value.stats.maxPleasure,
+    remainingUses: magicGirlUltimateRemainingUses.value,
+    playerBoundTurns: playerBoundTurns.value,
+  }),
+);
+
+function scalePlayerPleasureDelta(delta: number, options: { bypassTransformHalving?: boolean } = {}): number {
+  if (!magicGirlTransformed.value || options.bypassTransformHalving || delta <= 0) {
+    return delta;
+  }
+  return Math.floor(delta * MAGIC_GIRL_TRANSFORM_PLEASURE_GAIN_MULTIPLIER);
 }
 
 // 七宗罪禁用状态（计算属性）
@@ -702,10 +699,8 @@ function getItemsMenuLabel(): string {
   return '已封印';
 }
 
-// BOSS对话显示状态
-const bossOverlayText = ref<string>('');
-const bossDialogueKey = ref<number>(0); // 用于强制重新创建DOM元素，让动画重新播放
-const sealCanvas = ref<HTMLCanvasElement | null>(null);
+const combatHost = ref<HTMLElement | null>(null);
+let stopObservingStage: (() => void) | undefined;
 
 // BOSS阶段转换状态
 const isPhaseTransitioning = ref<boolean>(false);
@@ -713,23 +708,7 @@ const phaseTransitionEffect = ref<'phase1to2' | 'phase2to3' | 'eden-game-over' |
   null,
 );
 
-// 特效状态
-type CombatEffectType =
-  | 'critical'
-  | 'partial-dodge'
-  | 'dodge'
-  | 'climax'
-  | 'victory'
-  | 'defeat'
-  | 'escape-success'
-  | 'escape-failure';
-const effectType = ref<CombatEffectType | null>(null);
-const showEffect = ref(false);
-const isEscapeFailureShaking = ref(false);
-let escapeFailureShakeTimer: ReturnType<typeof setTimeout> | null = null;
-const companionAssistEffect = ref<{ name: string; avatarUrl: string; skillName: string } | null>(null);
 const yamadaHanakoEscapeDraw = ref(false);
-const equipmentSkillVisualEffect = ref<EquipmentSkillVisualState | null>(null);
 type ResourcePopupTarget = 'player' | 'enemy';
 type ResourcePopupKind = 'stamina' | 'pleasure';
 interface ResourcePopup {
@@ -737,8 +716,6 @@ interface ResourcePopup {
   target: ResourcePopupTarget;
   resource: ResourcePopupKind;
   delta: number;
-  delay: number;
-  offset: number;
 }
 
 interface ResourcePopupSuppression {
@@ -765,16 +742,6 @@ interface EscapeAction {
   tooltipEffects: SkillEffectTooltipItem[];
 }
 
-interface SkillEffectTooltipState {
-  skillId: string;
-  title?: string;
-  effects: SkillEffectTooltipItem[];
-  left: number;
-  top: number;
-  width: number;
-  maxHeight: number;
-}
-
 interface CharacterCombatReaction {
   key: number;
   type: 'item-use' | 'item-hit' | 'status-block' | 'status-self-hit';
@@ -789,19 +756,9 @@ const enemyResourcePopups = computed(() => resourcePopups.value.filter(popup => 
 const playerCombatReaction = ref<CharacterCombatReaction | null>(null);
 const enemyCombatReaction = ref<CharacterCombatReaction | null>(null);
 const playerSkillEffectDetails = ref<Record<string, SkillEffectTooltipItem[]>>({});
-const skillEffectTooltip = ref<SkillEffectTooltipState | null>(null);
-const cooperationTriggerChance = ref(0);
 const unusableSkillFeedbackId = ref<string | null>(null);
-let companionAssistTimer: ReturnType<typeof setTimeout> | null = null;
-let equipmentSkillVisualTimer: ReturnType<typeof setTimeout> | null = null;
-let unusableSkillFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
-let skillEffectLongPressTimer: ReturnType<typeof setTimeout> | null = null;
-let skillEffectClickGuardTimer: ReturnType<typeof setTimeout> | null = null;
-let skillEffectClickGuardId: string | null = null;
-const combatReactionTimers: Partial<Record<CombatSide, ReturnType<typeof setTimeout>>> = {};
-
-// 玩家立绘上传 input
-const playerPortraitInput = ref<HTMLInputElement | null>(null);
+let unusableSkillFeedbackTimer: number | null = null;
+const combatReactionTimers: Partial<Record<CombatSide, number>> = {};
 
 const PLAYER_GALLERY_PORTRAIT_OVERRIDES: Record<string, string> = {
   [XIAOYEYUE_MAGIC_GIRL_REQUIRED_NAME]: XIAOYEYUE_MAGIC_GIRL_REQUIRED_NAME,
@@ -825,187 +782,6 @@ const exorcismBossRuntime = ref<BossMechanicRuntime | null>(null);
 const exorcismSkillTagMultipliers = ref<Record<string, number>>({});
 let currentCombatStatData: any = null;
 let enemyScalingContext: Record<string, unknown> | null = null;
-
-// ================= BOSS对话显示系统 =================
-// 点击跳过当前对话
-function handleBossTextClick() {
-  if (BossSystem.isShowingDialogue.value) {
-    BossSystem.skipDialogue();
-  }
-}
-
-// 将bossSystem.ts的对话直接映射到淡入淡出文字层
-watch(
-  () => [BossSystem.isShowingDialogue.value, BossSystem.currentDialogue.value],
-  () => {
-    if (BossSystem.isShowingDialogue.value && BossSystem.currentDialogue.value) {
-      const d = BossSystem.currentDialogue.value;
-      // 只显示对话文本，不显示说话人
-      bossOverlayText.value = d.text;
-      // 更新key强制Vue重新创建DOM元素，让动画重新播放
-      bossDialogueKey.value++;
-    } else {
-      bossOverlayText.value = '';
-    }
-  },
-  { immediate: true },
-);
-
-watch(activeMenu, () => {
-  hideSkillEffectTooltip();
-  cancelSkillEffectLongPress();
-});
-
-// 粒子封印系统
-interface Particle {
-  x: number;
-  y: number;
-  tx: number;
-  ty: number;
-  size: number;
-  color: string;
-  speed: number;
-  delay: number;
-  isArrived: boolean;
-}
-
-let particles: Particle[] = [];
-let animationFrameId: number | null = null;
-let sealVisible = false;
-let sealMoving = false;
-let stopObservingSeal: (() => void) | undefined;
-
-function scheduleSealFrame() {
-  if (sealVisible && sealMoving && animationFrameId === null) {
-    animationFrameId = requestAnimationFrame(animateParticles);
-  }
-}
-
-
-// 生成对角线叉叉坐标点
-function generateCrossPoints(rect: DOMRect, count: number): { x: number; y: number }[] {
-  const points: { x: number; y: number }[] = [];
-  const padding = 12;
-  const size = rect.width - padding * 2;
-
-  for (let i = 0; i < count; i++) {
-    const pos = (i / count) * size;
-    // 左上到右下
-    points.push({ x: rect.left + padding + pos, y: rect.top + padding + pos });
-    // 右上到左下
-    points.push({ x: rect.left + padding + pos, y: rect.top + padding + (size - pos) });
-  }
-  return points;
-}
-
-// 创建粒子
-function createParticle(tx: number, ty: number, delay: number): Particle {
-  const angle = Math.random() * Math.PI * 2;
-  const dist = 500 + Math.random() * 300;
-  const shades = ['#000000', '#1a1a1a', '#0d0d0d'];
-
-  return {
-    x: tx + Math.cos(angle) * dist,
-    y: ty + Math.sin(angle) * dist,
-    tx,
-    ty,
-    size: Math.random() * 6 + 4,
-    color: shades[Math.floor(Math.random() * shades.length)],
-    speed: 0.05 + Math.random() * 0.03,
-    delay,
-    isArrived: false,
-  };
-}
-
-// 更新粒子
-function updateParticle(p: Particle) {
-  if (p.delay > 0) {
-    p.delay--;
-    return;
-  }
-  if (p.isArrived) return;
-
-  p.x += (p.tx - p.x) * p.speed;
-  p.y += (p.ty - p.y) * p.speed;
-
-  if (Math.abs(p.x - p.tx) < 0.5 && Math.abs(p.y - p.ty) < 0.5) {
-    p.x = p.tx;
-    p.y = p.ty;
-    p.isArrived = true;
-  }
-}
-
-// 绘制粒子
-function drawParticle(ctx: CanvasRenderingContext2D, p: Particle) {
-  if (p.delay > 0) return;
-  ctx.fillStyle = p.color;
-  ctx.fillRect(Math.floor(p.x), Math.floor(p.y), p.size, p.size);
-}
-
-// 粒子动画循环
-function animateParticles() {
-  animationFrameId = null;
-  if (!sealCanvas.value) return;
-  const ctx = sealCanvas.value.getContext('2d');
-  if (!ctx) return;
-
-  ctx.clearRect(0, 0, sealCanvas.value.width, sealCanvas.value.height);
-  sealMoving = false;
-  particles.forEach(p => {
-    updateParticle(p);
-    if (!p.isArrived) sealMoving = true;
-    drawParticle(ctx, p);
-  });
-
-  scheduleSealFrame();
-}
-
-// 执行封印效果（禁用按钮）
-function castSealEffect(targetSelectors: string[]) {
-  particles = [];
-
-  targetSelectors.forEach(selector => {
-    const el = document.querySelector(selector) as HTMLElement;
-    if (!el) return;
-
-    const rect = el.getBoundingClientRect();
-    const points = generateCrossPoints(rect, 50);
-
-    points.forEach(p => {
-      particles.push(createParticle(p.x, p.y, Math.random() * 40));
-    });
-
-    // 1.2秒后按钮变暗
-    setTimeout(() => {
-      el.classList.add('is-sealed');
-    }, 1200);
-  });
-
-  sealMoving = true;
-  scheduleSealFrame();
-}
-
-// 解除封印效果
-function removeSealEffect(targetSelectors: string[]) {
-  targetSelectors.forEach(selector => {
-    const el = document.querySelector(selector) as HTMLElement;
-    if (el) {
-      el.classList.remove('is-sealed');
-    }
-  });
-  particles = [];
-  sealMoving = false;
-  if (animationFrameId !== null) {
-    cancelAnimationFrame(animationFrameId);
-    animationFrameId = null;
-  }
-  if (sealCanvas.value) {
-    const ctx = sealCanvas.value.getContext('2d');
-    if (ctx) {
-      ctx.clearRect(0, 0, sealCanvas.value.width, sealCanvas.value.height);
-    }
-  }
-}
 
 /**
  * 计算战斗中使用的闪避率数值（带递减收益）。
@@ -1114,11 +890,17 @@ function resolveKnownPortraitName(name: string): string | null {
   return null;
 }
 
-function resolvePlayerGalleryPortraitUrl(playerName: string): string | null {
-  const identity = readPlayerIdentityId('latest');
+function resolvePlayerGalleryPortraitUrl(
+  playerName: string,
+  identity: ReturnType<typeof readPlayerIdentityId>,
+): string | null {
   if (identity !== null) {
-    return resolveIdentityPortraitProfile(identity)?.portraitUrl ??
-      getFullbodyPortraitUrl(currentCombatStatData?.角色基础?.性别 === '男' ? '男主_黑西装校服_普通学生.png' : '女主.png');
+    return (
+      resolveIdentityPortraitProfile(identity)?.portraitUrl ??
+      getFullbodyPortraitUrl(
+        currentCombatStatData?.角色基础?.性别 === '男' ? '男主_黑西装校服_普通学生.png' : '女主.png',
+      )
+    );
   }
   const portraitName = resolveKnownPortraitName(playerName);
   return portraitName ? getEnemyPortraitUrl(portraitName) : null;
@@ -1254,37 +1036,6 @@ async function applyOathBattleEffects() {
   addLog(`【服从誓约】面对${enemy.value.name}，你本能地屈从于誓约压制，全属性降低20%。`, 'system', 'debuff');
 }
 
-function isCurrentEnemyName(
-  statData: Record<string, any>,
-  companionName: string,
-  resolvedCompanionName: string,
-): boolean {
-  const rawEnemyNames = [enemy.value.name, String(_.get(statData, '性斗系统.对手名称', '') || '')].filter(Boolean);
-  return hasMatchingCooperationIdentity(rawEnemyNames, [companionName, resolvedCompanionName]);
-}
-
-const companionProfiles = new Map<string, { level: number; limit: number; companion: CooperationCompanion | null }>();
-
-async function getCooperationCompanions(statData: Record<string, any>): Promise<CooperationCompanion[]> {
-  const { level, maxClimaxCount: limit } = player.value.stats;
-  const companions = await Promise.all(getPresentCompanionNames(statData).map(async companionName => {
-    const resolvedName = resolveEnemyName(companionName);
-    if (isCurrentEnemyName(statData, companionName, resolvedName)) return null;
-    const cached = companionProfiles.get(companionName);
-    if (cached && cached.level === level && cached.limit === limit) return cached.companion;
-    const companion = createCooperationCompanion({
-      name: companionName,
-      skillDataList: await loadEnemySkills(companionName, resolvedName),
-      playerLevel: level,
-      maxClimaxCount: limit,
-      getAvatarUrl: getEnemyPortraitUrl,
-    });
-    companionProfiles.set(companionName, { level, limit, companion });
-    return companion;
-  }));
-  return companions.filter((companion): companion is CooperationCompanion => companion !== null);
-}
-
 function getCurrentExorcismSkillTagMultiplier(skill: Skill | null | undefined): number {
   const tags = getExorcismSkillTags(skill);
   if (tags.length === 0) return 1;
@@ -1351,7 +1102,7 @@ async function applyExorcismPhaseRuntime(phase: number): Promise<BossPhaseRuntim
   }
 
   isPhaseTransitioning.value = false;
-  setTimeout(() => {
+  arenaClock.later(() => {
     phaseTransitionEffect.value = null;
   }, 1200);
 
@@ -1500,12 +1251,13 @@ async function applyExorcismMechanicActions(actions: BossMechanicAction[], resul
       case 'triggerBadEnd':
         result.triggeredBadEnd = true;
         turnState.phase = 'defeat';
-        triggerEffect('defeat');
         addLog('【驱魔失败】特殊失败分支已触发。', 'system', 'critical');
         break;
       case 'skipBattle':
         result.skipBattle = true;
-        turnState.phase = 'gameOver';
+        resultTitleOverride.value = '战斗中止';
+        resultSubtitleOverride.value = '当前条件不满足，战斗已被阻止';
+        turnState.phase = 'defeat';
         addLog('【驱魔机制】当前条件不满足，战斗已被阻止。', 'system', 'critical');
         break;
       case 'forceSkill':
@@ -1585,9 +1337,9 @@ async function evaluateAndApplyExorcismMechanics(
   updateExorcismDamageStepRuntime(definition, runtime, evaluation.matchedMechanicIds, options.damageTakenPercent);
   await applyExorcismMechanicActions(evaluation.actions, result);
 
-  // 驱魔 Boss 的特殊 Bad End 也是正式败北结算，必须走统一收尾。
-  if (result.triggeredBadEnd) {
-    await finishCombatAfterResult();
+  // 驱魔 Boss 的特殊 Bad End 与阻止开战均须走统一收尾，确保清理临时状态并弹出结算弹窗。
+  if (result.triggeredBadEnd || result.skipBattle) {
+    await finishCombatAfterResult({ skipRewardsAndCg: result.skipBattle });
   }
 
   return result;
@@ -1858,7 +1610,8 @@ function enforceNpcRuntimeSkillPool(): void {
     (profile?.family && allowedFamilies.includes(profile.family) ? profile.family : undefined) ??
     assignSkillFamily(profileKey, allowedFamilies);
   const currentSkills = enemy.value.skills;
-  const alreadyValid = currentSkills.length > 0 && currentSkills.every(skill => npcSkillFamilyById.get(skill.id) === family);
+  const alreadyValid =
+    currentSkills.length > 0 && currentSkills.every(skill => npcSkillFamilyById.get(skill.id) === family);
   if (alreadyValid) return;
 
   const storedIds = filterNpcSkillIdsByFamilies(profile?.skillIds, [family], NPC_SKILLS);
@@ -2169,8 +1922,8 @@ async function loadFromMvu(playerOnly = false) {
     // 双方每阶段固定一次判负，旧次数变量只保留兼容写回。
     const maxClimaxCount = combatData.maxClimaxCount;
 
+    if (!inlinePresentation) stageTimeLabel.value = String(data.时间系统?.时间 ?? '');
     const playerSnapshot = getPlayerSnapshot(data, userName);
-    playerGenderForAnnouncer.value = getPlayerGenderFromData(data) === '男' ? 'male' : 'female';
     player.value.name = playerSnapshot.name;
     player.value.stats.maxEndurance = playerSnapshot.resources.maxStamina;
     player.value.stats.currentEndurance = playerSnapshot.resources.stamina;
@@ -2248,14 +2001,7 @@ async function loadFromMvu(playerOnly = false) {
                 const coefficient = damageInfo.系数 || 100;
                 effectDesc = `造成${coefficient}%${sourceName}伤害`;
 
-                // 添加效果列表信息
-                if (damageInfo.效果列表 && Object.keys(damageInfo.效果列表).length > 0) {
-                  const effects = Object.values(damageInfo.效果列表).map((eff: any) => {
-                    const value = eff.是否为百分比 ? `${eff.效果值}%` : eff.效果值;
-                    return `${eff.效果类型}+${value}`;
-                  });
-                  effectDesc += `，${effects.join('、')}`;
-                }
+                if (tooltipItems.length) effectDesc += '，' + tooltipItems.map(item => item.label).join('、');
               }
 
               // 根据伤害来源和系数构建伤害公式
@@ -2469,11 +2215,56 @@ async function loadFromMvu(playerOnly = false) {
 
     const nextEquipmentSkills = getEquipmentSkillsFromEquippedSlots(data);
     equippedEquipmentSkills.value = nextEquipmentSkills;
-    if (!playerOnly) resetEquipmentSkillBattleState(nextEquipmentSkills);
-    else
+    let detectedIdentityId: string | null = null;
+    try {
+      detectedIdentityId = readPlayerIdentityId('latest');
+    } catch {
+      detectedIdentityId = null;
+    }
+    const unlockedMagicGirlUltimate = isMagicGirlUltimateOwner({
+      identityId: detectedIdentityId,
+      statData: data,
+    });
+    magicGirlUltimateUnlocked.value = unlockedMagicGirlUltimate;
+    if (unlockedMagicGirlUltimate && !player.value.skills.some(skill => skill.id === MAGIC_GIRL_SLASH_SKILL_ID)) {
+      const slashSkill = createMoonshadowManaSlashSkill();
+      if (slashSkill.data) {
+        slashSkill.data = markRaw(slashSkill.data);
+      }
+      player.value.skills = [slashSkill, ...player.value.skills];
+      playerSkillEffectDetails.value = {
+        ...playerSkillEffectDetails.value,
+        [MAGIC_GIRL_SLASH_SKILL_ID]: [
+          {
+            label: '200% 性斗力 + 剩余体力 1/4 真伤',
+            description: '固定真伤无视防御与单次上限。',
+            tone: 'special',
+          },
+          {
+            label: '消耗 50 体力',
+            description: '变身期间减半为 25 体力，命中锁死 90%。',
+            tone: 'resource',
+          },
+        ],
+      };
+    }
+    const magicGirlMeters = unlockedMagicGirlUltimate
+      ? readIdentityMechanismMeters({ stat_data: data }, MAGIC_GIRL_IDENTITY_ID)
+      : [];
+    magicGirlBondValue.value = magicGirlMeters.find(meter => meter.id === 'bond')?.value ?? 0;
+    if (!playerOnly) {
+      resetEquipmentSkillBattleState(nextEquipmentSkills);
+      magicGirlTransformed.value = false;
+      magicGirlTransformUsed.value = false;
+      magicGirlUltimateRemainingUses.value = unlockedMagicGirlUltimate ? MAGIC_GIRL_ULTIMATE_USES_PER_BATTLE : 0;
+    } else {
+      const hasStatus = Boolean(_.get(data, ['临时状态', '状态列表', MAGIC_GIRL_TRANSFORM_STATUS_KEY]));
+      magicGirlTransformed.value = magicGirlTransformed.value || hasStatus;
+      magicGirlTransformUsed.value = magicGirlTransformUsed.value || magicGirlTransformed.value;
       player.value.skills.forEach(skill => {
         skill.currentCooldown = previousCooldowns.get(skill.id) ?? 0;
       });
+    }
     console.info(
       '[战斗界面] 已加载装备技:',
       nextEquipmentSkills.map(skill => `${skill.equipmentName}:${skill.name}`),
@@ -2482,7 +2273,6 @@ async function loadFromMvu(playerOnly = false) {
     if (!playerOnly) {
       console.info('[战斗界面] 对手名称:', _.get(data, '性斗系统.对手名称', ''));
       await loadEnemyRuntimeData(data);
-      if (hasActiveExorcismMazeSideQuest(data)) await getCooperationCompanions(data);
       updateEffectiveEnemyLevel();
       // 双方的闪避构成在整场战斗开始时锁定。
       enemy.value.stats.dodgeProfileEvasion = enemy.value.stats.evasion;
@@ -2501,7 +2291,7 @@ async function loadFromMvu(playerOnly = false) {
         if (quantity > 0) {
           // 物品名严格使用背包 key(itemId)，对齐独立变量结构。
           // 物品描述仅用于显示/说明，不能反向推断为物品名
-          const itemName = itemId;
+          const itemName = itemId === 'honor_medal_muxinlan' ? '三好学生荣誉勋章' : itemId;
 
           // 调试日志
           if (itemData?.加成属性) {
@@ -2643,10 +2433,22 @@ async function saveToMvu() {
 
   saveToMvuQueue = saveTask;
   await saveTask;
+  if (pendingPlayerRefresh && !isBattleFlowLocked() && (turnState.phase === 'playerInput' || isBattleFinished())) {
+    void refreshPlayerFromVariables();
+  }
 }
+
+const scheduleCombatTimer = arenaClock.later;
 
 // 终局态保护：异步回调返回时不能把胜负结算改回行动阶段。
 const climaxCueInProgress = ref(false);
+const settlementFinalizing = ref(false);
+const sendingCombatLog = ref(false);
+const combatLogSent = ref(false);
+const combatLogError = ref('');
+const resultOverlayDismissed = ref(false);
+const resultTitleOverride = ref('');
+const resultSubtitleOverride = ref('');
 
 function isBattleFinished(): boolean {
   return turnState.phase === 'victory' || turnState.phase === 'defeat' || turnState.phase === 'gameOver';
@@ -3001,195 +2803,6 @@ function getItemEffectTooltipItems(item: Item): SkillEffectTooltipItem[] {
   return effects;
 }
 
-function clampTooltipPosition(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
-
-function getSkillEffectTooltipPlacement(event?: Event): Omit<SkillEffectTooltipState, 'skillId' | 'effects'> {
-  const viewportWidth = window.innerWidth || document.documentElement.clientWidth || 360;
-  const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 640;
-  const uiScale = Number(document.documentElement.style.getPropertyValue('--cross-distance-ui-scale')) || 1;
-  const target = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
-  const rect = target?.getBoundingClientRect();
-  const baseWidth = rect ? rect.width + 44 * uiScale : 260 * uiScale;
-  const width = Math.min(Math.max(baseWidth, 240 * uiScale), Math.max(220, viewportWidth - 24), 330 * uiScale);
-  const anchorLeft = rect ? rect.left + rect.width / 2 - width / 2 : viewportWidth / 2 - width / 2;
-  const top = rect ? rect.top : viewportHeight - 160;
-
-  return {
-    left: clampTooltipPosition(anchorLeft, 12, Math.max(12, viewportWidth - width - 12)),
-    top: clampTooltipPosition(top, 76, Math.max(76, viewportHeight - 12)),
-    width,
-    maxHeight: Math.max(56, Math.min(220 * uiScale, top - 24)),
-  };
-}
-
-function showSkillEffectTooltip(skill: Skill, event?: Event, placement = getSkillEffectTooltipPlacement(event)) {
-  const effects = getSkillEffectTooltipItems(skill);
-  if (effects.length === 0) {
-    skillEffectTooltip.value = null;
-    return;
-  }
-
-  skillEffectTooltip.value = {
-    skillId: skill.id,
-    effects,
-    ...placement,
-  };
-}
-
-function showItemEffectTooltip(item: Item, event?: Event, placement = getSkillEffectTooltipPlacement(event)) {
-  const effects = getItemEffectTooltipItems(item);
-  if (effects.length === 0) {
-    skillEffectTooltip.value = null;
-    return;
-  }
-
-  skillEffectTooltip.value = {
-    skillId: `item_${item.id}`,
-    title: `${item.name} · 效果说明`,
-    effects,
-    ...placement,
-  };
-}
-
-function showEscapeEffectTooltip(
-  action: EscapeAction,
-  event?: Event,
-  placement = getSkillEffectTooltipPlacement(event),
-) {
-  skillEffectTooltip.value = {
-    skillId: action.tooltipId,
-    title: `${action.name} · 挣脱说明`,
-    effects: action.tooltipEffects,
-    ...placement,
-  };
-}
-
-function hideSkillEffectTooltip(skillId?: string) {
-  if (!skillId || skillEffectTooltip.value?.skillId === skillId) {
-    skillEffectTooltip.value = null;
-  }
-}
-
-function cancelSkillEffectLongPress() {
-  if (skillEffectLongPressTimer) {
-    clearTimeout(skillEffectLongPressTimer);
-    skillEffectLongPressTimer = null;
-  }
-}
-
-function startSkillEffectLongPress(skill: Skill, event?: Event) {
-  cancelSkillEffectLongPress();
-  if (getSkillEffectTooltipItems(skill).length === 0) {
-    return;
-  }
-
-  const placement = getSkillEffectTooltipPlacement(event);
-  skillEffectLongPressTimer = setTimeout(() => {
-    showSkillEffectTooltip(skill, undefined, placement);
-    skillEffectLongPressTimer = null;
-    skillEffectClickGuardId = skill.id;
-    if (skillEffectClickGuardTimer) {
-      clearTimeout(skillEffectClickGuardTimer);
-    }
-    skillEffectClickGuardTimer = setTimeout(() => {
-      if (skillEffectClickGuardId === skill.id) {
-        skillEffectClickGuardId = null;
-      }
-      skillEffectClickGuardTimer = null;
-    }, 1600);
-  }, 450);
-}
-
-function startItemEffectLongPress(item: Item, event?: Event) {
-  cancelSkillEffectLongPress();
-  if (getItemEffectTooltipItems(item).length === 0) {
-    return;
-  }
-
-  const sourceId = `item_${item.id}`;
-  const placement = getSkillEffectTooltipPlacement(event);
-  skillEffectLongPressTimer = setTimeout(() => {
-    showItemEffectTooltip(item, undefined, placement);
-    skillEffectLongPressTimer = null;
-    skillEffectClickGuardId = sourceId;
-    if (skillEffectClickGuardTimer) {
-      clearTimeout(skillEffectClickGuardTimer);
-    }
-    skillEffectClickGuardTimer = setTimeout(() => {
-      if (skillEffectClickGuardId === sourceId) {
-        skillEffectClickGuardId = null;
-      }
-      skillEffectClickGuardTimer = null;
-    }, 1600);
-  }, 450);
-}
-
-function startEscapeEffectLongPress(action: EscapeAction, event?: Event) {
-  cancelSkillEffectLongPress();
-
-  const placement = getSkillEffectTooltipPlacement(event);
-  skillEffectLongPressTimer = setTimeout(() => {
-    showEscapeEffectTooltip(action, undefined, placement);
-    skillEffectLongPressTimer = null;
-    skillEffectClickGuardId = action.tooltipId;
-    if (skillEffectClickGuardTimer) {
-      clearTimeout(skillEffectClickGuardTimer);
-    }
-    skillEffectClickGuardTimer = setTimeout(() => {
-      if (skillEffectClickGuardId === action.tooltipId) {
-        skillEffectClickGuardId = null;
-      }
-      skillEffectClickGuardTimer = null;
-    }, 1600);
-  }, 450);
-}
-
-function finishSkillEffectTouch() {
-  cancelSkillEffectLongPress();
-}
-
-function shouldIgnoreSkillClickFromLongPress(skill: Skill): boolean {
-  if (skillEffectClickGuardId !== skill.id) {
-    return false;
-  }
-
-  skillEffectClickGuardId = null;
-  if (skillEffectClickGuardTimer) {
-    clearTimeout(skillEffectClickGuardTimer);
-    skillEffectClickGuardTimer = null;
-  }
-  return true;
-}
-
-function shouldIgnoreItemClickFromLongPress(item: Item): boolean {
-  const sourceId = `item_${item.id}`;
-  if (skillEffectClickGuardId !== sourceId) {
-    return false;
-  }
-
-  skillEffectClickGuardId = null;
-  if (skillEffectClickGuardTimer) {
-    clearTimeout(skillEffectClickGuardTimer);
-    skillEffectClickGuardTimer = null;
-  }
-  return true;
-}
-
-function shouldIgnoreEscapeClickFromLongPress(action: EscapeAction): boolean {
-  if (skillEffectClickGuardId !== action.tooltipId) {
-    return false;
-  }
-
-  skillEffectClickGuardId = null;
-  if (skillEffectClickGuardTimer) {
-    clearTimeout(skillEffectClickGuardTimer);
-    skillEffectClickGuardTimer = null;
-  }
-  return true;
-}
-
 function getCombatantBySide(side: CombatSide): Character {
   return side === 'player' ? player.value : enemy.value;
 }
@@ -3235,7 +2848,8 @@ function applyResourceChangeInStatData(
   const actor = getCombatantBySide(targetSide);
   const currentValue = resource === 'pleasure' ? actor.stats.currentPleasure : actor.stats.currentEndurance;
   const maxValue = resource === 'pleasure' ? actor.stats.maxPleasure : actor.stats.maxEndurance;
-  const delta = calculateResourceDelta(actor, resource, effectValue, isPercentage);
+  const rawDelta = calculateResourceDelta(actor, resource, effectValue, isPercentage);
+  const delta = targetSide === 'player' && resource === 'pleasure' ? scalePlayerPleasureDelta(rawDelta) : rawDelta;
   const nextValue = clampResourceValue(currentValue + delta, maxValue);
   const actualChange = nextValue - currentValue;
 
@@ -3257,9 +2871,10 @@ function applyResourceDeltaToCharacter(actor: Character, resource: 'pleasure' | 
     return 0;
   }
 
+  const effectiveDelta = actor.isPlayer && resource === 'pleasure' ? scalePlayerPleasureDelta(delta) : delta;
   const currentValue = resource === 'pleasure' ? actor.stats.currentPleasure : actor.stats.currentEndurance;
   const maxValue = resource === 'pleasure' ? actor.stats.maxPleasure : actor.stats.maxEndurance;
-  const nextValue = clampResourceValue(currentValue + delta, maxValue);
+  const nextValue = clampResourceValue(currentValue + effectiveDelta, maxValue);
   const actualChange = nextValue - currentValue;
 
   if (resource === 'pleasure') {
@@ -3343,7 +2958,8 @@ async function setStatusListForSide(side: CombatSide, statusList: Record<string,
 }
 
 async function readSpecialStatus(side: CombatSide, effectType: SpecialSkillEffectType) {
-  const index = side === 'enemy' ? enemySpecialStatuses.value : indexSpecialStatuses(await readPlayerTemporaryStatusList());
+  const index =
+    side === 'enemy' ? enemySpecialStatuses.value : indexSpecialStatuses(await readPlayerTemporaryStatusList());
   return index.get(effectType);
 }
 
@@ -3431,10 +3047,6 @@ function isEquipmentSkillDisabled(skill: EquipmentSkillDefinition): boolean {
     getEquipmentSkillCooldown(skill) > 0 ||
     (skill.usesItemAction === true && isItemsDisabled.value)
   );
-}
-
-function equipmentSkillConsumesTurn(skill: EquipmentSkillDefinition): boolean {
-  return skill.id === 'equipment_smiling_blade_strike' || skill.id === 'equipment_undying_star_flare';
 }
 
 function markEquipmentSkillUsed(skill: EquipmentSkillDefinition) {
@@ -3590,7 +3202,8 @@ async function applyPlayerEquipmentStatus(statusName: string, effect: TimedStatu
 
 async function changePlayerPleasure(delta: number): Promise<{ before: number; after: number; actual: number }> {
   const before = player.value.stats.currentPleasure;
-  const after = Math.max(0, Math.min(player.value.stats.maxPleasure, before + delta));
+  const effectiveDelta = scalePlayerPleasureDelta(delta);
+  const after = Math.max(0, Math.min(player.value.stats.maxPleasure, before + effectiveDelta));
   player.value.stats.currentPleasure = after;
   await syncPlayerPleasureToMvu(after);
   return { before, after, actual: after - before };
@@ -3616,8 +3229,29 @@ async function executeEquipmentAttack(
 ): Promise<EquipmentAttackResolution> {
   const attacker = cloneCharacter(player.value);
   const target = cloneCharacter(enemy.value);
-  const result = executeAttack(attacker, target, skillData, true);
+  const result = executeAttack(
+    attacker,
+    target,
+    skillData,
+    true,
+    magicGirlTransformed.value ? { lockedHitRate: MAGIC_GIRL_TRANSFORM_LOCKED_HIT_RATE } : undefined,
+  );
   const logs: EquipmentSkillLog[] = result.logs.map(message => ({ message, type: 'info' }));
+  const maximumPleasureFraction = options.maximumPleasureFraction;
+  const damageLimit =
+    maximumPleasureFraction === undefined
+      ? Number.POSITIVE_INFINITY
+      : Math.max(1, Math.floor(target.stats.maxPleasure * maximumPleasureFraction));
+  const appliedDamage = Math.min(result.totalDamage, damageLimit);
+  coliseumStageRef.value?.playAttackSequence({
+    attacker: 'player',
+    skillName: skillData.name,
+    damage: appliedDamage,
+    hits: result.hits.map(hit => ({ ...hit, damage: Math.min(hit.damage, damageLimit) })),
+    isCritical: result.isCritical,
+    isDodged: result.isDodged,
+    isPartialDodge: result.hits.some(hit => hit.isPartiallyDodged),
+  });
 
   if (result.isDodged) {
     logs.push({ message: `${target.name} 完全闪避了装备技攻击！`, type: 'info' });
@@ -3627,12 +3261,6 @@ async function executeEquipmentAttack(
   }
 
   const oldPleasure = target.stats.currentPleasure;
-  const maximumPleasureFraction = options.maximumPleasureFraction;
-  const damageLimit =
-    maximumPleasureFraction === undefined
-      ? Number.POSITIVE_INFINITY
-      : Math.max(1, Math.floor(target.stats.maxPleasure * maximumPleasureFraction));
-  const appliedDamage = Math.min(result.totalDamage, damageLimit);
   target.stats.currentPleasure = Math.min(target.stats.maxPleasure, oldPleasure + appliedDamage);
   const actualDamage = target.stats.currentPleasure - oldPleasure;
 
@@ -4118,7 +3746,7 @@ async function handleEquipmentSkill(skill: EquippedEquipmentSkill) {
   }
 
   try {
-    triggerEquipmentSkillVisual(skill);
+    if (!consumesTurn) coliseumStageRef.value?.playEquipmentCue(skill.name, skill.equipmentName);
     const skillLogs = await applyEquipmentSkillEffect(skill);
     markEquipmentSkillUsed(skill);
     skillLogs.forEach(log => addLog(log.message, 'system', log.type));
@@ -4131,11 +3759,7 @@ async function handleEquipmentSkill(skill: EquippedEquipmentSkill) {
 
     activeMenu.value = 'main';
     if (consumesTurn) {
-      setTimeout(() => {
-        if (!isBattleFlowLocked()) {
-          void handleEnemyTurn();
-        }
-      }, 1000);
+      void session.enemy();
     }
   } catch (error) {
     console.error('[战斗界面] 装备技发动失败', error);
@@ -4144,6 +3768,222 @@ async function handleEquipmentSkill(skill: EquippedEquipmentSkill) {
       itemUsedThisTurn.value = false;
     }
     if (consumesTurn && !isBattleFlowLocked()) {
+      turnState.phase = 'playerInput';
+    }
+  }
+}
+
+async function checkAndHandleMagicGirlDismantle(reason?: string): Promise<boolean> {
+  if (!magicGirlTransformed.value || isBattleFlowLocked()) {
+    return false;
+  }
+
+  const check = shouldDismantleMagicGirlTransform({
+    isTransformed: magicGirlTransformed.value,
+    playerCurrentPleasure: player.value.stats.currentPleasure,
+    playerMaxPleasure: player.value.stats.maxPleasure,
+  });
+  if (!check.shouldDismantle) {
+    return false;
+  }
+
+  const beforePleasure = player.value.stats.currentPleasure;
+  const beforeMaxPleasure = player.value.stats.maxPleasure;
+  magicGirlTransformed.value = false;
+
+  try {
+    await removePlayerTemporaryStatus(MAGIC_GIRL_TRANSFORM_STATUS_KEY);
+    await reloadStatusFromMvu();
+
+    if (beforePleasure < beforeMaxPleasure) {
+      const remappedPleasure = remapPleasureAfterDismantle({
+        beforePleasure,
+        beforeMaxPleasure,
+        afterMaxPleasure: player.value.stats.maxPleasure,
+      });
+      player.value.stats.currentPleasure = remappedPleasure;
+      player.value.stats.currentEndurance = Math.min(
+        player.value.stats.currentEndurance,
+        player.value.stats.maxEndurance,
+      );
+      await syncPlayerPleasureToMvu(remappedPleasure);
+      await syncPlayerStaminaToMvu(player.value.stats.currentEndurance);
+    }
+
+    coliseumStageRef.value?.playDismantleCue({
+      formName: MAGIC_GIRL_TRANSFORM_FORM_NAME,
+      remainingMargin: check.remainingMargin,
+    });
+    const reasonSuffix = reason ? `（${reason}）` : '';
+    addLog(
+      `【魔装解体】${player.value.name} 距高潮阈值仅剩 ${check.remainingMargin} 点（低于 ${MAGIC_GIRL_TRANSFORM_DISMANTLE_MARGIN} 点），【${MAGIC_GIRL_TRANSFORM_FORM_NAME}】形态强制解除！${reasonSuffix}`,
+      'system',
+      'danger',
+    );
+  } catch (error) {
+    console.error('[战斗界面] 魔装解体处理失败', error);
+  }
+  return true;
+}
+
+async function handleMagicGirlTransform() {
+  if (turnState.phase !== 'playerInput' || !magicGirlUltimateUnlocked.value) {
+    return;
+  }
+
+  const plan = resolveMagicGirlTransformPlan({
+    isTransformed: magicGirlTransformed.value,
+    transformUsed: magicGirlTransformUsed.value,
+    playerBoundTurns: playerBoundTurns.value,
+    playerCurrentPleasure: player.value.stats.currentPleasure,
+    playerMaxPleasure: player.value.stats.maxPleasure,
+    playerCurrentEndurance: player.value.stats.currentEndurance,
+    playerMaxEndurance: player.value.stats.maxEndurance,
+    bondValue: magicGirlBondValue.value,
+  });
+
+  if (!plan.canTransform) {
+    addLog(getMagicGirlTransformDisabledReason(plan) || '当前无法发动变身。', 'system', 'info');
+    return;
+  }
+
+  activeMenu.value = 'main';
+  magicGirlTransformed.value = true;
+  magicGirlTransformUsed.value = true;
+
+  try {
+    await saveToMvu();
+    await applyPlayerEquipmentStatus(MAGIC_GIRL_TRANSFORM_STATUS_KEY, {
+      加成: plan.bonuses.totalBonus,
+      剩余回合: 999,
+      描述: `${MAGIC_GIRL_TRANSFORM_FORM_NAME}（锁命 ${plan.lockedHitRate}% · 体力消耗减半 · 快感增长减半 · 距高潮 < ${plan.dismantleMargin} 强制解体 · 羁绊 ${plan.bonuses.bondValue}/${plan.bonuses.bondMax}）：${plan.bonuses.summaryText}`,
+    });
+
+    const staminaBeforeRefill = player.value.stats.currentEndurance;
+    const staminaNeeded = Math.max(0, player.value.stats.maxEndurance - staminaBeforeRefill);
+    const staminaChange =
+      staminaNeeded > 0
+        ? await changePlayerEndurance(staminaNeeded)
+        : { before: staminaBeforeRefill, after: player.value.stats.maxEndurance, actual: 0 };
+
+    coliseumStageRef.value?.playTransformCue({
+      formName: MAGIC_GIRL_TRANSFORM_FORM_NAME,
+      skillName: MAGIC_GIRL_TRANSFORM_NAME,
+      bondValue: plan.bonuses.bondValue,
+      summary: plan.bonuses.summaryText,
+    });
+
+    addLog(`${player.value.name} 发动变身，使用了 ${MAGIC_GIRL_TRANSFORM_NAME}！`, 'player', 'buff');
+    const refillText =
+      staminaChange.actual > 0
+        ? `体力刷满（${staminaChange.before} → ${staminaChange.after}/${player.value.stats.maxEndurance}）`
+        : `体力已满（${player.value.stats.currentEndurance}/${player.value.stats.maxEndurance}）`;
+    addLog(
+      `【${MAGIC_GIRL_TRANSFORM_FORM_NAME}】形态降临（自由行动）：${refillText}；绝对命中率锁死为 ${plan.lockedHitRate}%（无视双方增减益），体力消耗减半，快感增长减半；${plan.bonuses.summaryText}；${plan.bonuses.bondSummaryText}。距高潮阈值低于 ${plan.dismantleMargin} 点时将强制解体；专属奥义「${MAGIC_GIRL_ULTIMATE_NAME}」已解除封印！`,
+      'system',
+      'buff',
+    );
+
+    await saveToMvu();
+    await reloadStatusFromMvu();
+  } catch (error) {
+    magicGirlTransformed.value = false;
+    magicGirlTransformUsed.value = false;
+    console.error('[战斗界面] 发动魔装影姬变身失败', error);
+    addLog(`【${MAGIC_GIRL_TRANSFORM_NAME}】发动失败，请重试。`, 'system', 'critical');
+  }
+}
+
+async function handleMagicGirlUltimate() {
+  if (turnState.phase !== 'playerInput' || !magicGirlUltimateUnlocked.value) {
+    return;
+  }
+
+  const plan = resolveBlazarStarburstPlan({
+    isTransformed: magicGirlTransformed.value,
+    playerCurrentPleasure: player.value.stats.currentPleasure,
+    playerMaxPleasure: player.value.stats.maxPleasure,
+    remainingUses: magicGirlUltimateRemainingUses.value,
+    playerBoundTurns: playerBoundTurns.value,
+  });
+
+  if (!plan.canCast) {
+    addLog(getBlazarStarburstDisabledReason(plan) || '当前无法发动奥义。', 'system', 'info');
+    return;
+  }
+
+  turnState.phase = 'processing';
+  activeMenu.value = 'main';
+  const previousRemainingUses = magicGirlUltimateRemainingUses.value;
+  magicGirlUltimateRemainingUses.value = Math.max(0, previousRemainingUses - 1);
+
+  try {
+    const nextPlayer = cloneCharacter(player.value);
+    const nextEnemy = cloneCharacter(enemy.value);
+
+    nextPlayer.stats.currentPleasure = plan.targetPleasure;
+    const oldEnemyPleasure = nextEnemy.stats.currentPleasure;
+    nextEnemy.stats.currentPleasure = Math.min(nextEnemy.stats.maxPleasure, oldEnemyPleasure + plan.trueDamage);
+
+    coliseumStageRef.value?.playUltimateCue({
+      skillName: MAGIC_GIRL_ULTIMATE_NAME,
+      damage: plan.trueDamage,
+      sacrificed: plan.sacrificedPleasure,
+    });
+
+    addLog(`${nextPlayer.name} 发动奥义，使用了 ${MAGIC_GIRL_ULTIMATE_NAME}！`, 'player', 'critical');
+    addLog(
+      `【${MAGIC_GIRL_ULTIMATE_NAME}】燃烧全部快感余量（自身快感 ${plan.beforePleasure} → ${plan.targetPleasure}/${nextPlayer.stats.maxPleasure}，仅留 1 点保底），造成 ${plan.trueDamage} 点不可回避真实伤害！`,
+      'system',
+      'critical',
+    );
+    addLog(
+      `${nextEnemy.name} 的快感从 ${oldEnemyPleasure}/${nextEnemy.stats.maxPleasure} 增加到 ${nextEnemy.stats.currentPleasure}/${nextEnemy.stats.maxPleasure}`,
+      'system',
+      'info',
+    );
+
+    await applyPlayerAttackActions(
+      createAgnesPlayerDamageActions({
+        bossState: BossSystem.bossState,
+        damage: plan.trueDamage,
+      }),
+    );
+
+    // 严格等额真伤免疫反弹与快感共鸣，确保施放者稳定停在距高潮仅剩 1 点的保底线。
+    player.value = nextPlayer;
+    enemy.value = nextEnemy;
+
+    let exorcismStopsBattle = false;
+    const collectExorcismResult = (mechanicResult: ExorcismMechanicApplyResult) => {
+      if (mechanicResult.triggeredBadEnd || mechanicResult.skipBattle) {
+        exorcismStopsBattle = true;
+      }
+    };
+    const damageTakenPercent = getExorcismPleasurePercent(enemy.value);
+    const damageStepResult = await evaluateAndApplyExorcismMechanics('damageTakenPercentStep', {
+      damageTakenPercent,
+    });
+    collectExorcismResult(damageStepResult);
+    collectExorcismResult(await evaluateAndApplyExorcismMechanics('hpPercentAtOrBelow'));
+    collectExorcismResult(await evaluateAndApplyExorcismMechanics('progressAtLeast'));
+
+    await saveToMvu();
+    if (exorcismStopsBattle) {
+      return;
+    }
+
+    if (await triggerPendingClimaxFromResourceChange(`奥义·${MAGIC_GIRL_ULTIMATE_NAME}`)) {
+      return;
+    }
+
+    await reloadStatusFromMvu();
+    void session.enemy();
+  } catch (error) {
+    magicGirlUltimateRemainingUses.value = previousRemainingUses;
+    console.error('[战斗界面] 发动魔装影姬奥义失败', error);
+    addLog(`【${MAGIC_GIRL_ULTIMATE_NAME}】发动失败，请重试。`, 'system', 'critical');
+    if (!isBattleFlowLocked()) {
       turnState.phase = 'playerInput';
     }
   }
@@ -4299,6 +4139,7 @@ async function triggerPendingClimaxFromResourceChange(reason?: string): Promise<
     return true;
   }
 
+  await checkAndHandleMagicGirlDismantle(reason);
   return false;
 }
 
@@ -4561,106 +4402,6 @@ async function applyCombatItemEffects(item: Item): Promise<string[]> {
   return logs;
 }
 
-async function applyCompanionSkillEffects(skill: Skill): Promise<string[]> {
-  const logs: string[] = [];
-  if (!skill.data) return logs;
-
-  const runtimeSkill = convertToMvuSkillFormat(skill.data);
-  const effectList = (_.get(runtimeSkill, '伤害与效果.效果列表', {}) || {}) as Record<string, any>;
-  if (Object.keys(effectList).length === 0) return logs;
-
-  let enemyStatusChanged = false;
-
-  for (const [effectName, effectData] of Object.entries(effectList)) {
-    const resolvedEffect = resolveSkillEffect(effectData);
-    if (resolvedEffect.kind === 'skip') continue;
-
-    if (!resolvedEffect.targetEnemy) {
-      continue;
-    }
-
-    if (resolvedEffect.kind === 'bind') {
-      if (BossSystem.bossState.isBossFight && BossSystem.bossState.bossId === 'muxinlan') {
-        const immuneDialogue = BossSystem.getBindImmuneDialogue(BossSystem.bossState.currentPhase);
-        if (immuneDialogue) {
-          BossSystem.queueDialogues([immuneDialogue]);
-        }
-        logs.push(`${enemy.value.name} 免疫了协同束缚效果！`);
-        continue;
-      }
-
-      let finalDuration = resolvedEffect.duration;
-      if (enemySensoryNumb.value > 0) {
-        finalDuration = 1;
-        enemySensoryNumb.value = 0;
-        logs.push(`【感官麻木】${enemy.value.name} 的束缚持续时间被减少为1回合！`);
-      }
-
-      finalDuration = Math.min(finalDuration, getMaxBindDuration('player', 'enemy'));
-      enemyBoundTurns.value = finalDuration;
-      enemyBindSource.value = 'player';
-      logs.push(`${enemy.value.name} 被协同束缚了 ${finalDuration} 回合，无法行动！`);
-      continue;
-    }
-
-    if (resolvedEffect.kind === 'resource') {
-      const delta = calculateResourceDelta(
-        enemy.value,
-        resolvedEffect.resource,
-        resolvedEffect.effectValue,
-        resolvedEffect.isPercentage,
-      );
-      const actualChange = await applyResourceDeltaToSide('enemy', resolvedEffect.resource, delta);
-      if (actualChange !== 0) {
-        logs.push(buildResourceChangeLog(enemy.value.name, resolvedEffect, actualChange));
-      }
-      continue;
-    }
-
-    const statusKey = `协同_${getSkillStatusKey(resolvedEffect.effectType, skill.id, effectName)}`;
-    const currentStatusList = { ...(enemyRuntimeStatuses.value as Record<string, any>) };
-    let statusEffect: TimedStatusEffect;
-    if (resolvedEffect.kind === 'status') {
-      statusEffect = {
-        加成: resolvedEffect.bonus,
-        剩余回合: resolvedEffect.duration,
-      };
-    } else if (resolvedEffect.kind === 'resourceOverTime') {
-      statusEffect = {
-        加成: {},
-        剩余回合: resolvedEffect.duration,
-        描述: `${resolvedEffect.effectType} ${resolvedEffect.effectValue}${resolvedEffect.isPercentage ? '%' : ''}`,
-        资源变化:
-          resolvedEffect.resource === 'pleasure'
-            ? { 快感: resolvedEffect.effectValue, 是否为百分比: resolvedEffect.isPercentage }
-            : { 耐力: resolvedEffect.effectValue, 是否为百分比: resolvedEffect.isPercentage },
-      };
-    } else {
-      statusEffect = {
-        加成: {},
-        剩余回合: resolvedEffect.duration,
-        描述: `${resolvedEffect.effectType} ${resolvedEffect.effectValue}${resolvedEffect.isPercentage ? '%' : ''}`,
-        特殊效果: {
-          类型: resolvedEffect.effectType,
-          效果值: resolvedEffect.effectValue,
-          是否为百分比: resolvedEffect.isPercentage,
-        },
-      };
-    }
-    const result = upsertSkillStatus(currentStatusList, statusKey, statusEffect);
-
-    enemyRuntimeStatuses.value = result.statusList;
-    enemyStatusChanged = true;
-    logs.push(buildSkillStatusLog(enemy.value.name, resolvedEffect, result.refreshed));
-  }
-
-  if (enemyStatusChanged) {
-    await updateEnemyRealtimeStats();
-  }
-
-  return logs;
-}
-
 /**
  * 回合结束时更新状态效果
  * 只负责减少剩余回合数，移除过期状态
@@ -4769,41 +4510,8 @@ async function reloadStatusFromMvu() {
   }
 }
 
-// 触发战斗特效
-function triggerEffect(type: CombatEffectType) {
-  effectType.value = type;
-  showEffect.value = true;
-  setTimeout(() => {
-    showEffect.value = false;
-    setTimeout(() => {
-      effectType.value = null;
-    }, 300);
-  }, 1500);
-}
-
 function triggerEscapeFeedback(escaped: boolean, side: CombatSide = 'player') {
-  triggerEffect(escaped ? 'escape-success' : 'escape-failure');
-  if (side === 'player') {
-    coliseumStageRef.value?.playEscapeCue(escaped);
-  }
-
-  if (escapeFailureShakeTimer) {
-    clearTimeout(escapeFailureShakeTimer);
-    escapeFailureShakeTimer = null;
-  }
-  isEscapeFailureShaking.value = false;
-
-  if (escaped) {
-    return;
-  }
-
-  requestAnimationFrame(() => {
-    isEscapeFailureShaking.value = true;
-    escapeFailureShakeTimer = setTimeout(() => {
-      isEscapeFailureShaking.value = false;
-      escapeFailureShakeTimer = null;
-    }, 420);
-  });
+  coliseumStageRef.value?.playEscapeCue(escaped, side);
 }
 
 function resolveEnemyBoundEscape(): boolean {
@@ -4839,13 +4547,13 @@ function triggerCharacterReaction(side: CombatSide, type: CharacterCombatReactio
   const reactionRef = side === 'player' ? playerCombatReaction : enemyCombatReaction;
   const existingTimer = combatReactionTimers[side];
   if (existingTimer) {
-    clearTimeout(existingTimer);
+    arenaClock.cancel(existingTimer);
   }
 
   reactionRef.value = null;
   requestAnimationFrame(() => {
     reactionRef.value = { key: Date.now() + Math.random(), type, label };
-    combatReactionTimers[side] = setTimeout(() => {
+    combatReactionTimers[side] = arenaClock.later(() => {
       reactionRef.value = null;
       delete combatReactionTimers[side];
     }, 720);
@@ -4877,74 +4585,23 @@ function triggerCombatItemVisual(item: Item) {
   });
 }
 
-function getEquipmentSkillVisualTone(skill: EquippedEquipmentSkill): EquipmentSkillVisualTone {
-  if (skill.equipmentId === 'fallen_nun_holy_water') return 'rose';
-  if (skill.equipmentId === 'immobilizing_disc') return 'bind';
-  if (skill.equipmentId === 'god_binding_chain') return 'chain';
-  if (skill.equipmentId === 'white_rose_of_atonement') return 'rose';
-  if (skill.equipmentId === 'smiling_blade') return 'blade';
-  if (skill.equipmentId === 'undying_star') return 'star';
-  return 'crown';
-}
-
-function triggerEquipmentSkillVisual(skill: EquippedEquipmentSkill) {
-  coliseumStageRef.value?.playEquipmentCue(skill.name, skill.equipmentName);
-  if (equipmentSkillVisualTimer) {
-    clearTimeout(equipmentSkillVisualTimer);
-  }
-
-  equipmentSkillVisualEffect.value = {
-    key: Date.now(),
-    skillName: skill.name,
-    equipmentName: skill.equipmentName,
-    grade: skill.grade,
-    tone: getEquipmentSkillVisualTone(skill),
-  };
-
-  equipmentSkillVisualTimer = setTimeout(() => {
-    equipmentSkillVisualEffect.value = null;
-    equipmentSkillVisualTimer = null;
-  }, 1750);
-}
-
-function pushResourcePopup(
-  target: ResourcePopupTarget,
-  resource: ResourcePopupKind,
-  delta: number,
-  options: { allowSplit?: boolean; index?: number; total?: number } = {},
-) {
+function pushResourcePopup(target: ResourcePopupTarget, resource: ResourcePopupKind, delta: number) {
   if (!Number.isFinite(delta) || delta === 0) {
     return;
   }
 
-  if (options.allowSplit !== false && resource === 'pleasure' && Math.abs(delta) >= 2) {
-    const splitCount = Math.min(4, Math.max(2, Math.ceil(Math.abs(delta) / 35)));
-    const sign = delta > 0 ? 1 : -1;
-    const base = Math.floor(Math.abs(delta) / splitCount);
-    let remaining = Math.abs(delta);
-    for (let index = 0; index < splitCount; index++) {
-      const amount = index === splitCount - 1 ? remaining : base;
-      remaining -= amount;
-      pushResourcePopup(target, resource, amount * sign, { allowSplit: false, index, total: splitCount });
-    }
-    return;
-  }
-
-  const total = Math.max(1, options.total ?? 1);
-  const index = Math.max(0, options.index ?? 0);
+  if (resource === 'pleasure' && delta > 0 && coliseumStageRef.value?.showingHitsOn(target)) return;
   const popup: ResourcePopup = {
     id: ++resourcePopupId,
     target,
     resource,
     delta,
-    delay: index * 85,
-    offset: total > 1 ? (index - (total - 1) / 2) * 22 : 0,
   };
 
-  resourcePopups.value = [...resourcePopups.value, popup];
-  setTimeout(() => {
+  resourcePopups.value = [...resourcePopups.value.filter(p => p.resource !== resource || p.target !== target), popup];
+  arenaClock.later(() => {
     resourcePopups.value = resourcePopups.value.filter(item => item.id !== popup.id);
-  }, 1400 + popup.delay);
+  }, 740);
 }
 
 function suppressNextResourcePopup(target: ResourcePopupTarget, resource: ResourcePopupKind, delta: number) {
@@ -4954,7 +4611,7 @@ function suppressNextResourcePopup(target: ResourcePopupTarget, resource: Resour
 
   const suppression: ResourcePopupSuppression = { target, resource, delta };
   resourcePopupSuppressions.push(suppression);
-  setTimeout(() => {
+  arenaClock.later(() => {
     const index = resourcePopupSuppressions.indexOf(suppression);
     if (index >= 0) {
       resourcePopupSuppressions.splice(index, 1);
@@ -4983,32 +4640,15 @@ function pushExplicitResourcePopup(target: ResourcePopupTarget, resource: Resour
   pushResourcePopup(target, resource, delta);
 }
 
-function triggerCompanionAssistVisual(companion: CooperationCompanion, skill: Skill) {
-  if (companionAssistTimer) {
-    clearTimeout(companionAssistTimer);
-  }
-
-  companionAssistEffect.value = {
-    name: companion.character.name,
-    avatarUrl: companion.character.avatarUrl,
-    skillName: skill.name,
-  };
-
-  companionAssistTimer = setTimeout(() => {
-    companionAssistEffect.value = null;
-    companionAssistTimer = null;
-  }, 1800);
-}
-
 function triggerUnusableSkillFeedback(skill: Skill) {
   if (unusableSkillFeedbackTimer) {
-    clearTimeout(unusableSkillFeedbackTimer);
+    arenaClock.cancel(unusableSkillFeedbackTimer);
   }
 
   unusableSkillFeedbackId.value = null;
-  setTimeout(() => {
+  arenaClock.later(() => {
     unusableSkillFeedbackId.value = skill.id;
-    unusableSkillFeedbackTimer = setTimeout(() => {
+    unusableSkillFeedbackTimer = arenaClock.later(() => {
       unusableSkillFeedbackId.value = null;
       unusableSkillFeedbackTimer = null;
     }, 420);
@@ -5126,16 +4766,22 @@ async function triggerClimaxProcessing(params: {
 
   climaxCueInProgress.value = true;
   try {
-    // 先等当前攻击（特别是暴击 CI 与受击刀光）播完，再接高潮 CI，
-    // 防止两段 CI 同帧重叠或胜负结算遮罩瞬间盖掉高潮特写。
-    await coliseumStageRef.value?.waitForAttackCue?.();
+    // 不屈、转阶段和正式判胜共用一次演出选择。
+    await arenaClock.awake();
     if (isBattleFinished()) {
       return;
     }
 
     addClimaxLogs(createClimaxTriggerLogs(params));
-    triggerEffect('climax');
-    await coliseumStageRef.value?.playClimaxCue(params.targetIsEnemy ? 'enemy' : 'player');
+    if (!params.targetIsEnemy && magicGirlTransformed.value) {
+      magicGirlTransformed.value = false;
+      await removePlayerTemporaryStatus(MAGIC_GIRL_TRANSFORM_STATUS_KEY);
+      addLog(
+        `【魔装解体】${player.value.name} 失守高潮，【${MAGIC_GIRL_TRANSFORM_FORM_NAME}】形态解除！`,
+        'system',
+        'danger',
+      );
+    }
   } finally {
     climaxCueInProgress.value = false;
   }
@@ -5148,34 +4794,63 @@ async function triggerClimaxProcessing(params: {
 
 let combatResultFinalized = false;
 
-async function finishCombatAfterResult() {
+async function finishCombatAfterResult(options?: { skipRewardsAndCg?: boolean }) {
   if (combatResultFinalized) {
     return;
   }
 
   combatResultFinalized = true;
-  const finalPhase = turnState.phase;
-  const playerStatusListBeforeClear =
-    finalPhase === 'defeat' && exorcismBossDefinition.value ? await readPlayerTemporaryStatusList() : {};
+  journal.observe(player.value, enemy.value, turnState.currentTurn);
+  journal.settle(turnState.currentTurn, !!options?.skipRewardsAndCg);
+  settlementFinalizing.value = true;
+  resultOverlayDismissed.value = false;
+  combatLogError.value = '';
 
-  if (!yamadaHanakoEscapeDraw.value) {
-    await selectAndDisplayCG();
+  try {
+    const finalPhase = turnState.phase;
+    const playerStatusListBeforeClear =
+      finalPhase === 'defeat' && exorcismBossDefinition.value ? await readPlayerTemporaryStatusList() : {};
+
+    if (!options?.skipRewardsAndCg && !yamadaHanakoEscapeDraw.value) {
+      await selectAndDisplayCG();
+    }
+    turnState.enemyIntention = null;
+    turnState.climaxTarget = null;
+    await clearTemporaryStatus();
+    turnState.phase = finalPhase;
+    await applyExorcismDefeatStatus(playerStatusListBeforeClear);
+    await saveToMvu();
+
+    if (!options?.skipRewardsAndCg) {
+      // 奖励必须在基础状态写回后再写入，避免后续保存覆盖刚插入背包的装备。
+      // 分阶段驱魔 Boss 的运行态名称会变成“少女形态”等，奖励判断必须使用稳定的 Boss 定义名。
+      const rewardEnemyName = exorcismBossDefinition.value?.displayName || enemy.value.name;
+      const rewardLogs = await grantVictoryRewards(
+        rewardEnemyName,
+        finalPhase === 'victory' && !yamadaHanakoEscapeDraw.value,
+        journal.record.receipt,
+      );
+      rewardLogs.forEach(log => addLog(log.message, 'system', log.type));
+    }
+
+    // 战后恢复（快感减半、耐力恢复 20%）归入终局结算，保证无论发不发战报都准确执行且仅执行一次。
+    try {
+      const recoveryResult = await applyPostBattlePlayerRecovery();
+      journal.record.receipt.recovery = recoveryResult;
+      createPostBattleRecoveryLogs(recoveryResult).forEach(log => addLog(log.message, 'system', log.type));
+      if (recoveryResult) {
+        player.value.stats.currentPleasure = recoveryResult.newPleasure;
+        player.value.stats.currentEndurance = recoveryResult.newStamina;
+        console.info(
+          `[战斗结算] 快感: ${recoveryResult.oldPleasure} → ${recoveryResult.newPleasure}, 耐力: ${recoveryResult.oldStamina} → ${recoveryResult.newStamina} (+${recoveryResult.staminaIncrease})`,
+        );
+      }
+    } catch (e) {
+      console.error('[战斗界面] 战后状态恢复失败', e);
+    }
+  } finally {
+    settlementFinalizing.value = false;
   }
-  turnState.enemyIntention = null;
-  turnState.climaxTarget = null;
-  await clearTemporaryStatus();
-  turnState.phase = finalPhase;
-  await applyExorcismDefeatStatus(playerStatusListBeforeClear);
-  await saveToMvu();
-
-  // 奖励必须最后写入，避免清理临时状态或最终战斗保存覆盖刚插入背包的装备。
-  // 分阶段驱魔 Boss 的运行态名称会变成“少女形态”等，奖励判断必须使用稳定的 Boss 定义名。
-  const rewardEnemyName = exorcismBossDefinition.value?.displayName || enemy.value.name;
-  const rewardLogs = await grantVictoryRewards(
-    rewardEnemyName,
-    finalPhase === 'victory' && !yamadaHanakoEscapeDraw.value,
-  );
-  rewardLogs.forEach(log => addLog(log.message, 'system', log.type));
 }
 
 async function applyBossClimaxActions(actions: BossClimaxAction[]) {
@@ -5212,7 +4887,7 @@ async function applyBossClimaxActions(actions: BossClimaxAction[]) {
         await saveToMvu();
         break;
       case 'setTurnPhaseLater':
-        setTimeout(() => {
+        arenaClock.later(() => {
           if (!isBattleFlowLocked()) {
             turnState.phase = action.phase;
           }
@@ -5231,14 +4906,6 @@ async function applyBossPhaseSideEffectActions(actions: BossPhaseSideEffectActio
       case 'setBossControlsDisabled':
         isBossItemsDisabled.value = action.itemsDisabled;
         isBossSurrenderDisabled.value = action.surrenderDisabled;
-        break;
-      case 'castSealEffect':
-        setTimeout(() => {
-          castSealEffect(action.selectors);
-        }, action.delayMs);
-        break;
-      case 'removeSealEffect':
-        removeSealEffect(action.selectors);
         break;
       case 'applyEnemyBuff':
         await applyTalentBuff('enemy', action.buffName, action.bonus, action.duration);
@@ -5272,20 +4939,74 @@ function getPhaseText(phase: TurnState['phase']): string {
 }
 
 function getSkillCostContext(skill: Skill) {
+  const staminaCostMultiplier = magicGirlTransformed.value ? MAGIC_GIRL_TRANSFORM_STAMINA_COST_MULTIPLIER : undefined;
   if (!BossSystem.bossState.isBossFight) {
-    return {};
+    return { staminaCostMultiplier };
   }
 
   const bossId = BossSystem.bossState.bossId;
   return {
     bossId,
+    staminaCostMultiplier,
     edenStaminaCostMultiplier: bossId === 'eden' ? BossSystem.getEdenSlothEffects().staminaCostMultiplier : undefined,
     heisakiSkillCost: bossId === 'heisaki' ? BossSystem.calculateHeisakiSkillCost(skill.id, skill.cost) : undefined,
   };
 }
 
 function getDisplaySkillCost(skill: Skill): number {
-  return calculateSkillDisplayCost(skill, getSkillCostContext(skill));
+  const base = calculateSkillDisplayCost(skill, getSkillCostContext(skill));
+  const cap = playerTalent.value ? TalentSystem.getTalentStaminaChangeCap(playerTalent.value) : null;
+  return cap === null ? base : Math.min(base, cap);
+}
+
+function getSkillCooldown(skill: Skill) {
+  return (skill.cooldown || 0) + BossSystem.getEdenSlothEffects().cooldownIncrease;
+}
+function playerAttackSource(skill: Skill) {
+  return {
+    skill,
+    talent: playerTalent.value,
+    talentState: playerTalentState.value,
+    currentTurn: turnState.currentTurn,
+    bossState: BossSystem.bossState,
+  };
+}
+function attackConditions(damageMultiplier: number, focused: boolean, sensitive: number, dazed = false) {
+  const scale = enemyEffectiveLevelOverride.value !== undefined;
+  const ownLevel = player.value.stats.level;
+  return {
+    damageMultiplier,
+    focused,
+    sensitiveMultiplier: getSensitiveDamageMultiplier(sensitive),
+    attackerLevelOverride: scale ? (dazed ? ownLevel : (playerEffectiveLevelOverride.value ?? ownLevel)) : undefined,
+    targetLevelOverride: scale ? (dazed ? ownLevel : enemyEffectiveLevelOverride.value) : undefined,
+    lockedHitRate: magicGirlTransformed.value ? MAGIC_GIRL_TRANSFORM_LOCKED_HIT_RATE : undefined,
+  };
+}
+function estimateAttack(skill: Skill) {
+  const focused = player.value.statusEffects.some(status => status.specialType === '集中' && status.duration > 0);
+  const conditions = attackConditions(
+    getCurrentExorcismSkillTagMultiplier(skill),
+    focused,
+    enemySpecialStatuses.value.get('敏感')?.total ?? 0,
+  );
+  return forecastPlayerAttack(
+    playerAttackSource(skill),
+    player.value,
+    enemy.value,
+    getDisplaySkillCost(skill),
+    conditions,
+  );
+}
+function bindsTarget(skill: Skill) {
+  const effects = currentCombatStatData?.技能系统?.主动技能?.[skill.id]?.伤害与效果?.效果列表;
+  if (effects && Object.keys(effects).length) {
+    return Object.values(effects).some(raw => {
+      const resolved = resolveSkillEffect(raw);
+      return resolved.kind === 'bind' && resolved.targetEnemy;
+    });
+  }
+  return !!skill.data?.buffs.some(buff => buff.type === 'bind');
 }
 
 function isSkillDisabled(skill: Skill): boolean {
@@ -5336,9 +5057,10 @@ async function applyPlayerAttackActions(
         break;
       case 'changePlayerPleasure': {
         const target = context.nextPlayer || player.value;
+        const scaledDelta = scalePlayerPleasureDelta(action.delta);
         target.stats.currentPleasure = Math.max(
           0,
-          Math.min(target.stats.maxPleasure, target.stats.currentPleasure + action.delta),
+          Math.min(target.stats.maxPleasure, target.stats.currentPleasure + scaledDelta),
         );
         break;
       }
@@ -5437,9 +5159,6 @@ async function applyEnemySkillAttackEvents(events: EnemySkillAttackEvent[]) {
       case 'log':
         addLog(event.message, event.source, event.type);
         break;
-      case 'effect':
-        triggerEffect(event.effect);
-        break;
       case 'enemyBossActions':
         await applyEnemyBossActions(event.actions);
         break;
@@ -5466,7 +5185,7 @@ async function applyEnemyTurnStartActions(actions: EnemyTurnStartAction[]) {
       case 'changePlayerPleasure':
         player.value.stats.currentPleasure = Math.min(
           player.value.stats.maxPleasure,
-          player.value.stats.currentPleasure + action.delta,
+          player.value.stats.currentPleasure + scalePlayerPleasureDelta(action.delta),
         );
         await syncPlayerPleasureToMvu(player.value.stats.currentPleasure);
         break;
@@ -5539,7 +5258,7 @@ async function applyTurnStartActions(actions: TurnStartAction[]) {
       case 'changePlayerPleasure':
         player.value.stats.currentPleasure = Math.min(
           player.value.stats.maxPleasure,
-          player.value.stats.currentPleasure + action.delta,
+          player.value.stats.currentPleasure + scalePlayerPleasureDelta(action.delta),
         );
         await syncPlayerPleasureToMvu(player.value.stats.currentPleasure);
         break;
@@ -5568,9 +5287,6 @@ async function applyTurnStartActions(actions: TurnStartAction[]) {
       case 'setDialogueSkippable':
         BossSystem.setDialogueSkippable(action.skippable);
         break;
-      case 'hideSurrenderMenu':
-        showSurrenderMenu.value = false;
-        break;
       case 'setTurnPhase':
         if (!isBattleFlowLocked()) {
           turnState.phase = action.phase;
@@ -5594,7 +5310,7 @@ function applyTurnEndActions(actions: TurnEndAction[]) {
       case 'changePlayerPleasure':
         player.value.stats.currentPleasure = Math.min(
           player.value.stats.maxPleasure,
-          player.value.stats.currentPleasure + action.delta,
+          player.value.stats.currentPleasure + scalePlayerPleasureDelta(action.delta),
         );
         break;
     }
@@ -5610,7 +5326,7 @@ async function applySkipTurnActions(actions: SkipTurnAction[]) {
       case 'changePlayerPleasure':
         player.value.stats.currentPleasure = Math.min(
           player.value.stats.maxPleasure,
-          player.value.stats.currentPleasure + action.delta,
+          player.value.stats.currentPleasure + scalePlayerPleasureDelta(action.delta),
         );
         break;
       case 'setTalentState':
@@ -5664,11 +5380,6 @@ function determineEnemyIntention() {
 }
 
 async function handlePlayerSkill(skill: Skill) {
-  if (shouldIgnoreSkillClickFromLongPress(skill)) {
-    return;
-  }
-  hideSkillEffectTooltip();
-
   if (turnState.phase !== 'playerInput') return;
 
   // 注意：敌人束缚的递减在敌人回合开始时处理（handleEnemyTurn），不在这里处理
@@ -5703,18 +5414,14 @@ async function handlePlayerSkill(skill: Skill) {
     turnState.phase = 'processing';
     addLog(specialInterruptLog, 'system', 'debuff');
     triggerCharacterReaction('player', 'status-block', '乏力 · 行动失败');
-    setTimeout(() => {
-      if (!isBattleFlowLocked()) {
-        void handleEnemyTurn();
-      }
-    }, 1000);
+    void session.enemy();
     return;
   }
 
   const requiredCost = getDisplaySkillCost(skill);
   if (BossSystem.bossState.isBossFight && BossSystem.bossState.bossId === 'heisaki') {
     if (requiredCost > skill.cost) {
-      addLog(`【利息翻倍】${skill.name} 耐力消耗: ${skill.cost} → ${requiredCost}`, 'system', 'debuff');
+      addLog(`【契约加价】${skill.name} 耐力消耗 ${skill.cost} → ${requiredCost}`, 'system', 'debuff');
     }
   }
 
@@ -5745,19 +5452,17 @@ async function handlePlayerSkill(skill: Skill) {
   let nextEnemy = cloneCharacter(enemy.value);
 
   const skillIndex = playerSkillSlots.value.get(skill.id) ?? -1;
+  const remainingStaminaAtCast = nextPlayer.stats.currentEndurance;
 
   // 消耗体力（检查耐力稳定天赋限制）
-  let actualCost = getDisplaySkillCost(skill);
-  if (BossSystem.bossState.isBossFight && BossSystem.bossState.bossId === 'eden' && actualCost > skill.cost) {
-    addLog(`【懒惰·虚弱】耐力消耗增加！${skill.cost} → ${actualCost}`, 'system', 'debuff');
+  const baseCost = calculateSkillDisplayCost(skill, getSkillCostContext(skill));
+  const actualCost = getDisplaySkillCost(skill);
+  if (BossSystem.bossState.isBossFight && BossSystem.bossState.bossId === 'eden' && baseCost > skill.cost) {
+    addLog(`【懒惰·虚弱】耐力消耗增加！${skill.cost} → ${baseCost}`, 'system', 'debuff');
   }
 
-  if (playerTalent.value) {
-    const staminaCap = TalentSystem.getTalentStaminaChangeCap(playerTalent.value);
-    if (staminaCap !== null && actualCost > staminaCap) {
-      addLog(`【${playerTalent.value.name}】触发：耐力消耗限制为${staminaCap}点`, 'system', 'info');
-      actualCost = staminaCap;
-    }
+  if (playerTalent.value && actualCost < baseCost) {
+    addLog(`【${playerTalent.value.name}】触发：耐力消耗限制为${actualCost}点`, 'system', 'info');
   }
 
   // ========== 黑崎晴雯BOSS：贪婪天赋 - 透支机制 ==========
@@ -5795,14 +5500,9 @@ async function handlePlayerSkill(skill: Skill) {
 
   // 设置冷却
   if (skillIndex !== -1) {
-    let finalCooldown = skill.cooldown || 0;
-
-    // ========== 伊甸芙宁BOSS：懒惰天赋 - 玩家技能冷却+2（所有技能） ==========
-    if (BossSystem.bossState.isBossFight && BossSystem.bossState.bossId === 'eden') {
-      const slothEffects = BossSystem.getEdenSlothEffects();
-      const originalCooldown = finalCooldown;
-      finalCooldown += slothEffects.cooldownIncrease;
-      addLog(`【懒惰·迟钝】技能冷却时间增加！${originalCooldown} → ${finalCooldown}`, 'system', 'debuff');
+    const finalCooldown = getSkillCooldown(skill);
+    if (finalCooldown > skill.cooldown) {
+      addLog(`【懒惰·迟钝】技能冷却时间增加！${skill.cooldown} → ${finalCooldown}`, 'system', 'debuff');
     }
 
     nextPlayer.skills[skillIndex].currentCooldown = finalCooldown;
@@ -5812,358 +5512,363 @@ async function handlePlayerSkill(skill: Skill) {
   }
 
   // 使用新的战斗计算系统
-  import('./combatCalculator').then(async ({ executeAttack }) => {
-    try {
-      if (isBattleFlowLocked()) {
-        return;
+  try {
+    await arenaClock.awake();
+    if (isBattleFlowLocked()) {
+      return;
+    }
+
+    // 检查技能数据是否存在
+    if (!skill.data) {
+      addLog(`技能 ${skill.name} 的数据不存在，无法使用`, 'system', 'critical');
+      turnState.phase = 'playerInput';
+      return;
+    }
+
+    const exorcismUsedResult = await evaluateAndApplyExorcismMechanics('skillTagUsed', {
+      skill,
+      skillActor: 'player',
+    });
+    if (exorcismUsedResult.phaseChanged) {
+      nextEnemy = cloneCharacter(enemy.value);
+    }
+    if (exorcismUsedResult.cancelAction || exorcismUsedResult.skipBattle || exorcismUsedResult.triggeredBadEnd) {
+      player.value = nextPlayer;
+      enemy.value = nextEnemy;
+      await saveToMvu();
+      if (!exorcismUsedResult.triggeredBadEnd && !exorcismUsedResult.skipBattle) {
+        void session.enemy();
       }
+      return;
+    }
 
-      // 检查技能数据是否存在
-      if (!skill.data) {
-        addLog(`技能 ${skill.name} 的数据不存在，无法使用`, 'system', 'critical');
-        turnState.phase = 'playerInput';
-        return;
-      }
-
-      const exorcismUsedResult = await evaluateAndApplyExorcismMechanics('skillTagUsed', {
-        skill,
-        skillActor: 'player',
-      });
-      if (exorcismUsedResult.phaseChanged) {
-        nextEnemy = cloneCharacter(enemy.value);
-      }
-      if (exorcismUsedResult.cancelAction || exorcismUsedResult.skipBattle || exorcismUsedResult.triggeredBadEnd) {
-        player.value = nextPlayer;
-        enemy.value = nextEnemy;
-        await saveToMvu();
-        if (!exorcismUsedResult.triggeredBadEnd && !exorcismUsedResult.skipBattle) {
-          setTimeout(() => {
-            if (!isBattleFlowLocked()) {
-              void handleEnemyTurn();
-            }
-          }, 1000);
-        }
-        return;
-      }
-
-      if (hasTrait(enemyTraitIds.value, 'trait_adaptation')) {
-        if (enemyTraitRuntime.value.adaptationSkillId === skill.id) {
-          enemyTraitRuntime.value.adaptationUses += 1;
-        } else {
-          enemyTraitRuntime.value.adaptationSkillId = skill.id;
-          enemyTraitRuntime.value.adaptationUses = 1;
-        }
-        if (enemyTraitKey.value) saveEnemyTraitRuntime(enemyTraitKey.value, enemyTraitRuntime.value);
-      }
-
-      // ========== 天赋/七宗罪/BOSS攻击前修正 ==========
-      const attackPreparation = createPlayerAttackPreparation({
-        skill,
-        talent: playerTalent.value,
-        talentContext: createTalentEffectContext(),
-        talentState: playerTalentState.value,
-        currentTurn: turnState.currentTurn,
-        bossState: BossSystem.bossState,
-      });
-      await applyPlayerAttackActions(attackPreparation.actions);
-      const talentAttackResult = attackPreparation.talentAttackResult;
-      const attackOptions: NonNullable<Parameters<typeof executeAttack>[4]> = { ...attackPreparation.attackOptions };
-      const preAttackSpecialLogs: string[] = [];
-      const exorcismDamageMultiplier = getCurrentExorcismSkillTagMultiplier(skill);
-      if (exorcismDamageMultiplier !== 1) {
-        attackOptions.damageMultiplier = (attackOptions.damageMultiplier ?? 1) * exorcismDamageMultiplier;
-        addLog(`【驱魔机制】${skill.name} 标签倍率 x${exorcismDamageMultiplier}`, 'system', 'info');
-      }
-
-      const playerFocusActive = await hasSpecialStatus('player', '集中');
-      if (playerFocusActive) {
-        attackOptions.guaranteedCrit = true;
-        preAttackSpecialLogs.push(`${nextPlayer.name} 的集中状态生效，本次攻击必定暴击！`);
-      }
-
-      const playerDazedLog = await tryDazedActionBySpecialStatus('player');
-      const playerAttackTargetSide: CombatSide = playerDazedLog ? 'player' : 'enemy';
-      const playerAttackTarget = playerDazedLog ? nextPlayer : nextEnemy;
-      if (playerDazedLog) {
-        preAttackSpecialLogs.push(`${playerDazedLog} ${skill.name}失控作用到自己身上！`);
-        triggerCharacterReaction('player', 'status-self-hit', '迷离 · 误伤自身');
-      }
-
-      if (enemyEffectiveLevelOverride.value !== undefined) {
-        attackOptions.attackerLevelOverride = playerDazedLog
-          ? nextPlayer.stats.level
-          : (playerEffectiveLevelOverride.value ?? nextPlayer.stats.level);
-        attackOptions.targetLevelOverride = playerDazedLog ? nextPlayer.stats.level : enemyEffectiveLevelOverride.value;
-      }
-
-      const targetSensitiveValue = await getSpecialStatusValue(playerAttackTargetSide, '敏感');
-      const sensitiveLog = buildSensitiveDamageLog(playerAttackTarget.name, targetSensitiveValue);
-      if (sensitiveLog) {
-        attackOptions.damageMultiplier =
-          (attackOptions.damageMultiplier ?? 1) * getSensitiveDamageMultiplier(targetSensitiveValue);
-        preAttackSpecialLogs.push(sensitiveLog);
-      }
-
-      const result = executeAttack(nextPlayer, playerAttackTarget, skill.data, true, attackOptions); // 玩家攻击敌人时启用等级压制
-      const shouldConsumeFocus =
-        playerFocusActive && skill.data.damageFormula.length > 0 && Math.max(0, Number(skill.data.hitCount ?? 1)) > 0;
-
-      // ========== 天赋被动效果：应用伤害加成 ==========
-      await applyPlayerAttackActions(
-        applyTalentPassiveDamageBoost({
-          talent: playerTalent.value,
-          result,
-          context: {
-            playerPleasure: nextPlayer.stats.currentPleasure,
-            playerMaxPleasure: nextPlayer.stats.maxPleasure,
-            playerStamina: nextPlayer.stats.currentEndurance,
-            playerMaxStamina: nextPlayer.stats.maxEndurance,
-            enemyPleasure: nextEnemy.stats.currentPleasure,
-            enemyMaxPleasure: nextEnemy.stats.maxPleasure,
-          },
-        }),
-      );
-
-      // 记录战斗日志
-      addLog(`${nextPlayer.name} 使用了 ${skill.name}！`, 'player', 'info');
-      preAttackSpecialLogs.forEach(log => addLog(log, 'system', 'info'));
-      if (shouldConsumeFocus && (await removeSpecialStatuses('player', '集中')) > 0) {
-        addLog(`${nextPlayer.name} 的集中效果已消耗`, 'system', 'info');
-      }
-      const skillRarity = await getPlayerSkillRarity(skill.id, 'C');
-
-      await applyElizabethCommandActions(
-        createElizabethSkillCommandActions({
-          bossState: BossSystem.bossState,
-          skillRarity,
-          isCritical: result.isCritical,
-          playerMaxEndurance: nextPlayer.stats.maxEndurance,
-        }),
-        { targetPlayer: nextPlayer },
-      );
-
-      let hasDirectDamage = false;
-      const hasPartialDodge = result.hits.some(hit => hit.isPartiallyDodged);
-
-      if (!playerDazedLog) {
-        coliseumStageRef.value?.playAttackSequence({
-          attacker: 'player',
-          skillName: skill.name,
-          damage: result.totalDamage,
-          isCritical: result.isCritical,
-          isDodged: result.isDodged,
-          isPartialDodge: hasPartialDodge,
-        });
-      }
-
-      if (result.isDodged) {
-        addLog(`${playerAttackTarget.name} 完全闪避了所有攻击！`, 'system', 'info');
-        triggerEffect('dodge');
-        await applyPlayerAttackActions(
-          createPlayerDodgedActions({
-            sinType: TalentSystem.getSinTalentType(playerTalent.value),
-            talentState: playerTalentState.value,
-          }),
-        );
+    if (hasTrait(enemyTraitIds.value, 'trait_adaptation')) {
+      if (enemyTraitRuntime.value.adaptationSkillId === skill.id) {
+        enemyTraitRuntime.value.adaptationUses += 1;
       } else {
-        // 输出详细的伤害计算过程（包括连击日志）
-        console.info('[战斗界面] 玩家攻击 - result.logs:', result.logs);
-        if (result.logs && result.logs.length > 0) {
-          result.logs.forEach(log => {
-            addLog(log, 'system', 'info');
-          });
-        } else {
-          console.warn('[战斗界面] 玩家攻击 - result.logs 为空或未定义');
-        }
+        enemyTraitRuntime.value.adaptationSkillId = skill.id;
+        enemyTraitRuntime.value.adaptationUses = 1;
+      }
+      if (enemyTraitKey.value) saveEnemyTraitRuntime(enemyTraitKey.value, enemyTraitRuntime.value);
+    }
 
-        hasDirectDamage = result.hits.length > 0 || result.totalDamage > 0;
+    // ========== 天赋/七宗罪/BOSS攻击前修正 ==========
+    const attackPreparation = createPlayerAttackPreparation({
+      ...playerAttackSource(skill),
+      talentContext: createTalentEffectContext(),
+    });
+    await applyPlayerAttackActions(attackPreparation.actions);
+    const talentAttackResult = attackPreparation.talentAttackResult;
+    const preAttackSpecialLogs: string[] = [];
+    const exorcismDamageMultiplier = getCurrentExorcismSkillTagMultiplier(skill);
+    if (exorcismDamageMultiplier !== 1) {
+      addLog(`【驱魔机制】${skill.name} 标签倍率 x${exorcismDamageMultiplier}`, 'system', 'info');
+    }
 
-        if (hasDirectDamage) {
-          // 使用totalDamage而不是actualDamage（连击总伤害）
-          if (result.isCritical) {
-            addLog(`暴击！总计造成 ${result.totalDamage} 点快感！`, 'player', 'critical');
-            triggerEffect(hasPartialDodge ? 'partial-dodge' : 'critical');
-            await applyPlayerAttackActions(
-              createPlayerCriticalHitActions({
-                sinType: TalentSystem.getSinTalentType(playerTalent.value),
-                talentState: playerTalentState.value,
-                bossState: BossSystem.bossState,
-              }),
-              { nextEnemy },
-            );
-          } else {
-            addLog(`总计造成 ${result.totalDamage} 点快感`, 'player', 'damage');
-            if (hasPartialDodge) {
-              triggerEffect('partial-dodge');
-            }
-          }
+    const playerFocusActive = await hasSpecialStatus('player', '集中');
+    if (playerFocusActive) {
+      preAttackSpecialLogs.push(`${nextPlayer.name} 的集中状态生效，本次攻击必定暴击！`);
+    }
 
-          // 应用伤害（结算快感）- 使用totalDamage
-          const damageTarget = playerDazedLog ? nextPlayer : nextEnemy;
-          const oldPleasure = damageTarget.stats.currentPleasure;
-          damageTarget.stats.currentPleasure = Math.min(
-            damageTarget.stats.maxPleasure,
-            damageTarget.stats.currentPleasure + result.totalDamage,
+    const playerDazedLog = await tryDazedActionBySpecialStatus('player');
+    const playerAttackTargetSide: CombatSide = playerDazedLog ? 'player' : 'enemy';
+    const playerAttackTarget = playerDazedLog ? nextPlayer : nextEnemy;
+    if (playerDazedLog) {
+      preAttackSpecialLogs.push(`${playerDazedLog} ${skill.name}失控作用到自己身上！`);
+      triggerCharacterReaction('player', 'status-self-hit', '迷离 · 误伤自身');
+    }
+
+    const targetSensitiveValue = await getSpecialStatusValue(playerAttackTargetSide, '敏感');
+    const sensitiveLog = buildSensitiveDamageLog(playerAttackTarget.name, targetSensitiveValue);
+    if (sensitiveLog) {
+      preAttackSpecialLogs.push(sensitiveLog);
+    }
+    const attackOptions = resolveAttackConditions(
+      attackPreparation.attackOptions,
+      attackConditions(exorcismDamageMultiplier, playerFocusActive, targetSensitiveValue, !!playerDazedLog),
+    );
+
+    const result = executeAttack(nextPlayer, playerAttackTarget, skill.data, true, attackOptions); // 玩家攻击敌人时启用等级压制
+    if (skill.id === MAGIC_GIRL_SLASH_SKILL_ID && !result.isDodged) {
+      const bonusTrueDamage = calculateMoonshadowBonusTrueDamage(remainingStaminaAtCast);
+      if (bonusTrueDamage > 0) {
+        result.totalDamage += bonusTrueDamage;
+        result.actualDamage += bonusTrueDamage;
+        result.logs.push(
+          `【${MAGIC_GIRL_SLASH_SKILL_NAME}】附加当前剩余体力 1/4 固定真伤：+${bonusTrueDamage}（剩余体力 ${remainingStaminaAtCast}）`,
+        );
+      }
+    }
+    const shouldConsumeFocus =
+      playerFocusActive && skill.data.damageFormula.length > 0 && Math.max(0, Number(skill.data.hitCount ?? 1)) > 0;
+
+    // ========== 天赋被动效果：应用伤害加成 ==========
+    await applyPlayerAttackActions(
+      applyTalentPassiveDamageBoost({
+        talent: playerTalent.value,
+        result,
+        context: passiveContext(nextPlayer, nextEnemy),
+      }),
+    );
+
+    // 记录战斗日志
+    addLog(`${nextPlayer.name} 使用了 ${skill.name}！`, 'player', 'info');
+    preAttackSpecialLogs.forEach(log => addLog(log, 'system', 'info'));
+    if (shouldConsumeFocus && (await removeSpecialStatuses('player', '集中')) > 0) {
+      addLog(`${nextPlayer.name} 的集中效果已消耗`, 'system', 'info');
+    }
+    const skillRarity = await getPlayerSkillRarity(skill.id, skill.data?.rarity || 'C');
+
+    await applyElizabethCommandActions(
+      createElizabethSkillCommandActions({
+        bossState: BossSystem.bossState,
+        skillRarity,
+        isCritical: result.isCritical,
+        playerMaxEndurance: nextPlayer.stats.maxEndurance,
+      }),
+      { targetPlayer: nextPlayer },
+    );
+
+    let hasDirectDamage = false;
+    const hasPartialDodge = result.hits.some(hit => hit.isPartiallyDodged);
+
+    coliseumStageRef.value?.playAttackSequence({
+      attacker: 'player',
+      self: !!playerDazedLog,
+      skillName: skill.name,
+      damage: result.totalDamage,
+      hits: result.hits,
+      skill,
+      isCritical: result.isCritical,
+      isDodged: result.isDodged,
+      isPartialDodge: hasPartialDodge,
+    });
+
+    if (result.isDodged) {
+      addLog(`${playerAttackTarget.name} 完全闪避了所有攻击！`, 'system', 'info');
+      await applyPlayerAttackActions(
+        createPlayerDodgedActions({
+          sinType: TalentSystem.getSinTalentType(playerTalent.value),
+          talentState: playerTalentState.value,
+        }),
+      );
+    } else {
+      // 输出详细的伤害计算过程（包括连击日志）
+      console.info('[战斗界面] 玩家攻击 - result.logs:', result.logs);
+      if (result.logs && result.logs.length > 0) {
+        result.logs.forEach(log => {
+          addLog(log, 'system', 'info');
+        });
+      } else {
+        console.warn('[战斗界面] 玩家攻击 - result.logs 为空或未定义');
+      }
+
+      hasDirectDamage = result.hits.length > 0 || result.totalDamage > 0;
+
+      if (hasDirectDamage) {
+        // 使用totalDamage而不是actualDamage（连击总伤害）
+        if (result.isCritical) {
+          addLog(`暴击！总计造成 ${result.totalDamage} 点快感！`, 'player', 'critical');
+          const before = BossSystem.bossState.edenCountdown;
+          await applyPlayerAttackActions(
+            createPlayerCriticalHitActions({
+              sinType: TalentSystem.getSinTalentType(playerTalent.value),
+              talentState: playerTalentState.value,
+              bossState: BossSystem.bossState,
+            }),
+            { nextEnemy },
           );
-          const actualPleasureDamage = damageTarget.stats.currentPleasure - oldPleasure;
-          addLog(
-            `${damageTarget.name} 的快感从 ${oldPleasure}/${damageTarget.stats.maxPleasure} 增加到 ${damageTarget.stats.currentPleasure}/${damageTarget.stats.maxPleasure}`,
-            'system',
-            'info',
-          );
-
-          if (!playerDazedLog) {
-            await applyPlayerAttackActions(
-              createAgnesPlayerDamageActions({
-                bossState: BossSystem.bossState,
-                damage: result.totalDamage,
-              }),
-            );
-
-            await applyPlayerAttackActions(
-              createPlayerDamageDealtActions({
-                talent: playerTalent.value,
-                talentContext: createTalentEffectContext(),
-                talentState: playerTalentState.value,
-                totalDamage: result.totalDamage,
-                playerMaxPleasure: nextPlayer.stats.maxPleasure,
-                playerCharm: nextPlayer.stats.charm,
-                enemyCharm: nextEnemy.stats.charm,
-                enemyName: nextEnemy.name,
-                enemyBoundTurns: enemyBoundTurns.value,
-                bossState: BossSystem.bossState,
-              }),
-              { nextPlayer, nextEnemy },
-            );
-
-            const postDamageSpecialLogs = await applyPostDamageSpecialEffects({
-              attackerSide: 'player',
-              targetSide: 'enemy',
-              damage: actualPleasureDamage,
-              attacker: nextPlayer,
-              target: nextEnemy,
+          const after = BossSystem.bossState.edenCountdown;
+          if (BossSystem.bossState.bossId === 'eden' && after > before) {
+            journal.capture({
+              side: 'player',
+              actor: nextPlayer.name,
+              type: 'countdown',
+              turn: turnState.currentTurn,
+              title: skill.name,
+              detail: '暴击将伊甸的倒计时从 ' + before + ' 格拉回 ' + after + ' 格',
+              priority: before <= EDEN.turnCost ? 98 : before <= EDEN.bindCost + EDEN.turnCost ? 82 : 62,
+              framing: 'eyes',
             });
-            postDamageSpecialLogs.forEach(log => addLog(log, 'system', 'info'));
+            coliseumStageRef.value?.recharge(before, after);
           }
-        }
-
-        // 先提交攻击后的运行态，再应用技能效果，避免即时资源变化被旧克隆覆盖。
-        player.value = nextPlayer;
-        enemy.value = nextEnemy;
-
-        // 应用buff/debuff效果（包括束缚，统一由 applyCombatSkillEffects 处理）
-        if (playerDazedLog) {
-          addLog('迷离使技能附带效果没有正确生效。', 'system', 'debuff');
         } else {
-          try {
-            const effectLogs = await applyCombatSkillEffects(skill.id, true);
-            effectLogs.forEach(log => addLog(log, 'system', 'info'));
-          } catch (e) {
-            console.error('[战斗界面] 应用技能效果失败', e);
-          }
+          addLog(`总计造成 ${result.totalDamage} 点快感`, 'player', 'damage');
         }
 
-        if (hasDirectDamage && !playerDazedLog) {
+        // 应用伤害（结算快感）- 使用totalDamage
+        const damageTarget = playerDazedLog ? nextPlayer : nextEnemy;
+        const appliedDamage = playerDazedLog ? scalePlayerPleasureDelta(result.totalDamage) : result.totalDamage;
+        const oldPleasure = damageTarget.stats.currentPleasure;
+        damageTarget.stats.currentPleasure = Math.min(
+          damageTarget.stats.maxPleasure,
+          damageTarget.stats.currentPleasure + appliedDamage,
+        );
+        const actualPleasureDamage = damageTarget.stats.currentPleasure - oldPleasure;
+        addLog(
+          `${damageTarget.name} 的快感从 ${oldPleasure}/${damageTarget.stats.maxPleasure} 增加到 ${damageTarget.stats.currentPleasure}/${damageTarget.stats.maxPleasure}`,
+          'system',
+          'info',
+        );
+
+        if (!playerDazedLog) {
           await applyPlayerAttackActions(
-            createTalentBindAfterHitActions({
-              talentAttackResult,
-              enemyBoundTurns: enemyBoundTurns.value,
-              enemyName: nextEnemy.name,
+            createAgnesPlayerDamageActions({
               bossState: BossSystem.bossState,
+              damage: result.totalDamage,
             }),
           );
 
-          // ========== 黑崎晴雯BOSS：贪婪天赋 - C/B级技能命中时随机技能耐力消耗减半 ==========
           await applyPlayerAttackActions(
-            createHeisakiLowRarityHitActions({
+            createPlayerDamageDealtActions({
+              talent: playerTalent.value,
+              talentContext: createTalentEffectContext(),
+              talentState: playerTalentState.value,
+              totalDamage: result.totalDamage,
+              playerMaxPleasure: nextPlayer.stats.maxPleasure,
+              playerCharm: nextPlayer.stats.charm,
+              enemyCharm: nextEnemy.stats.charm,
+              enemyName: nextEnemy.name,
+              enemyBoundTurns: enemyBoundTurns.value,
               bossState: BossSystem.bossState,
-              skillRarity,
-              playerSkills: nextPlayer.skills,
             }),
+            { nextPlayer, nextEnemy },
           );
+
+          const postDamageSpecialLogs = await applyPostDamageSpecialEffects({
+            attackerSide: 'player',
+            targetSide: 'enemy',
+            damage: actualPleasureDamage,
+            attacker: nextPlayer,
+            target: nextEnemy,
+          });
+          postDamageSpecialLogs.forEach(log => addLog(log, 'system', 'info'));
         }
       }
 
-      // ========== 黑崎晴雯BOSS：贪婪天赋 - A/S/SS级技能使用后耐力消耗翻倍 ==========
-      await applyPlayerAttackActions(
-        createHeisakiHighRaritySkillUsedActions({
-          bossState: BossSystem.bossState,
-          skillId: skill.id,
-          skillName: skill.name,
-          skillRarity,
-        }),
-      );
-
-      // 更新状态
+      // 先提交攻击后的运行态，再应用技能效果，避免即时资源变化被旧克隆覆盖。
       player.value = nextPlayer;
       enemy.value = nextEnemy;
 
-      let exorcismStopsBattle = false;
-      const collectExorcismResult = (mechanicResult: ExorcismMechanicApplyResult) => {
-        if (mechanicResult.triggeredBadEnd || mechanicResult.skipBattle) {
-          exorcismStopsBattle = true;
+      // 应用buff/debuff效果（包括束缚，统一由 applyCombatSkillEffects 处理）
+      if (playerDazedLog) {
+        addLog('迷离使技能附带效果没有正确生效。', 'system', 'debuff');
+      } else {
+        try {
+          const effectLogs = await applyCombatSkillEffects(skill.id, true);
+          effectLogs.forEach(log => addLog(log, 'system', 'info'));
+        } catch (e) {
+          console.error('[战斗界面] 应用技能效果失败', e);
         }
-      };
-
-      if (!result.isDodged && !playerDazedLog) {
-        collectExorcismResult(
-          await evaluateAndApplyExorcismMechanics('skillTagHit', {
-            skill,
-            skillActor: 'player',
-          }),
-        );
-        collectExorcismResult(await evaluateAndApplyExorcismMechanics('progressAtLeast'));
       }
 
       if (hasDirectDamage && !playerDazedLog) {
-        const damageTakenPercent = getExorcismPleasurePercent(enemy.value);
-        const damageStepResult = await evaluateAndApplyExorcismMechanics('damageTakenPercentStep', {
-          damageTakenPercent,
-        });
-        collectExorcismResult(damageStepResult);
-        collectExorcismResult(await evaluateAndApplyExorcismMechanics('hpPercentAtOrBelow'));
-        collectExorcismResult(await evaluateAndApplyExorcismMechanics('progressAtLeast'));
-        if (damageStepResult.cancelAction) {
-          addLog('【驱魔机制】当前行动被人格/场地机制中断。', 'system', 'critical');
-        }
-      }
+        await applyPlayerAttackActions(
+          createTalentBindAfterHitActions({
+            talentAttackResult,
+            enemyBoundTurns: enemyBoundTurns.value,
+            enemyName: nextEnemy.name,
+            bossState: BossSystem.bossState,
+          }),
+        );
 
-      // 保存状态（先保存，确保高潮状态写入MVU）
-      await saveToMvu();
-      if (exorcismStopsBattle) {
-        return;
-      }
-
-      // 检查是否高潮（在reloadStatusFromMvu之前检查，避免覆盖）
-      if (await triggerPendingClimaxFromResourceChange('技能效果')) {
-        return;
-      } else {
-        // 没有高潮时，才重新读取状态加成
-        await reloadStatusFromMvu();
-
-        // 使用技能后，轮到对方结算快感
-        setTimeout(() => {
-          if (!isBattleFlowLocked()) {
-            void handleEnemyTurn();
-          }
-        }, 1000);
-      }
-    } catch (e) {
-      console.error('[战斗界面] 使用技能时出错', e);
-      addLog('使用技能时出错', 'system', 'critical');
-      if (!isBattleFlowLocked()) {
-        turnState.phase = 'playerInput';
+        // ========== 黑崎晴雯BOSS：贪婪天赋 - C/B级技能命中时随机技能耐力消耗减半 ==========
+        await applyPlayerAttackActions(
+          createHeisakiLowRarityHitActions({
+            bossState: BossSystem.bossState,
+            skillRarity,
+            playerSkills: nextPlayer.skills,
+          }),
+        );
       }
     }
-  });
+
+    // 黑崎晴雯在使用高阶技能后结算下一次加价。
+    const rateBefore = BossSystem.getHeisakiSkillCostMultiplier(skill.id);
+    await applyPlayerAttackActions(
+      createHeisakiHighRaritySkillUsedActions({
+        bossState: BossSystem.bossState,
+        skillId: skill.id,
+        skillName: skill.name,
+        skillRarity,
+      }),
+    );
+    const rateAfter = BossSystem.getHeisakiSkillCostMultiplier(skill.id);
+    if (rateAfter !== rateBefore) {
+      const debt = BossSystem.bossState.heisakiDebt;
+      coliseumStageRef.value?.contract(rateAfter, debt);
+      journal.capture({
+        actor: nextPlayer.name,
+        type: 'contract',
+        side: 'player',
+        turn: turnState.currentTurn,
+        title: skill.name,
+        detail: '下次耐力消耗 ×' + rateAfter + (debt ? '，当前债务 ' + debt : ''),
+        priority: debt ? 61 : 40,
+        framing: 'bust',
+      });
+    }
+
+    // 更新状态
+    player.value = nextPlayer;
+    enemy.value = nextEnemy;
+
+    let exorcismStopsBattle = false;
+    const collectExorcismResult = (mechanicResult: ExorcismMechanicApplyResult) => {
+      if (mechanicResult.triggeredBadEnd || mechanicResult.skipBattle) {
+        exorcismStopsBattle = true;
+      }
+    };
+
+    if (!result.isDodged && !playerDazedLog) {
+      collectExorcismResult(
+        await evaluateAndApplyExorcismMechanics('skillTagHit', {
+          skill,
+          skillActor: 'player',
+        }),
+      );
+      collectExorcismResult(await evaluateAndApplyExorcismMechanics('progressAtLeast'));
+    }
+
+    if (hasDirectDamage && !playerDazedLog) {
+      const damageTakenPercent = getExorcismPleasurePercent(enemy.value);
+      const damageStepResult = await evaluateAndApplyExorcismMechanics('damageTakenPercentStep', {
+        damageTakenPercent,
+      });
+      collectExorcismResult(damageStepResult);
+      collectExorcismResult(await evaluateAndApplyExorcismMechanics('hpPercentAtOrBelow'));
+      collectExorcismResult(await evaluateAndApplyExorcismMechanics('progressAtLeast'));
+      if (damageStepResult.cancelAction) {
+        addLog('【驱魔机制】当前行动被人格/场地机制中断。', 'system', 'critical');
+      }
+    }
+
+    // 保存状态（先保存，确保高潮状态写入MVU）
+    await saveToMvu();
+    if (exorcismStopsBattle) {
+      return;
+    }
+
+    // 检查是否高潮（在reloadStatusFromMvu之前检查，避免覆盖）
+    if (await triggerPendingClimaxFromResourceChange('技能效果')) {
+      return;
+    } else {
+      // 没有高潮时，才重新读取状态加成
+      await reloadStatusFromMvu();
+
+      // 使用技能后，轮到对方结算快感
+      void session.enemy();
+    }
+  } catch (e) {
+    console.error('[战斗界面] 使用技能时出错', e);
+    addLog('使用技能时出错', 'system', 'critical');
+    if (!isBattleFlowLocked()) {
+      turnState.phase = 'playerInput';
+    }
+  }
 }
 
 async function handleEscapeAction(action: EscapeAction) {
-  if (shouldIgnoreEscapeClickFromLongPress(action)) {
-    return;
-  }
-  hideSkillEffectTooltip(action.tooltipId);
-
   if (turnState.phase !== 'playerInput' || playerBoundTurns.value <= 0) {
     return;
   }
@@ -6197,11 +5902,7 @@ async function handleEscapeAction(action: EscapeAction) {
     activeMenu.value = 'main';
     await saveToMvu();
 
-    setTimeout(() => {
-      if (!isBattleFlowLocked()) {
-        void handleEnemyTurn();
-      }
-    }, 1000);
+    void session.enemy();
   } catch (error) {
     console.error('[战斗界面] 挣脱行动失败', error);
     addLog('挣脱行动失败，请重试。', 'system', 'critical');
@@ -6227,14 +5928,6 @@ async function commitPlayerItemUseState(
   }
 }
 
-function handlePlayerItemClick(item: Item) {
-  if (shouldIgnoreItemClickFromLongPress(item)) {
-    return;
-  }
-  hideSkillEffectTooltip();
-  void handlePlayerItem(item);
-}
-
 async function handlePlayerItem(item: Item) {
   if (turnState.phase !== 'playerInput' || item.quantity <= 0) {
     if (item.quantity <= 0) {
@@ -6258,21 +5951,36 @@ async function handlePlayerItem(item: Item) {
   const nextEnemy = cloneCharacter(enemy.value);
 
   const itemIndex = nextPlayer.items.findIndex(i => i.id === item.id);
-  if (itemIndex > -1) {
-    nextPlayer.items[itemIndex].quantity -= 1;
-    addLog(
-      `${nextPlayer.name} 使用了 ${item.name}，剩余数量：${nextPlayer.items[itemIndex].quantity}`,
-      'system',
-      'info',
-    );
-    // 标记本回合已使用道具
-    itemUsedThisTurn.value = true;
-    itemBattleUseCounts.value = {
-      ...itemBattleUseCounts.value,
-      [item.id]: getItemBattleUseCount(item.id) + 1,
-    };
-    triggerCombatItemVisual(item);
+  if (itemIndex < 0 || isItemsDisabled.value) return;
+  if (item.id === 'honor_medal_muxinlan') {
+    const check = validateMuxinlanHonorMedalUse(BossSystem.bossState);
+    if (!check.allowed) {
+      addLog(check.message || '该道具现在无法使用。', 'system', 'info');
+      return;
+    }
   }
+  // Only the live inventory owns the quantity. Never replace it with the stage's snapshot.
+  try {
+    const remaining = await decrementBackpackItem(item.id);
+    if (remaining === null) {
+      addLog(`${item.name} 已用尽。`, 'system', 'info');
+      pendingPlayerRefresh = true;
+      await refreshPlayerFromVariables();
+      return;
+    }
+    nextPlayer.items[itemIndex].quantity = remaining;
+  } catch (error) {
+    console.error('[战斗界面] 扣除道具失败', error);
+    addLog('未能确认道具数量，本次未使用。', 'system', 'critical');
+    return;
+  }
+  addLog(`${nextPlayer.name} 使用了 ${item.name}，剩余数量：${nextPlayer.items[itemIndex].quantity}`, 'system', 'info');
+  itemUsedThisTurn.value = true;
+  itemBattleUseCounts.value = {
+    ...itemBattleUseCounts.value,
+    [item.id]: getItemBattleUseCount(item.id) + 1,
+  };
+  triggerCombatItemVisual(item);
 
   const specialNegativeItemSummary = buildSpecialNegativeItemSummary(item);
   if (specialNegativeItemSummary) {
@@ -6311,14 +6019,6 @@ async function handlePlayerItem(item: Item) {
 
   // ==================== 特殊道具：三好学生勋章（跳过沐芯兰第二阶段） ====================
   if (item.id === 'honor_medal_muxinlan') {
-    const validation = validateMuxinlanHonorMedalUse(BossSystem.bossState);
-    if (!validation.allowed) {
-      addLog(validation.message || '该道具现在无法使用。', 'system', 'info');
-      // 更新状态
-      await commitPlayerItemUseState(nextPlayer, nextEnemy);
-      return;
-    }
-
     const ok = BossSystem.useHonorMedal();
     if (ok) {
       addLog('你使用了【三好学生荣誉勋章】！沐芯兰的第二阶段将被跳过。', 'system', 'critical');
@@ -6385,11 +6085,7 @@ async function finishTurnAndMaybeStartNextTurn(): Promise<boolean> {
   }
 
   if (!climaxTriggered) {
-    setTimeout(() => {
-      if (!isBattleFlowLocked()) {
-        void startNewTurn();
-      }
-    }, 1000);
+    void session.player();
   }
   return climaxTriggered;
 }
@@ -6416,7 +6112,18 @@ async function runEdenGameOverSequence() {
     return;
   }
 
-  await BossSystem.waitForDialoguesToFinish();
+  journal.capture({
+    side: 'enemy',
+    actor: enemy.value.name,
+    turn: turnState.currentTurn,
+    type: 'deadline',
+    title: 'Game Over',
+    detail: '倒计时归零，发动 ' + EDEN.finishHits + ' 段终结技',
+    priority: 100,
+    framing: 'emblem',
+  });
+  await Promise.all([BossSystem.waitForDialoguesToFinish(), coliseumStageRef.value?.decision('deadline')]);
+  await arenaClock.awake();
   if (isBattleFlowLocked()) {
     return;
   }
@@ -6424,14 +6131,14 @@ async function runEdenGameOverSequence() {
   addLog(`【Game Over】伊甸芙宁发动了终极技能！`, 'system', 'critical');
   addLog(`【Game Over】造成500%性斗力伤害，必定暴击，5连击！`, 'system', 'damage');
 
-  const gameOverDamage = Math.floor(enemy.value.stats.sexPower * 5.0 * 5);
+  const gameOverDamage = Math.floor(enemy.value.stats.sexPower * EDEN.finishPower * EDEN.finishHits);
   player.value.stats.currentPleasure = Math.min(
     player.value.stats.maxPleasure,
     player.value.stats.currentPleasure + gameOverDamage,
   );
   addLog(`${player.value.name} 受到了 ${gameOverDamage} 点快感！`, 'system', 'critical');
 
-  setTimeout(() => {
+  arenaClock.later(() => {
     phaseTransitionEffect.value = '';
   }, 1500);
 
@@ -6442,14 +6149,15 @@ async function runEdenGameOverSequence() {
       'system',
       'climax',
     );
-    triggerEffect('climax');
 
     if (player.value.stats.climaxCount >= player.value.stats.maxClimaxCount) {
       addLog(`${player.value.name} 达到高潮次数上限，战斗结束！`, 'system', 'critical');
       addLog(`${enemy.value.name} 获得了胜利！`, 'system', 'victory');
-      triggerEffect('defeat');
       BossSystem.queueDialogues(BossSystem.EDEN_DIALOGUES.victory);
-      turnState.phase = 'gameOver';
+      resultTitleOverride.value = '彻底败北';
+      resultSubtitleOverride.value = '回合耗尽，伊甸终结了战斗';
+      turnState.phase = 'defeat';
+      await finishCombatAfterResult();
       return;
     }
 
@@ -6573,18 +6281,24 @@ async function runEnemySkillAction(playerWasBoundAtEnemyTurnStart: boolean) {
 
       const hasDazedDirectDamage = dazedResult.hits.length > 0 || dazedResult.totalDamage > 0;
       const hasDazedPartialDodge = dazedResult.hits.some(hit => hit.isPartiallyDodged);
+      coliseumStageRef.value?.playAttackSequence({
+        attacker: 'enemy',
+        skillName: skill.name,
+        skill,
+        self: true,
+        damage: dazedResult.totalDamage,
+        hits: dazedResult.hits,
+        isCritical: dazedResult.isCritical,
+        isDodged: dazedResult.isDodged,
+        isPartialDodge: hasDazedPartialDodge,
+      });
       if (dazedResult.isDodged) {
         addLog(`${nextEnemy.name} 完全闪避了失控的动作！`, 'system', 'info');
-        triggerEffect('dodge');
       } else if (hasDazedDirectDamage) {
         if (dazedResult.isCritical) {
           addLog(`暴击！${nextEnemy.name} 对自己造成 ${dazedResult.totalDamage} 点快感！`, 'enemy', 'critical');
-          triggerEffect(hasDazedPartialDodge ? 'partial-dodge' : 'critical');
         } else {
           addLog(`${nextEnemy.name} 对自己造成 ${dazedResult.totalDamage} 点快感`, 'enemy', 'damage');
-          if (hasDazedPartialDodge) {
-            triggerEffect('partial-dodge');
-          }
         }
 
         const oldEnemyPleasure = nextEnemy.stats.currentPleasure;
@@ -6629,6 +6343,7 @@ async function runEnemySkillAction(playerWasBoundAtEnemyTurnStart: boolean) {
       createTalentContext: createTalentEffectContext,
       damageMultiplier: exorcismDamageMultiplier,
       attackDamageMultiplier: getSensitiveDamageMultiplier(playerSensitiveValue),
+      incomingDamageMultiplier: magicGirlTransformed.value ? MAGIC_GIRL_TRANSFORM_PLEASURE_GAIN_MULTIPLIER : undefined,
       guaranteedCritFromStatus: enemyFocusActive,
       attackerLevelOverride: enemyEffectiveLevelOverride.value,
       targetLevelOverride: enemyEffectiveLevelOverride.value === undefined ? undefined : enemy.value.stats.level,
@@ -6646,6 +6361,9 @@ async function runEnemySkillAction(playerWasBoundAtEnemyTurnStart: boolean) {
       attacker: 'enemy',
       skillName: skill.name,
       damage: attackResolution.finalDamage,
+      hits: attackResolution.result.hits,
+      isPartialDodge: attackResolution.result.hits.some(hit => hit.isPartiallyDodged),
+      skill,
       isCritical: attackResolution.result.isCritical,
       isDodged: attackResolution.result.isDodged,
     });
@@ -6752,12 +6470,24 @@ async function handleEnemyTurn() {
     addLog(`【深渊潮位】潮位升至 ${tideResult.level}/3。`, 'system', tideResult.triggersUndertow ? 'critical' : 'info');
 
     if (tideResult.triggersUndertow) {
-      const tideDamage = Math.max(1, Math.floor(player.value.stats.maxPleasure * 0.22));
+      const rawTideDamage = Math.max(1, Math.floor(player.value.stats.maxPleasure * TIDE.impact));
+      const tideDamage = scalePlayerPleasureDelta(rawTideDamage);
       player.value.stats.currentPleasure = Math.min(
         player.value.stats.maxPleasure,
         player.value.stats.currentPleasure + tideDamage,
       );
       phaseTransitionEffect.value = 'zhuang-fangyi-tide';
+      journal.capture({
+        side: 'enemy',
+        actor: enemy.value.name,
+        type: 'tide',
+        turn: turnState.currentTurn,
+        title: '龙渊倒灌',
+        detail: '潮位已满，造成 ' + tideDamage + ' 点伤害',
+        priority: 71,
+        framing: 'face',
+      });
+      void coliseumStageRef.value?.decision('undertow');
       addLog(`【龙渊倒灌】高压水牢闭合，${player.value.name} 承受 ${tideDamage} 点潮汐快感。`, 'enemy', 'critical');
       await addPlayerTemporaryStatus('深渊水压', {
         加成: { 闪避率加成: -20, 基础忍耐力成算: -15 },
@@ -6765,7 +6495,7 @@ async function handleEnemyTurn() {
         描述: '深渊水压令行动与呼吸都变得迟滞。',
       });
       BossSystem.consumeZhuangFangyiTideTrigger();
-      setTimeout(() => {
+      arenaClock.later(() => {
         phaseTransitionEffect.value = null;
       }, 1500);
       await saveToMvu();
@@ -6887,85 +6617,7 @@ async function handleEnemyTurn() {
 
   addTurnFlowLogs([createEnemyTurnActionStartLog(enemy.value.name)]);
 
-  setTimeout(() => {
-    if (!isBattleFlowLocked()) {
-      void runEnemySkillAction(playerWasBoundAtEnemyTurnStart);
-    }
-  }, 1000);
-}
-
-async function tryRunCompanionCooperationAtTurnStart(): Promise<boolean> {
-  if (isBattleFlowLocked()) {
-    return true;
-  }
-
-  const statData = await readCombatStatData(data => data as Record<string, any>);
-  if (statData) {
-    currentCombatStatData = statData;
-  }
-
-  if (!statData || !hasActiveExorcismMazeSideQuest(statData)) {
-    cooperationTriggerChance.value = 0;
-    return false;
-  }
-
-  const companions = await getCooperationCompanions(statData);
-  if (companions.length === 0) {
-    cooperationTriggerChance.value = 0;
-    return false;
-  }
-
-  const rollResult = createCooperationRoll(cooperationTriggerChance.value);
-  cooperationTriggerChance.value = rollResult.nextChance;
-  if (!rollResult.triggered) {
-    const message =
-      rollResult.roll === null
-        ? `【协同作战】${companions.map(companion => companion.resolvedName).join('、')}进入协同状态，触发率提升至 ${COOPERATION_CHANCE_STEP}%`
-        : `【协同作战】本回合未触发，触发率提升至 ${rollResult.nextChance}%`;
-    addLog(message, 'system', 'info');
-    return false;
-  }
-
-  const action = pickCooperationAction(companions);
-  if (!action) {
-    return false;
-  }
-
-  cooperationTriggerChance.value = 0;
-  triggerCompanionAssistVisual(action.companion, action.skill);
-
-  try {
-    const nextEnemy = cloneCharacter(enemy.value);
-    const attackResolution = resolveCompanionSkillAttack({
-      companion: action.companion.character,
-      target: nextEnemy,
-      skill: action.skill,
-    });
-
-    attackResolution.logs.forEach(log => addLog(log.message, log.source, log.type));
-    if (attackResolution.effect) {
-      triggerEffect(attackResolution.effect);
-    }
-
-    enemy.value = nextEnemy;
-
-    if (attackResolution.shouldApplySkillEffects) {
-      const effectLogs = await applyCompanionSkillEffects(action.skill);
-      effectLogs.forEach(log => addLog(log, 'system', 'info'));
-    }
-
-    addLog('【协同作战】触发率回落至 0%', 'system', 'info');
-
-    if (enemy.value.stats.currentPleasure >= enemy.value.stats.maxPleasure && turnState.climaxTarget === null) {
-      await triggerClimaxProcessing({ characterName: enemy.value.name, targetIsEnemy: true, reason: '协同作战' });
-      return true;
-    }
-  } catch (error) {
-    console.error('[战斗界面] 协同作战执行失败', error);
-    addLog('协同作战执行失败', 'system', 'critical');
-  }
-
-  return isBattleFlowLocked();
+  void session.strike(playerWasBoundAtEnemyTurnStart);
 }
 
 async function startNewTurn() {
@@ -6992,10 +6644,6 @@ async function startNewTurn() {
     return;
   }
 
-  if (await tryRunCompanionCooperationAtTurnStart()) {
-    return;
-  }
-
   // 随机选择对方技能，进行预告；驱魔机制强制技能优先。
   if (!turnState.enemyIntention) {
     determineEnemyIntention();
@@ -7017,7 +6665,8 @@ async function startNewTurn() {
   }
   if (hasTrait(enemyTraitIds.value, 'trait_aphrodisiac') && enemyTraitRuntime.value.aphrodisiacActive) {
     enemyTraitRuntime.value.aphrodisiacStacks = Math.min(5, enemyTraitRuntime.value.aphrodisiacStacks + 1);
-    const delta = Math.ceil(player.value.stats.maxPleasure * 0.02 * enemyTraitRuntime.value.aphrodisiacStacks);
+    const rawDelta = Math.ceil(player.value.stats.maxPleasure * 0.02 * enemyTraitRuntime.value.aphrodisiacStacks);
+    const delta = scalePlayerPleasureDelta(rawDelta);
     if (delta > 0) {
       player.value.stats.currentPleasure = Math.min(
         player.value.stats.maxPleasure,
@@ -7290,89 +6939,131 @@ function handleCGImageError() {
   cgImageUrl.value = null;
 }
 
-// 发送战斗日志给LLM生成过程描述
-async function sendCombatLogToLLM(_context: string) {
-  try {
-    const playerName = String(player.value.name || '玩家');
-    const enemyName = String(enemy.value.name || '对手');
-    const playerLevel = Math.max(1, Math.round(Number(player.value.stats.level) || 1));
-    const enemyLevel = Math.max(1, Math.round(Number(enemy.value.stats.level) || 1));
-    const enemySpecialty = getNpcSkillSpecialty() || undefined;
-    const fullPrompt = buildCombatNarrationPrompt({
-      logs: logs.value,
-      playerName,
-      enemyName,
-      playerLevel,
-      enemyLevel,
-      enemySpecialty,
-      totalTurns: turnState.currentTurn,
-      isVictory: turnState.phase === 'victory',
-      cgDescription: cgDescription.value,
-    });
+function resolveCurrentNarrationOutcome(): CombatNarrationOutcome {
+  if (yamadaHanakoEscapeDraw.value) return 'draw_escape';
+  return turnState.phase === 'victory' ? 'victory' : 'defeat';
+}
 
-    // 先发送战斗日志文本到聊天中显示（作为用户消息）
-    if (typeof createChatMessages === 'function') {
+// 发送战斗日志给 LLM 生成过程描述：先写入单条用户战报楼层，再由酒馆原生 /trigger 发起回复，
+// 确保聊天记录与 {{lastUserMessage}} 已指向本场战报，并与删楼重 roll 走同一条原生生成流程。
+async function sendCombatLogToLLM() {
+  const playerName = String(player.value.name || '玩家');
+  const enemyName = String(enemy.value.name || '对手');
+  const playerLevel = Math.max(1, Math.round(Number(player.value.stats.level) || 1));
+  const enemyLevel = Math.max(1, Math.round(Number(enemy.value.stats.level) || 1));
+  const enemySpecialty = getNpcSkillSpecialty() || undefined;
+  const outcome = resolveCurrentNarrationOutcome();
+  const embeddedCtx = getEmbeddedCombatContext();
+  const narrationMeta = embeddedCtx?.narrationMeta;
+  const fullPrompt = buildCombatNarrationPrompt({
+    match: journal.record,
+    logs: logs.value,
+    playerName,
+    enemyName,
+    canonicalEnemyName: narrationMeta?.canonicalEnemyName,
+    playerLevel,
+    enemyLevel,
+    enemySpecialty,
+    totalTurns: turnState.currentTurn,
+    outcome,
+    cgDescription: cgDescription.value,
+    formatForV199Stage: inlinePresentation,
+    origin: narrationMeta?.origin,
+    wasPresent: narrationMeta?.wasPresent,
+    preBattleLocation: narrationMeta?.preBattleLocation || embeddedCtx?.stageLocation,
+    preBattleTime: narrationMeta?.preBattleTime || embeddedCtx?.stageTime,
+    presentCharacters: narrationMeta?.presentCharacters,
+    challengeNote: narrationMeta?.challengeNote,
+    playerSkills: player.value.skills.map(skill => ({
+      name: skill.name,
+      description: skill.description,
+    })),
+    playerClimaxCount: Number(player.value.stats.climaxCount) || 0,
+    enemyClimaxCount: Number(enemy.value.stats.climaxCount) || 0,
+  });
+
+  if (typeof createChatMessages !== 'function') {
+    throw new Error('聊天消息写入接口不可用，无法发送战斗战报。');
+  }
+
+  if (typeof triggerSlash === 'function') {
+    addLog('正在写入战报并触发战后剧情生成...', 'system', 'info');
+    await createChatMessages([
+      {
+        role: 'user',
+        message: fullPrompt,
+        extra: { bp_battle_log_request: true, bp_battle_outcome: outcome },
+      },
+    ]);
+    await triggerSlash('/trigger');
+    addLog('战报已写入聊天，正在生成战后剧情。', 'system', 'info');
+    return;
+  }
+
+  // 兼容分支：仅当宿主未暴露 triggerSlash 时，先写用户战报楼层再无参调用 generate({})，
+  // 让聊天历史已包含本场战报且避免重复传入 user_input；失败时回滚刚写入的用户楼层。
+  if (typeof generate === 'function') {
+    addLog('正在生成战后剧情描述...', 'system', 'info');
+    await createChatMessages([
+      {
+        role: 'user',
+        message: fullPrompt,
+        extra: { bp_battle_log_request: true, bp_battle_outcome: outcome },
+      },
+    ]);
+    const createdUserFloorId = typeof getChatMessages === 'function' ? getChatMessages(-1)[0]?.message_id : undefined;
+    try {
+      const generatedText = await generate({});
+      const formattedReply = formatCombatAssistantMessage(String(generatedText ?? ''), {
+        formatForV199Stage: inlinePresentation,
+      });
+      if (!formattedReply) {
+        throw new Error('AI 未返回有效剧情内容（可能已手动停止生成），战斗日志已保留，请重试。');
+      }
       await createChatMessages([
         {
-          role: 'user',
-          message: fullPrompt,
+          role: 'assistant',
+          message: formattedReply,
+          extra: { bp_battle_narration: true, bp_battle_outcome: outcome },
         },
       ]);
-    }
-
-    // 发送给LLM生成
-    if (typeof generate === 'function') {
-      addLog('正在生成过程描述...', 'system', 'info');
-      const generatedText = await generate({ user_input: fullPrompt });
-
-      // 将生成的内容发送到聊天（作为AI助手消息）
-      if (typeof createChatMessages === 'function') {
-        await createChatMessages([
-          {
-            role: 'assistant',
-            message: `[战斗过程] ${generatedText}`,
-          },
-        ]);
-
-        // 只触发一次AI回复（移除重复触发）
-        // 注意：createChatMessages 已经会触发AI回复，所以不需要再调用 triggerSlash
-        addLog('已将过程描述发送给LLM，等待AI回复...', 'system', 'info');
+      addLog('战后剧情已生成并写入聊天。', 'system', 'info');
+      return;
+    } catch (error) {
+      if (typeof createdUserFloorId === 'number' && typeof deleteChatMessages === 'function') {
+        await deleteChatMessages([createdUserFloorId]);
       }
-    } else {
-      console.warn('[战斗界面] generate函数不可用');
-      addLog('无法生成过程描述，generate函数不可用', 'system', 'info');
-
-      // 如果 generate 不可用，直接触发一次AI回复
-      if (typeof triggerSlash === 'function') {
-        await triggerSlash('/trigger');
-      }
+      throw error;
     }
-  } catch (e) {
-    console.error('[战斗界面] 发送日志给LLM失败', e);
-    addLog('发送日志给LLM失败', 'system', 'critical');
   }
+
+  throw new Error('生成接口与斜杠命令均不可用，无法生成战后剧情。');
 }
 
 // 处理发送战斗日志（用于胜负结算）
 async function handleSendCombatLogToLLM() {
-  await sendCombatLogToLLM(buildCombatEndContext(turnState.phase));
-
-  // 战斗结算机制：玩家当前快感减半，耐力增加最大耐力的20%
-  try {
-    const recoveryResult = await applyPostBattlePlayerRecovery();
-    createPostBattleRecoveryLogs(recoveryResult).forEach(log => addLog(log.message, 'system', log.type));
-    if (recoveryResult) {
-      console.info(
-        `[战斗结算] 快感: ${recoveryResult.oldPleasure} → ${recoveryResult.newPleasure}, 耐力: ${recoveryResult.oldStamina} → ${recoveryResult.newStamina} (+${recoveryResult.staminaIncrease})`,
-      );
-    }
-  } catch (e) {
-    console.error('[战斗界面] 战斗结算失败', e);
-    addLog('战斗结算时出错，但战斗记录已发送', 'system', 'critical');
+  if (settlementFinalizing.value || sendingCombatLog.value || combatLogSent.value) {
+    return;
   }
 
-  // 清空战斗日志
-  logs.value.length = 0;
+  sendingCombatLog.value = true;
+  combatLogError.value = '';
+  try {
+    await sendCombatLogToLLM();
+    combatLogSent.value = true;
+    if (showReturnButton.value) {
+      handleReturnToStory();
+    } else {
+      resultOverlayDismissed.value = true;
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '发送战斗日志失败，请稍后重试。';
+    combatLogError.value = message;
+    console.error('[战斗界面] 发送日志给LLM失败', error);
+    addLog(`发送战报失败：${message}`, 'system', 'critical');
+  } finally {
+    sendingCombatLog.value = false;
+  }
 }
 
 // ==================== BOSS阶段切换处理 ====================
@@ -7396,7 +7087,7 @@ function lockHealthAndChangeAvatar(nextPhase: 1 | 2 | 3) {
   phaseTransitionEffect.value = phaseConfig.transitionEffect;
 
   // 1.5秒后自动清除特效（冲击波动画完成后）
-  setTimeout(() => {
+  arenaClock.later(() => {
     phaseTransitionEffect.value = null;
   }, 1500);
 
@@ -7424,7 +7115,7 @@ function lockHealthAndChangeAvatarChristine(nextPhase: 1 | 2) {
   phaseTransitionEffect.value = phaseConfig.transitionEffect;
 
   // 1.5秒后自动清除特效
-  setTimeout(() => {
+  arenaClock.later(() => {
     phaseTransitionEffect.value = null;
   }, 1500);
 
@@ -7478,7 +7169,7 @@ async function loadAndApplyBossPhaseRuntime(
 
 // 步骤3：执行转阶段逻辑（在文字播放完成后调用）
 async function executePhaseTransitionLogic(nextPhase: 1 | 2 | 3) {
-  if (isBattleFlowLocked()) {
+  if (isBattleFinished() || combatUnmounted) {
     return;
   }
 
@@ -7516,19 +7207,20 @@ async function executePhaseTransitionLogic(nextPhase: 1 | 2 | 3) {
     console.error('[战斗界面] BOSS阶段切换失败', e);
   }
 
-  // 完成阶段转换
+  // 完成阶段转换并归零新阶段快感与高潮锁
   BossSystem.completePhaseTransition();
-
-  // 清除转换状态和特效
+  enemy.value.stats.currentPleasure = 0;
+  turnState.climaxTarget = null;
+  turnState.enemyIntention = null;
   isPhaseTransitioning.value = false;
   phaseTransitionEffect.value = null;
+  await saveToMvu();
 
-  // 重置回合状态，继续战斗
-  if (isBattleFlowLocked()) {
+  if (isBattleFinished() || combatUnmounted) {
     return;
   }
-  turnState.phase = 'playerInput';
   addLog(`阶段切换完成，继续战斗...`, 'system', 'info');
+  await startNewTurn();
 }
 
 // 完整的阶段转换流程（协调三个步骤）- 沐芯兰
@@ -7539,23 +7231,14 @@ async function handleBossPhaseTransition(nextPhase: 1 | 2 | 3) {
   lockHealthAndChangeAvatar(nextPhase);
 
   // 步骤2：播放锁血对话 + 转阶段对话（使用bossSystem.ts的对话系统）
-  // 先播放lockHp对话，再播放phase_to对话
   const allDialogues = buildMuxinlanTransitionDialogues(currentPhase);
-
-  // 播放所有对话
   if (allDialogues.length > 0) {
     BossSystem.queueDialogues(allDialogues);
+    await BossSystem.waitForDialoguesToFinish(50, Math.max(8000, getDialogueWaitTime(allDialogues) + 2000));
   }
 
-  // 步骤3：等待对话播放完成后执行转阶段逻辑
-  // 计算等待时间：每句对话2.5秒
-  const waitTime = getDialogueWaitTime(allDialogues);
-
-  setTimeout(async () => {
-    if (!isBattleFlowLocked()) {
-      await executePhaseTransitionLogic(nextPhase);
-    }
-  }, waitTime);
+  // 步骤3：对话播放完成或被玩家跳过后立即执行转阶段逻辑
+  await executePhaseTransitionLogic(nextPhase);
 }
 
 // 克莉丝汀BOSS阶段转换流程
@@ -7567,25 +7250,18 @@ async function handleChristinePhaseTransition(nextPhase: 1 | 2) {
 
   // 步骤2：播放锁血对话 + 转阶段对话
   const allDialogues = buildChristineTransitionDialogues(currentPhase as 1 | 2, nextPhase);
-
-  // 播放所有对话
   if (allDialogues.length > 0) {
     BossSystem.queueDialogues(allDialogues);
+    await BossSystem.waitForDialoguesToFinish(50, Math.max(8000, getDialogueWaitTime(allDialogues) + 2000));
   }
 
-  // 步骤3：等待对话播放完成后执行转阶段逻辑
-  const waitTime = getDialogueWaitTime(allDialogues);
-
-  setTimeout(async () => {
-    if (!isBattleFlowLocked()) {
-      await executeChristinePhaseTransitionLogic(nextPhase);
-    }
-  }, waitTime);
+  // 步骤3：对话播放完成或被玩家跳过后立即执行转阶段逻辑
+  await executeChristinePhaseTransitionLogic(nextPhase);
 }
 
 // 克莉丝汀BOSS阶段转换逻辑
 async function executeChristinePhaseTransitionLogic(nextPhase: 1 | 2) {
-  if (isBattleFlowLocked()) {
+  if (isBattleFinished() || combatUnmounted) {
     return;
   }
 
@@ -7616,16 +7292,19 @@ async function executeChristinePhaseTransitionLogic(nextPhase: 1 | 2) {
     console.error('[战斗界面] 克莉丝汀阶段转换数据加载失败', e);
   }
 
-  // 清除转换状态
+  // 清除转换状态并归零新阶段快感与高潮锁
+  enemy.value.stats.currentPleasure = 0;
+  turnState.climaxTarget = null;
+  turnState.enemyIntention = null;
   isPhaseTransitioning.value = false;
   phaseTransitionEffect.value = null;
+  await saveToMvu();
 
-  // 重置回合状态，继续战斗
-  if (isBattleFlowLocked()) {
+  if (isBattleFinished() || combatUnmounted) {
     return;
   }
-  turnState.phase = 'playerInput';
   addLog(`阶段切换完成，继续战斗...`, 'system', 'info');
+  await startNewTurn();
 }
 
 async function handleZhuangFangyiPhaseTransition(nextPhase: 2 | 3) {
@@ -7657,13 +7336,18 @@ async function handleZhuangFangyiPhaseTransition(nextPhase: 2 | 3) {
     addLog('【龙君试炼】阶段数据加载失败，请检查庄方宜数据配置。', 'system', 'critical');
   }
 
+  enemy.value.stats.currentPleasure = 0;
   turnState.climaxTarget = null;
+  turnState.enemyIntention = null;
   BossSystem.bossState.phaseTransitioning = false;
   isPhaseTransitioning.value = false;
-  turnState.phase = 'playerInput';
-  setTimeout(() => {
+  await saveToMvu();
+  scheduleCombatTimer(() => {
     phaseTransitionEffect.value = null;
   }, 1500);
+  if (!isBattleFinished() && !combatUnmounted) {
+    await startNewTurn();
+  }
 }
 
 // 处理高潮后的逻辑（自动继续，不显示按钮）
@@ -7691,12 +7375,35 @@ async function processClimaxAfterLLM(targetIsEnemy: boolean) {
   turnState.climaxTarget = targetSide;
 
   if (targetIsEnemy && hasTrait(enemyTraitIds.value, 'trait_unyielding') && !enemyTraitRuntime.value.unyieldingUsed) {
+    journal.capture({
+      side: 'enemy',
+      actor: char.name,
+      type: 'defense',
+      turn: turnState.currentTurn,
+      title: '不屈意志',
+      detail: '临界时重整防线，快感回到 80%',
+      priority: 79,
+      framing: 'face',
+    });
+    await coliseumStageRef.value?.decision('unyielding');
     enemyTraitRuntime.value.unyieldingUsed = true;
     char.stats.currentPleasure = Math.floor(char.stats.maxPleasure * 0.8);
     addLog(`【不屈意志】${char.name} 拒绝高潮，将快感重置为80%！`, 'enemy', 'critical');
     turnState.climaxTarget = null;
     if (enemyTraitKey.value) saveEnemyTraitRuntime(enemyTraitKey.value, enemyTraitRuntime.value);
     await saveToMvu();
+    // 解除高潮拦截后必须交还回合流转，防止永久锁死在 processing。
+    if (!isBattleFinished() && !combatUnmounted) {
+      if (turnState.phase === 'processing') {
+        scheduleCombatTimer(() => {
+          if (turnState.phase === 'processing' && !isBattleFlowLocked()) {
+            void handleEnemyTurn();
+          }
+        }, 700);
+      } else {
+        turnState.phase = 'playerInput';
+      }
+    }
     return;
   }
 
@@ -7708,6 +7415,37 @@ async function processClimaxAfterLLM(targetIsEnemy: boolean) {
     enemy: enemy.value,
   });
   if (bossTransition) {
+    const title =
+      bossTransition.bossId === 'muxinlan'
+        ? bossTransition.nextPhase === 2
+          ? '镜面封印'
+          : '破镜'
+        : bossTransition.bossId === 'zhuangFangyi'
+          ? bossTransition.nextPhase === 2
+            ? '深渊亲征'
+            : '龙威解放'
+          : '人格切换';
+    journal.capture({
+      side: 'enemy',
+      actor: char.name,
+      type: 'change',
+      turn: turnState.currentTurn,
+      title,
+      detail: '进入第 ' + bossTransition.nextPhase + ' 阶段',
+      priority: 78,
+      framing: 'bust',
+    });
+    await coliseumStageRef.value?.decision(
+      bossTransition.bossId === 'muxinlan'
+        ? bossTransition.nextPhase === 2
+          ? 'mirror'
+          : 'release'
+        : bossTransition.bossId === 'zhuangFangyi'
+          ? 'tide'
+          : 'transition',
+      'enemy',
+      '第 ' + bossTransition.nextPhase + ' 阶段',
+    );
     if (bossTransition.bossId === 'muxinlan') {
       await handleBossPhaseTransition(bossTransition.nextPhase);
     } else if (bossTransition.bossId === 'zhuangFangyi') {
@@ -7715,12 +7453,23 @@ async function processClimaxAfterLLM(targetIsEnemy: boolean) {
     } else {
       await handleChristinePhaseTransition(bossTransition.nextPhase);
     }
-
-    await applyBossClimaxActions(createBossClimaxLockActions());
     return;
   }
 
   // ==================== 伊甸芙宁BOSS：沉睡状态高潮触发苏醒 ====================
+  if (targetIsEnemy && BossSystem.bossState.bossId === 'eden' && BossSystem.bossState.edenSleeping) {
+    journal.capture({
+      side: 'enemy',
+      actor: char.name,
+      type: 'awakening',
+      turn: turnState.currentTurn,
+      title: '苏醒',
+      detail: '打断裁决，忍耐力成算 +' + EDEN.awakeningDefense + '%',
+      priority: 83,
+      framing: 'eyes',
+    });
+    await coliseumStageRef.value?.decision('eden');
+  }
   const edenAwakeningActions = createEdenAwakeningActions({
     targetIsEnemy,
     bossState: BossSystem.bossState,
@@ -7827,24 +7576,36 @@ async function processClimaxAfterLLM(targetIsEnemy: boolean) {
       BossSystem.bossState.currentPhase === 1
     ) {
       yamadaHanakoEscapeDraw.value = true;
+      journal.capture({
+        side: 'enemy',
+        actor: char.name,
+        type: 'escape',
+        turn: turnState.currentTurn,
+        title: '先行撤离',
+        detail: '对局以平局收场',
+        priority: 99,
+        framing: 'bust',
+      });
+      await coliseumStageRef.value?.decision('withdraw');
       turnState.phase = 'victory';
       addLog('山田花子不敌，选择了先行撤离。', 'system', 'critical');
       addLog('“对、对不起！下次……下次我不会再装作普通人了！”', 'enemy', 'info');
       await persistBossBattleRecord('yamadaHanako', true);
-      triggerEffect('victory');
       await finishCombatAfterResult();
       return;
     }
+    journal.confirmStrike(targetSide, turnState.currentTurn);
+    await coliseumStageRef.value?.decision('break', targetSide);
     turnState.phase = climaxOutcome.phase;
     addClimaxLogs([climaxOutcome.log]);
-    triggerEffect(climaxOutcome.effect);
     await finishCombatAfterResult();
     return;
   }
 
+  if (preventClimaxCount) await coliseumStageRef.value?.decision('survive', 'player');
   // 高潮后继续战斗，进入下一回合
   addLog(`高潮结束，战斗继续...`, 'system', 'info');
-  setTimeout(async () => {
+  scheduleCombatTimer(async () => {
     if (isBattleFinished()) {
       return;
     }
@@ -7862,7 +7623,6 @@ async function handleSkipTurn() {
     return;
   }
 
-  showSurrenderMenu.value = false;
   coliseumStageRef.value?.playSkipCue();
 
   const extraRecovery = Math.ceil(3 + player.value.stats.maxEndurance * 0.03);
@@ -7921,58 +7681,10 @@ async function handleSkipTurn() {
 
   // 跳过回合，直接轮到对方行动
   turnState.phase = 'processing';
-  setTimeout(() => {
-    if (!isBattleFlowLocked()) {
-      void handleEnemyTurn();
-    }
-  }, 1000);
-}
-
-function openPlayerPortraitPicker() {
-  if (!playerPortraitInput.value) {
-    return;
-  }
-  playerPortraitInput.value.click();
-}
-
-async function handlePlayerPortraitSelected(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  if (!file) {
-    return;
-  }
-
-  if (!file.type.startsWith('image/')) {
-    alert('请选择图片文件');
-    input.value = '';
-    return;
-  }
-
-  if (file.size > 25 * 1024 * 1024) {
-    alert('图片文件过大，请选择小于 25MB 的图片');
-    input.value = '';
-    return;
-  }
-
-  try {
-    const objectUrl = await savePlayerCustomAvatarBlob(file);
-    // 强制触发响应式更新：创建新对象
-    player.value = {
-      ...player.value,
-      avatarUrl: objectUrl,
-    };
-    console.info('[战斗界面] 玩家立绘已更新');
-  } catch (error) {
-    console.error('[战斗界面] 玩家立绘保存失败:', error);
-    alert('图片保存失败，请稍后重试或换一张图片');
-  } finally {
-    input.value = '';
-  }
+  void session.enemy();
 }
 
 async function handleSurrender() {
-  showSurrenderMenu.value = false;
-
   // BOSS第二阶段禁用投降
   if (isBossSurrenderDisabled.value) {
     addLog('「逃跑？在女王面前...你以为你有这个资格吗？」', 'enemy', 'critical');
@@ -7993,24 +7705,20 @@ async function handleSurrender() {
     return;
   }
 
-  // 允许认输，结束战斗
+  journal.capture({
+    type: 'concede',
+    side: 'player',
+    actor: player.value.name,
+    turn: turnState.currentTurn,
+    title: '投降',
+    detail: '主动结束本场对战',
+    priority: 94,
+    framing: 'face',
+  });
   turnState.phase = 'defeat';
   addLog('你选择了投降...', 'system', 'info');
   addLog('--- 战斗结束 ---', 'system', 'info');
   await finishCombatAfterResult();
-}
-
-function toggleSurrenderMenu() {
-  if (turnState.phase !== 'playerInput') {
-    return;
-  }
-
-  if (isBossSurrenderDisabled.value) {
-    addLog('「逃跑？在女王面前...你以为你有这个资格吗？」', 'enemy', 'critical');
-    return;
-  }
-
-  showSurrenderMenu.value = !showSurrenderMenu.value;
 }
 
 async function handleSelfPleasure() {
@@ -8018,10 +7726,13 @@ async function handleSelfPleasure() {
     return;
   }
 
-  showSurrenderMenu.value = false;
   coliseumStageRef.value?.playShameCue('self');
 
-  const { before, after, increase } = calculateSelfPleasureChange(player.value.stats);
+  const rawSelfChange = calculateSelfPleasureChange(player.value.stats);
+  const scaledIncrease = scalePlayerPleasureDelta(rawSelfChange.increase);
+  const before = player.value.stats.currentPleasure;
+  const after = Math.min(player.value.stats.maxPleasure, before + scaledIncrease);
+  const increase = after - before;
   player.value.stats.currentPleasure = after;
 
   addLog(
@@ -8032,13 +7743,13 @@ async function handleSelfPleasure() {
 
   await saveToMvu();
 
-  if (turnState.phase === 'playerInput') {
+  if (await triggerPendingClimaxFromResourceChange('自慰')) {
+    return;
+  }
+
+  if (turnState.phase === 'playerInput' && !isBattleFlowLocked()) {
     turnState.phase = 'processing';
-    setTimeout(() => {
-      if (turnState.phase === 'processing' && !isBattleFlowLocked()) {
-        void handleEnemyTurn();
-      }
-    }, 1000);
+    void session.enemy();
   }
 }
 
@@ -8047,7 +7758,6 @@ async function handleTempted() {
     return;
   }
 
-  showSurrenderMenu.value = false;
   coliseumStageRef.value?.playShameCue('tempted');
 
   await applyTalentBuff('player', '被诱惑', createTemptedStatusBonus(player.value.stats), 2);
@@ -8056,11 +7766,7 @@ async function handleTempted() {
 
   await saveToMvu();
   turnState.phase = 'processing';
-  setTimeout(() => {
-    if (turnState.phase === 'processing' && !isBattleFlowLocked()) {
-      void handleEnemyTurn();
-    }
-  }, 1000);
+  void session.enemy();
 }
 
 async function handleTribute() {
@@ -8068,29 +7774,47 @@ async function handleTribute() {
     return;
   }
 
-  showSurrenderMenu.value = false;
   coliseumStageRef.value?.playShameCue('tribute');
-
+  turnState.phase = 'processing';
   const { expLoss, coinLoss } = rollTributePenalty();
 
   try {
-    await deductPlayerExpAndCoins(expLoss, coinLoss);
+    const { experience, credit } = await deductPlayerExpAndCoins(expLoss, coinLoss);
+    const detail = `实际扣除 ${experience} 点经验、${credit} 天海信用点`;
+    addLog(`${player.value.name} 选择了给对手上贡，${detail}。`, 'system', 'info');
+    journal.capture({
+      side: 'player',
+      actor: player.value.name,
+      type: 'tribute',
+      turn: turnState.currentTurn,
+      title: '上贡',
+      detail,
+      priority: 46,
+      framing: 'bust',
+    });
   } catch (e) {
-    console.warn('[战斗界面] 上贡扣除经验/天海信用点失败', e);
+    console.error('[战斗界面] 上贡结算失败', e);
+    addLog('上贡结算失败，请核对经验与信用点。', 'system', 'critical');
+    turnState.phase = 'playerInput';
+    return;
   }
-
-  addLog(`${player.value.name} 选择了给对手上贡，经验 -${expLoss}，天海信用点 -${coinLoss}。`, 'system', 'info');
-
   await saveToMvu();
-  turnState.phase = 'processing';
-  setTimeout(() => {
-    if (turnState.phase === 'processing' && !isBattleFlowLocked()) {
-      void handleEnemyTurn();
-    }
-  }, 1000);
+  void session.enemy();
 }
 
-// ================= 状态监听 =================
+watch(
+  () => [player.value.stats.currentPleasure, enemy.value.stats.currentPleasure, turnState.currentTurn],
+  () => {
+    if (combatInitialized)
+      journal.observe(
+        player.value,
+        enemy.value,
+        turnState.currentTurn,
+        turnState.climaxTarget !== null || isPhaseTransitioning.value,
+      );
+  },
+  { flush: 'sync' },
+);
 watch(
   [
     () => player.value.stats.currentPleasure,
@@ -8099,19 +7823,15 @@ watch(
     () => enemy.value.stats.currentEndurance,
   ],
   () => {
-    if (turnState.phase === 'climaxResolution' || isBattleFinished()) return;
+    if (turnState.phase === 'climaxResolution' || isBattleFlowLocked()) return;
 
-    // 检查高潮（自动处理，不显示按钮）
-    // 注意：如果climaxTarget已经设置，说明正在处理高潮，跳过检查
-    if (turnState.climaxTarget === null) {
-      if (enemy.value.stats.currentPleasure >= enemy.value.stats.maxPleasure) {
-        void triggerClimaxProcessing({ characterName: enemy.value.name, targetIsEnemy: true });
-        return;
-      }
-      if (player.value.stats.currentPleasure >= player.value.stats.maxPleasure) {
-        void triggerClimaxProcessing({ characterName: player.value.name, targetIsEnemy: false });
-        return;
-      }
+    // 仅在未进入显式高潮流程时作为状态变化保险检查。
+    if (enemy.value.stats.currentPleasure >= enemy.value.stats.maxPleasure) {
+      void triggerClimaxProcessing({ characterName: enemy.value.name, targetIsEnemy: true });
+      return;
+    }
+    if (player.value.stats.currentPleasure >= player.value.stats.maxPleasure) {
+      void triggerClimaxProcessing({ characterName: player.value.name, targetIsEnemy: false });
     }
   },
 );
@@ -8119,7 +7839,10 @@ watch(
 async function refreshPlayerAvatar() {
   try {
     const customAvatarUrl = await resolvePlayerCustomAvatar();
-    const galleryAvatarUrl = resolvePlayerGalleryPortraitUrl(player.value.name);
+    const identity = readPlayerIdentityId('latest');
+    const galleryAvatarUrl = resolvePlayerGalleryPortraitUrl(player.value.name, identity);
+    customPortrait.value =
+      customAvatarUrl || (!inlinePresentation && identity !== null ? galleryAvatarUrl : undefined) || undefined;
     const avatarUrl = customAvatarUrl || galleryAvatarUrl;
     if (avatarUrl) {
       player.value = {
@@ -8143,7 +7866,13 @@ watch(
     () => enemy.value.stats.currentPleasure,
   ],
   ([playerStamina, playerPleasure, enemyStamina, enemyPleasure], oldValues) => {
-    if (!oldValues) {
+    if (
+      !oldValues ||
+      !combatInitialized ||
+      isBattleFinished() ||
+      turnState.climaxTarget ||
+      isPhaseTransitioning.value
+    ) {
       return;
     }
 
@@ -8217,6 +7946,8 @@ function subscribeHeader(listener: (state: CombatHeaderState) => void) {
 }
 defineExpose({
   ready: combatReady,
+  pause,
+  resume,
   refreshPlayer: refreshPlayerFromVariables,
   subscribeHeader,
   toggleMotion,
@@ -8238,13 +7969,14 @@ async function initializeCombat() {
   });
   // 重置BOSS状态，确保重新进入战斗时状态正确
   BossSystem.resetBossState();
-  const waitForEntrance = getEmbeddedCombatContext()?.waitForEntrance;
-  BossSystem.setDialoguePlaybackPaused(Boolean(waitForEntrance));
+  BossSystem.setDialoguePlaybackPaused(true);
 
   await loadFromMvu();
-  // The parent can prepare the fade-in; timed dialogue waits until the opening curtain is fully gone.
+  const userName = getUserName();
+  if (userName && userName !== '玩家') player.value.name = userName;
+  await refreshPlayerAvatar();
   resolveCombatReady();
-  if ((await waitForEntrance?.()) === false || combatUnmounted) {
+  if (combatUnmounted || !(await coliseumStageRef.value?.admit()) || combatUnmounted) {
     combatInitializationCancelled = true;
     BossSystem.clearDialogueQueue();
     BossSystem.setDialoguePlaybackPaused(combatUnmounted);
@@ -8252,25 +7984,17 @@ async function initializeCombat() {
   }
   BossSystem.setDialoguePlaybackPaused(false);
 
-  // 优先保留 MVU 中的角色基础._姓名，避免默认聊天名“玩家”覆盖专名立绘。
-  const userName = getUserName();
-  if (userName && userName !== '玩家') {
-    player.value.name = userName;
-  }
-  await refreshPlayerAvatar();
-
   // 重新计算所有属性（包括加成）
   await reloadStatusFromMvu();
   await applyOathBattleEffects();
 
-  // 初始化粒子封印画布
-  if (sealCanvas.value) {
-    sealCanvas.value.width = window.innerWidth;
-    sealCanvas.value.height = window.innerHeight;
-  }
-
   prependCombatOpeningLog();
   addLog(`遭遇了 ${enemy.value.name} !`, 'system', 'info');
+  const challenge = initialEmbeddedContext?.narrationMeta?.challengeNote?.trim();
+  if (challenge) {
+    addLog(`${player.value.name}「${challenge}」`, 'player', 'info');
+    journal.speak(player.value.name, challenge);
+  }
 
   const exorcismBattleStart = await evaluateAndApplyExorcismMechanics('battleStart');
   const exorcismPhaseEnter = await evaluateAndApplyExorcismMechanics('phaseEnter');
@@ -8295,10 +8019,6 @@ async function initializeCombat() {
     return;
   }
 
-  if (await tryRunCompanionCooperationAtTurnStart()) {
-    return;
-  }
-
   // 随机选择对方技能，进行预告；驱魔机制强制技能优先。
   if (!turnState.enemyIntention) {
     determineEnemyIntention();
@@ -8306,7 +8026,6 @@ async function initializeCombat() {
   if (turnState.enemyIntention) {
     addLog(`预告：${enemy.value.name} 准备使用 ${turnState.enemyIntention.name}`, 'system', 'info');
   }
-  coliseumStageRef.value?.playBattleStartCue();
 
   // 处理天赋战斗开始效果
   if (playerTalent.value) {
@@ -8501,37 +8220,32 @@ async function initializeCombat() {
 }
 
 onMounted(async () => {
-  if (sealCanvas.value) {
-    stopObservingSeal = observeStageVisibility(sealCanvas.value, visible => {
-      sealVisible = visible;
-      if (visible) scheduleSealFrame();
-      else if (animationFrameId !== null) {
-        cancelAnimationFrame(animationFrameId);
-        animationFrameId = null;
-      }
-    });
-  }
+  stopObservingStage = observeStageVisibility(combatHost.value!, visible => {
+    intersects = visible;
+    updatePlayback();
+  });
   try {
     await initializeCombat();
   } catch (error) {
     combatInitializationCancelled = true;
     BossSystem.clearDialogueQueue();
-    BossSystem.setDialoguePlaybackPaused(combatUnmounted);
+    BossSystem.setDialoguePlaybackPaused(true);
     getEmbeddedCombatContext()?.failed?.(error);
     console.error('[性斗（Battle Fuck）] 初始化战斗失败', error);
   } finally {
     resolveCombatReady();
     if (!combatUnmounted && !combatInitializationCancelled) {
       combatInitialized = true;
+      journal.observe(player.value, enemy.value, turnState.currentTurn);
+      coliseumStageRef.value?.playBattleStartCue();
       if (pendingPlayerRefresh) void refreshPlayerFromVariables();
     }
   }
 });
 
 onBeforeUnmount(() => {
-  stopObservingSeal?.();
-  sealVisible = false;
-  if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
+  session.dispose();
+  stopObservingStage?.();
   combatUnmounted = true;
   combatInitialized = false;
   pendingPlayerRefresh = false;
@@ -8556,2337 +8270,3 @@ function getSinTalentDisplayName(sinType: string): string {
   return names[sinType] || sinType;
 }
 </script>
-
-<style lang="scss" scoped>
-.combat-wrapper.escape-failure-shake {
-  animation: escapeFailureShake 0.42s ease;
-}
-@keyframes escapeFailureShake {
-  20%,
-  60% {
-    transform: translateX(-7px);
-  }
-  40%,
-  80% {
-    transform: translateX(7px);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .combat-wrapper.escape-failure-shake {
-    animation: none;
-  }
-}
-// ========== 顶部标题 ==========
-.combat-header {
-  position: relative;
-  z-index: 20;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.9rem 1.5rem;
-  background: linear-gradient(to bottom, rgba(9, 9, 11, 0.95), transparent);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.header-left {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.terminal-icon {
-  color: #c084fc;
-}
-
-.title {
-  font-size: 1.45rem;
-  font-weight: 900;
-  letter-spacing: -0.025em;
-  background: linear-gradient(135deg, #c084fc, #f472b6, #fb7185);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  text-shadow: 0 0 30px rgba(192, 132, 252, 0.5);
-}
-
-.header-right {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-}
-
-.turn-counter {
-  font-size: 1.45rem;
-  font-family: ui-monospace, monospace;
-  font-weight: 900;
-  background: linear-gradient(135deg, #60a5fa, #a78bfa);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  text-shadow: 0 0 20px rgba(96, 165, 250, 0.5);
-  letter-spacing: 0.05em;
-}
-
-.phase-indicator {
-  font-size: 0.75rem;
-  color: #94a3b8;
-  text-transform: uppercase;
-  letter-spacing: 0.15em;
-  font-weight: 600;
-  margin-top: 0.25rem;
-}
-
-// ========== 战斗区域 ==========
-.combat-arena {
-  position: relative;
-  z-index: 10;
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: 1.25rem 1rem;
-  padding-bottom: 0.9rem;
-  display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 0.75rem;
-
-  @media (max-width: 640px) {
-    padding-bottom: 0.75rem;
-  }
-}
-
-.floating-log-panel {
-  position: absolute;
-  top: 6.4rem;
-  right: 0;
-  z-index: 55;
-  width: auto;
-  pointer-events: auto;
-
-  @media (max-width: 640px) {
-    top: 5.25rem;
-  }
-}
-
-.vs-divider {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  opacity: 0.3;
-  padding-top: 4rem;
-  flex-shrink: 0;
-  width: 8%;
-}
-
-.divider-line {
-  height: 6rem;
-  width: 1px;
-  background: linear-gradient(to bottom, transparent, white, transparent);
-}
-
-.vs-text {
-  margin: 0.75rem 0;
-  font-weight: 900;
-  font-size: 1.5rem;
-  font-style: italic;
-  font-family: ui-monospace, monospace;
-  color: rgba(255, 255, 255, 0.5);
-}
-
-// ========== 底部操作区 ==========
-.combat-footer {
-  position: sticky;
-  bottom: 0;
-  width: 100%;
-  z-index: 30;
-  background: linear-gradient(to top, rgba(9, 9, 11, 0.98), rgba(9, 9, 11, 0.85));
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(30px) saturate(180%);
-  padding: 0.6rem 1rem 0.75rem;
-  box-shadow:
-    0 -20px 60px rgba(0, 0, 0, 0.7),
-    0 0 0 1px rgba(255, 255, 255, 0.05) inset;
-
-  @media (max-width: 640px) {
-    padding: 0.45rem 0.65rem 0.65rem;
-  }
-}
-
-.footer-content {
-  width: 100%;
-  max-width: none;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column-reverse;
-  gap: 0.5rem;
-}
-
-.action-section {
-  flex: 1;
-  min-width: 0;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-
-.action-header {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.25rem;
-}
-
-.tab-btn {
-  padding: 0.5rem 1.25rem;
-  border-radius: 9999px;
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  background: rgba(255, 255, 255, 0.05);
-  color: #94a3b8;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-
-  @media (max-width: 640px) {
-    padding: 0.35rem 0.9rem;
-    font-size: 0.7rem;
-    letter-spacing: 0.06em;
-  }
-
-  &.active {
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.1));
-    color: white;
-    border-color: rgba(255, 255, 255, 0.3);
-    box-shadow:
-      0 4px 12px rgba(0, 0, 0, 0.3),
-      0 0 0 1px rgba(255, 255, 255, 0.1) inset;
-  }
-
-  &:hover:not(.active) {
-    color: white;
-    background: rgba(255, 255, 255, 0.1);
-    border-color: rgba(255, 255, 255, 0.2);
-    transform: translateY(-1px);
-  }
-}
-
-.tab-divider {
-  height: 1px;
-  width: 2rem;
-  background: rgba(255, 255, 255, 0.2);
-}
-
-.action-hint {
-  font-size: 0.75rem;
-  color: #94a3b8;
-}
-
-.waiting-text {
-  font-size: 0.875rem;
-  color: #64748b;
-  animation: pulse 2s ease-in-out infinite;
-}
-
-.action-grid {
-  flex: 1;
-  position: relative;
-  overflow: hidden;
-}
-
-.processing-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 10;
-  background: rgba(15, 23, 42, 0.5);
-  backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 0.75rem;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-
-  span {
-    color: rgba(255, 255, 255, 0.5);
-    font-family: ui-monospace, monospace;
-    letter-spacing: 0.1em;
-  }
-}
-
-// 技能菜单样式
-.menu-skills {
-  display: flex;
-  gap: 0.4rem;
-  overflow-x: auto;
-  padding-bottom: 0.15rem;
-  // max-height constraint removed as per user request
-
-  // 自定义滚动条
-  &::-webkit-scrollbar {
-    height: 4px;
-  }
-
-  &::-webkit-scrollbar-track {
-    background: rgba(255, 255, 255, 0.05);
-    border-radius: 2px;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.2);
-    border-radius: 2px;
-
-    &:hover {
-      background: rgba(255, 255, 255, 0.3);
-    }
-  }
-}
-
-// ========== 菜单样式 ==========
-.menu-main {
-  display: flex;
-  gap: 0.5rem;
-  height: 100%;
-  width: 100%;
-}
-
-.surrender-stack {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.surrender-submenu {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-
-.surrender-sub-btn {
-  width: 100%;
-  padding: 0.55rem 0.75rem;
-  font-size: 0.95rem;
-  border-radius: 0.75rem;
-}
-
-.portrait-upload-btn {
-  width: 100%;
-  text-transform: none;
-}
-
-.hidden-file-input {
-  display: none;
-}
-
-.menu-skills,
-.menu-items,
-.menu-equipment {
-  display: flex;
-  gap: 0.4rem;
-  height: 100%;
-  width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scroll-behavior: smooth;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
-
-  // Webkit浏览器滚动条样式
-  &::-webkit-scrollbar {
-    height: 6px;
-  }
-
-  &::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.2);
-    border-radius: 3px;
-
-    &:hover {
-      background: rgba(255, 255, 255, 0.3);
-    }
-  }
-}
-
-.menu-skills.escape-menu {
-  height: auto;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  overflow-x: hidden;
-  overflow-y: visible;
-
-  .escape-card {
-    flex: 1 1 calc((100% - 0.4rem) / 2);
-    width: auto;
-    min-width: 0;
-    max-width: none;
-  }
-
-  .back-btn {
-    flex: 0 0 100%;
-    width: 100%;
-  }
-}
-
-.menu-card {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  padding: 1.5rem 1rem;
-  border-radius: 1rem;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02));
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  cursor: pointer;
-  user-select: none;
-  position: relative;
-
-  @media (max-width: 640px) {
-    gap: 0.5rem;
-    padding: 1rem 0.65rem;
-    border-radius: 0.9rem;
-    font-size: 0.85rem;
-
-    svg {
-      width: 26px;
-      height: 26px;
-    }
-
-    span {
-      font-size: 0.8rem;
-      line-height: 1.1;
-    }
-  }
-  overflow: hidden;
-
-  &::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.1), transparent);
-    opacity: 0;
-    transition: opacity 0.3s;
-  }
-
-  &:hover::before {
-    opacity: 1;
-  }
-
-  &:hover {
-    transform: translateY(-4px) scale(1.02);
-    border-color: rgba(255, 255, 255, 0.2);
-    box-shadow:
-      0 8px 24px rgba(0, 0, 0, 0.4),
-      0 0 0 1px rgba(255, 255, 255, 0.1) inset;
-  }
-
-  span {
-    font-weight: 700;
-    white-space: nowrap;
-    font-size: 0.875rem;
-    color: rgba(255, 255, 255, 0.9);
-  }
-
-  svg {
-    transition: transform 0.3s;
-  }
-
-  &:hover svg {
-    transform: scale(1.1) rotate(5deg);
-  }
-}
-
-.icon-blue {
-  color: #38bdf8;
-}
-.icon-cyan {
-  color: #67e8f9;
-}
-.icon-green {
-  color: #4ade80;
-}
-.icon-yellow {
-  color: #fbbf24;
-}
-.icon-red {
-  color: #f87171;
-}
-.icon-violet {
-  color: #a78bfa;
-}
-
-.skill-card,
-.item-card {
-  flex: 0 0 auto; // 不允许收缩，保持固定宽度
-  min-width: 205px;
-  max-width: 240px;
-  width: 205px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  position: relative;
-  overflow: hidden;
-  padding: 0.75rem;
-  border-radius: 0.5rem;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03));
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  cursor: pointer;
-
-  &:hover:not(.disabled) {
-    transform: translateY(-2px);
-    border-color: rgba(255, 255, 255, 0.2);
-    box-shadow:
-      0 8px 24px rgba(0, 0, 0, 0.4),
-      0 0 0 1px rgba(255, 255, 255, 0.1) inset;
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.05));
-  }
-
-  &.disabled {
-    opacity: 0.5;
-    filter: grayscale(0.7);
-    cursor: not-allowed;
-  }
-}
-
-.skill-card {
-  justify-content: flex-start;
-  gap: 0.5rem;
-  min-height: 8.25rem;
-  overflow: visible;
-
-  &.bound-blocked {
-    cursor: not-allowed;
-    border-color: rgba(248, 113, 113, 0.18);
-    box-shadow: inset 0 0 0 1px rgba(248, 113, 113, 0.08);
-  }
-
-  &.unusable-shake {
-    animation: unusableSkillShake 0.38s linear;
-  }
-}
-
-.escape-card {
-  --escape-accent: #67e8f9;
-  flex: 0 0 auto;
-  width: 235px;
-  min-width: 235px;
-  max-width: 260px;
-  min-height: 8.25rem;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 0.7rem;
-  overflow: hidden;
-  border-left: 3px solid var(--escape-accent);
-  background: rgba(15, 43, 59, 0.72);
-  box-shadow:
-    inset 0 0 0 1px rgba(103, 232, 249, 0.1),
-    0 16px 34px rgba(0, 0, 0, 0.2);
-
-  &.force {
-    --escape-accent: #fbbf24;
-    background: rgba(64, 42, 14, 0.72);
-    box-shadow:
-      inset 0 0 0 1px rgba(251, 191, 36, 0.1),
-      0 16px 34px rgba(0, 0, 0, 0.2);
-  }
-
-  &.disabled {
-    cursor: not-allowed;
-    filter: grayscale(0.45);
-    opacity: 0.58;
-  }
-}
-
-.escape-header {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.7rem;
-}
-
-.escape-icon {
-  flex: 0 0 2.25rem;
-  width: 2.25rem;
-  height: 2.25rem;
-  display: grid;
-  place-items: center;
-  color: var(--escape-accent);
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid color-mix(in srgb, var(--escape-accent) 38%, transparent);
-  border-radius: 0.5rem;
-}
-
-.escape-name {
-  display: block;
-  color: #f8fafc;
-  font-size: 0.9rem;
-  font-weight: 800;
-  line-height: 1.2;
-}
-
-.escape-desc {
-  margin: 0.22rem 0 0;
-  color: rgba(226, 232, 240, 0.72);
-  font-size: 0.7rem;
-  line-height: 1.35;
-}
-
-.escape-stats-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.42rem 0.65rem;
-}
-
-.escape-stat {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.28rem;
-  color: rgba(226, 232, 240, 0.9);
-  font-size: 0.68rem;
-  font-weight: 700;
-  line-height: 1;
-
-  &.chance {
-    color: var(--escape-accent);
-  }
-}
-
-.escape-turn-cost {
-  color: rgba(203, 213, 225, 0.58);
-  font-size: 0.62rem;
-  line-height: 1.2;
-}
-
-.equipment-skill-card {
-  width: 260px;
-  min-width: 260px;
-  max-width: 300px;
-  height: calc(100% - 0.25rem);
-  min-height: 9.75rem;
-  overflow-x: hidden;
-  overflow-y: auto;
-  border-color: rgba(167, 139, 250, 0.2);
-  scrollbar-width: thin;
-  scrollbar-color: rgba(167, 139, 250, 0.42) transparent;
-
-  &::-webkit-scrollbar {
-    width: 4px;
-  }
-
-  &::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background: rgba(167, 139, 250, 0.38);
-    border-radius: 999px;
-  }
-
-  .skill-stats-row {
-    margin-top: 0.25rem;
-  }
-}
-
-.equipment-source {
-  margin: -0.2rem 0 0;
-  color: #a78bfa;
-  font-size: 0.62rem;
-  line-height: 1.2;
-}
-
-.equipment-skill-name {
-  color: #c4b5fd;
-}
-
-.skill-effect-tooltip {
-  position: fixed;
-  z-index: 120;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  padding: 0.55rem;
-  overflow-y: auto;
-  transform: translateY(calc(-100% - 0.55rem));
-  border-radius: 0.45rem;
-  background: rgba(2, 6, 23, 0.94);
-  border: 1px solid rgba(148, 163, 184, 0.32);
-  box-shadow:
-    0 16px 36px rgba(0, 0, 0, 0.48),
-    0 0 0 1px rgba(255, 255, 255, 0.06) inset;
-  backdrop-filter: blur(12px);
-  animation: skillTooltipIn 0.16s ease-out;
-  cursor: default;
-  pointer-events: none;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
-}
-
-.skill-effect-tooltip-title {
-  font-size: 0.68rem;
-  line-height: 1;
-  font-weight: 800;
-  color: #e2e8f0;
-}
-
-.skill-effect-tooltip-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  padding-left: 0.45rem;
-  border-left: 2px solid rgba(148, 163, 184, 0.35);
-
-  &.tone-buff {
-    border-left-color: rgba(74, 222, 128, 0.75);
-  }
-
-  &.tone-debuff,
-  &.tone-control {
-    border-left-color: rgba(248, 113, 113, 0.75);
-  }
-
-  &.tone-resource {
-    border-left-color: rgba(56, 189, 248, 0.75);
-  }
-
-  &.tone-special {
-    border-left-color: rgba(251, 191, 36, 0.78);
-  }
-
-  p {
-    margin: 0;
-    color: #cbd5e1;
-    font-size: 0.66rem;
-    line-height: 1.32;
-  }
-}
-
-.skill-effect-tooltip-label {
-  color: #f8fafc;
-  font-size: 0.68rem;
-  font-weight: 800;
-  line-height: 1.15;
-  word-break: break-word;
-}
-
-.cooldown-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 50;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  background: rgba(15, 23, 42, 0.8);
-  backdrop-filter: blur(2px);
-
-  svg {
-    color: #38bdf8;
-    margin-bottom: 0.25rem;
-    animation: pulse 2s ease-in-out infinite;
-  }
-}
-
-.cooldown-count {
-  font-size: 1.5rem;
-  font-weight: 900;
-  color: white;
-  letter-spacing: -0.05em;
-
-  small {
-    font-size: 0.625rem;
-    margin-left: 2px;
-    vertical-align: top;
-    opacity: 0.6;
-    font-weight: normal;
-  }
-}
-
-.skill-header,
-.item-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 0.15rem;
-}
-
-.skill-name {
-  font-weight: 700;
-  font-size: 0.875rem;
-  color: #38bdf8;
-  overflow: hidden;
-  text-overflow: ellipsis;
-
-  &.skill-disabled {
-    color: #94a3b8;
-  }
-}
-
-.skill-cost {
-  font-size: 0.625rem;
-  font-family: ui-monospace, monospace;
-  padding: 0.125rem 0.25rem;
-  border-radius: 0.25rem;
-  background: rgba(255, 255, 255, 0.1);
-  color: #cbd5e1;
-  white-space: nowrap;
-
-  &.cost-danger {
-    background: rgba(239, 68, 68, 0.2);
-    color: #fca5a5;
-    border: 1px solid rgba(239, 68, 68, 0.3);
-  }
-}
-
-.skill-desc {
-  font-size: 0.75rem;
-  color: #cbd5e1;
-  line-height: 1.45;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.equipment-skill-card .skill-desc.equipment-skill-desc {
-  display: block;
-  -webkit-line-clamp: initial;
-  line-clamp: initial;
-  -webkit-box-orient: initial;
-  overflow: visible;
-  color: #dbe4ff;
-  font-size: 0.72rem;
-  line-height: 1.5;
-  white-space: normal;
-  word-break: break-word;
-}
-
-.item-desc {
-  font-size: 0.625rem;
-  color: #94a3b8;
-  line-height: 1.35;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.skill-type {
-  margin-top: 0.5rem;
-  font-size: 0.625rem;
-  text-transform: uppercase;
-  font-weight: 700;
-  color: #64748b;
-  transition: color 0.2s;
-
-  &.type-disabled {
-    color: #475569;
-  }
-}
-
-// 技能稀有度徽章
-.skill-rarity {
-  font-size: 0.625rem;
-  font-weight: 700;
-  padding: 0.125rem 0.375rem;
-  border-radius: 0.25rem;
-  margin-left: 0.5rem;
-
-  &.rarity-c {
-    background: rgba(100, 116, 139, 0.3);
-    color: #94a3b8;
-    border: 1px solid rgba(100, 116, 139, 0.5);
-  }
-
-  &.rarity-b {
-    background: rgba(56, 189, 248, 0.2);
-    color: #38bdf8;
-    border: 1px solid rgba(56, 189, 248, 0.4);
-  }
-
-  &.rarity-a {
-    background: rgba(168, 85, 247, 0.2);
-    color: #a855f7;
-    border: 1px solid rgba(168, 85, 247, 0.4);
-  }
-
-  &.rarity-s {
-    background: linear-gradient(135deg, rgba(251, 191, 36, 0.3), rgba(245, 158, 11, 0.3));
-    color: #fbbf24;
-    border: 1px solid rgba(251, 191, 36, 0.5);
-    text-shadow: 0 0 8px rgba(251, 191, 36, 0.5);
-  }
-
-  &.rarity-ss {
-    background: linear-gradient(135deg, rgba(248, 113, 113, 0.28), rgba(220, 38, 38, 0.28));
-    color: #f87171;
-    border: 1px solid rgba(248, 113, 113, 0.55);
-    text-shadow: 0 0 10px rgba(248, 113, 113, 0.55);
-  }
-
-  &.rarity-sss {
-    background: linear-gradient(135deg, rgba(250, 204, 21, 0.32), rgba(217, 119, 6, 0.26));
-    color: #fde68a;
-    border: 1px solid rgba(250, 204, 21, 0.62);
-    text-shadow: 0 0 10px rgba(250, 204, 21, 0.5);
-  }
-
-  &.rarity-ex {
-    background: linear-gradient(135deg, rgba(196, 181, 253, 0.34), rgba(244, 114, 182, 0.26));
-    color: #f5d0fe;
-    border: 1px solid rgba(216, 180, 254, 0.65);
-    text-shadow: 0 0 12px rgba(216, 180, 254, 0.55);
-  }
-}
-
-// 技能等级
-.skill-level {
-  font-size: 0.5rem;
-  font-weight: 600;
-  padding: 0.125rem 0.25rem;
-  border-radius: 0.25rem;
-  background: rgba(139, 92, 246, 0.2);
-  color: #a78bfa;
-  margin-left: 0.25rem;
-}
-
-// 技能属性行
-.skill-stats-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-top: auto;
-  padding: 0.35rem 0.4rem;
-  background: rgba(0, 0, 0, 0.2);
-  border-radius: 0.375rem;
-}
-
-.stat-item {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  font-size: 0.625rem;
-  font-weight: 600;
-
-  svg {
-    opacity: 0.8;
-  }
-
-  &.cost {
-    color: #4ade80;
-
-    &.cost-danger {
-      color: #f87171;
-    }
-
-    &.cost-multiplied {
-      color: #fbbf24;
-      background: rgba(234, 179, 8, 0.15);
-      border: 1px solid rgba(234, 179, 8, 0.3);
-    }
-
-    .cost-multiplier {
-      font-size: 0.5rem;
-      color: #f87171;
-      font-weight: 700;
-      margin-left: 0.25rem;
-    }
-  }
-
-  &.cooldown {
-    color: #38bdf8;
-  }
-
-  &.accuracy {
-    color: #fbbf24;
-  }
-
-  &.equipment-use {
-    color: #c4b5fd;
-  }
-
-  &.equipment-free {
-    color: #facc15;
-  }
-}
-
-.item-name {
-  font-weight: 700;
-  font-size: 0.875rem;
-  color: #4ade80;
-}
-
-@keyframes skillTooltipIn {
-  from {
-    opacity: 0;
-    transform: translateY(calc(-100% - 0.35rem)) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(calc(-100% - 0.55rem)) scale(1);
-  }
-}
-
-@keyframes unusableSkillShake {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  10% {
-    transform: translateX(-7px);
-  }
-  20% {
-    transform: translateX(7px);
-  }
-  30% {
-    transform: translateX(-6px);
-  }
-  40% {
-    transform: translateX(6px);
-  }
-  50% {
-    transform: translateX(-5px);
-  }
-  60% {
-    transform: translateX(5px);
-  }
-  75% {
-    transform: translateX(-3px);
-  }
-  90% {
-    transform: translateX(2px);
-  }
-}
-
-.item-quantity {
-  font-size: 0.625rem;
-  font-family: ui-monospace, monospace;
-  padding: 0.125rem 0.5rem;
-  border-radius: 0.25rem;
-  background: rgba(16, 185, 129, 0.4);
-  border: 1px solid rgba(16, 185, 129, 0.3);
-  color: #bbf7d0;
-}
-
-.item-counts {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-.item-battle-uses {
-  padding: 0.125rem 0.4rem;
-  border-radius: 0.25rem;
-  background: rgba(56, 189, 248, 0.18);
-  color: #7dd3fc;
-  font-family: ui-monospace, monospace;
-  font-size: 0.625rem;
-
-  &.exhausted {
-    background: rgba(239, 68, 68, 0.18);
-    color: #fca5a5;
-  }
-}
-
-.item-card-exhausted {
-  cursor: not-allowed;
-  opacity: 0.48;
-  filter: grayscale(0.55);
-}
-
-.item-effect {
-  margin-top: 0.25rem;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  font-size: 0.625rem;
-}
-
-.effect-stamina {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.125rem 0.5rem;
-  background: rgba(34, 197, 94, 0.15);
-  border: 1px solid rgba(34, 197, 94, 0.3);
-  border-radius: 0.25rem;
-  color: #4ade80;
-  font-weight: 600;
-
-  svg {
-    width: 12px;
-    height: 12px;
-  }
-}
-
-.effect-pleasure {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.125rem 0.5rem;
-  background: rgba(236, 72, 153, 0.15);
-  border: 1px solid rgba(236, 72, 153, 0.3);
-  border-radius: 0.25rem;
-  color: #f472b6;
-  font-weight: 600;
-
-  svg {
-    width: 12px;
-    height: 12px;
-  }
-}
-
-.back-btn {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.05));
-  border-radius: 0.75rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.875rem;
-  font-weight: 700;
-  color: #cbd5e1;
-  min-width: 60px;
-  flex-shrink: 0; // 防止返回按钮被压缩
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  padding: 0.75rem 1rem;
-
-  &:hover {
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.1));
-    border-color: rgba(255, 255, 255, 0.2);
-    transform: translateX(-2px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-  }
-}
-
-.empty-items {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem;
-}
-
-.empty-text {
-  color: #64748b;
-  font-size: 0.875rem;
-  text-align: center;
-}
-
-// ========== 高潮弹窗 ==========
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1rem;
-  animation: fadeIn 0.3s ease;
-}
-
-.climax-modal {
-  background: linear-gradient(to bottom, rgba(88, 28, 135, 0.9), black);
-  border: 1px solid rgba(168, 85, 247, 0.5);
-  border-radius: 1rem;
-  padding: 2.5rem;
-  max-width: 28rem;
-  width: 100%;
-  box-shadow: 0 0 50px rgba(168, 85, 247, 0.3);
-  text-align: center;
-  position: relative;
-  overflow: hidden;
-}
-
-.modal-bg-pattern {
-  position: absolute;
-  inset: 0;
-  opacity: 0.1;
-  background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M30 0l30 30-30 30L0 30z' fill='%23fff' fill-opacity='0.1'/%3E%3C/svg%3E");
-  pointer-events: none;
-}
-
-.climax-icon {
-  color: #ec4899;
-  margin: 0 auto 1rem;
-  animation: pulse 1.5s ease-in-out infinite;
-}
-
-.climax-title {
-  font-size: 1.875rem;
-  font-weight: 900;
-  color: white;
-  margin-bottom: 0.5rem;
-  letter-spacing: -0.025em;
-}
-
-.climax-desc {
-  color: #e9d5ff;
-  margin-bottom: 2rem;
-  font-size: 0.875rem;
-}
-
-.climax-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-
-
-.btn-skip {
-  background: rgba(255, 255, 255, 0.05);
-  color: #cbd5e1;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-
-  &:hover {
-    background: rgba(255, 255, 255, 0.1);
-    color: white;
-  }
-}
-
-.restart-btn {
-  padding: 0.75rem 2rem;
-  background: white;
-  color: black;
-  font-weight: 700;
-  border-radius: 9999px;
-  border: none;
-  cursor: pointer;
-  transition: transform 0.2s;
-
-  &:hover {
-    transform: scale(1.05);
-  }
-}
-
-// ========== 动画 ==========
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.5;
-  }
-}
-
-.slide-enter-active,
-.slide-leave-active {
-  transition: all 0.2s ease;
-}
-
-.slide-enter-from {
-  opacity: 0;
-  transform: translateY(10px);
-}
-
-.slide-leave-to {
-  opacity: 0;
-  transform: translateY(-10px);
-}
-
-// ========== BOSS文字特效样式 ==========
-.boss-text-overlay {
-  position: fixed;
-  top: 35%;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 60px;
-  font-weight: 900;
-  color: #ff1493;
-  opacity: 0;
-  pointer-events: none;
-  z-index: 100;
-  text-shadow:
-    0 0 20px #ff1493,
-    0 0 40px #dc143c,
-    2px 2px 0 #000;
-  letter-spacing: 10px;
-  font-family: 'Courier New', monospace;
-
-  &.active {
-    animation: bossTextSlam 2.5s ease-out forwards;
-  }
-}
-
-.boss-text-overlay.boss-text-muxinlan {
-  font-size: 44px;
-  letter-spacing: 6px;
-}
-
-.boss-text-overlay.boss-text-christine {
-  font-size: 40px;
-  letter-spacing: 4px;
-  color: #c084fc; // 紫色调，符合克莉丝汀的女王形象
-  text-shadow:
-    0 0 20px rgba(192, 132, 252, 0.8),
-    0 0 40px rgba(192, 132, 252, 0.4);
-}
-
-.boss-text-overlay.boss-text-eden {
-  font-size: 38px;
-  letter-spacing: 5px;
-  color: #60a5fa; // 水蓝色调，符合伊甸芙宁的水系形象
-  text-shadow:
-    0 0 20px rgba(96, 165, 250, 0.8),
-    0 0 40px rgba(96, 165, 250, 0.4),
-    0 0 60px rgba(59, 130, 246, 0.3);
-  font-family: 'Comic Sans MS', 'Segoe UI', sans-serif; // 符合她的二次元显眼包风格
-}
-
-@keyframes bossTextSlam {
-  0% {
-    transform: translateX(-50%) scale(3);
-    opacity: 0;
-    filter: blur(10px);
-  }
-  30% {
-    transform: translateX(-50%) scale(1);
-    opacity: 1;
-    filter: blur(0px);
-  }
-  70% {
-    transform: translateX(-50%) scale(1);
-    opacity: 1;
-    filter: blur(0px);
-  }
-  80% {
-    transform: translateX(-50%) scale(1);
-    opacity: 0.8;
-    filter: blur(2px);
-  }
-  85% {
-    transform: translateX(-50%) scale(1);
-    opacity: 0.5;
-    filter: blur(5px);
-  }
-  90% {
-    transform: translateX(-50%) scale(1);
-    opacity: 0.2;
-    filter: blur(8px);
-  }
-  100% {
-    transform: translateX(-50%) scale(1);
-    opacity: 0;
-    filter: blur(10px);
-  }
-}
-
-// ========== 粒子封印画布 ==========
-.seal-canvas {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 50;
-}
-
-// ========== 封印效果（按钮暗淡） ==========
-.is-sealed {
-  filter: grayscale(1) brightness(0.3) contrast(1.2) !important;
-  pointer-events: none !important;
-  cursor: not-allowed !important;
-  transition: filter 0.5s ease;
-}
-
-// ========== 装备技释放特效 ==========
-.equipment-skill-visual {
-  position: fixed;
-  inset: 0;
-  z-index: 89;
-  pointer-events: none;
-  overflow: hidden;
-  --skill-primary: #a78bfa;
-  --skill-secondary: #fbbf24;
-  --skill-accent: #38bdf8;
-  animation: equipmentVisualFade 1.75s ease-out forwards;
-
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    border-radius: 50%;
-    transform: translate(-50%, -50%);
-  }
-
-  &::before {
-    width: min(70vw, 720px);
-    aspect-ratio: 1;
-    border: 1px solid color-mix(in srgb, var(--skill-primary) 72%, transparent);
-    box-shadow:
-      0 0 24px color-mix(in srgb, var(--skill-primary) 56%, transparent),
-      inset 0 0 42px color-mix(in srgb, var(--skill-accent) 22%, transparent);
-    animation: equipmentVisualRing 1.75s ease-out forwards;
-  }
-
-  &::after {
-    width: min(48vw, 430px);
-    aspect-ratio: 1;
-    border: 1px dashed color-mix(in srgb, var(--skill-secondary) 72%, transparent);
-    animation: equipmentVisualGlyph 1.75s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
-  }
-
-  &.tone-bind {
-    --skill-primary: #facc15;
-    --skill-secondary: #38bdf8;
-    --skill-accent: #fde68a;
-  }
-
-  &.tone-chain {
-    --skill-primary: #94a3b8;
-    --skill-secondary: #a78bfa;
-    --skill-accent: #f43f5e;
-  }
-
-  &.tone-rose {
-    --skill-primary: #f9a8d4;
-    --skill-secondary: #f8fafc;
-    --skill-accent: #86efac;
-  }
-
-  &.tone-blade {
-    --skill-primary: #f43f5e;
-    --skill-secondary: #f8fafc;
-    --skill-accent: #f59e0b;
-  }
-
-  &.tone-star {
-    --skill-primary: #38bdf8;
-    --skill-secondary: #fef08a;
-    --skill-accent: #c084fc;
-  }
-
-  &.tone-crown {
-    --skill-primary: #c084fc;
-    --skill-secondary: #fbbf24;
-    --skill-accent: #fb7185;
-  }
-
-  &.grade-ex {
-    --skill-primary: #d8b4fe;
-    --skill-secondary: #f0abfc;
-    --skill-accent: #fbbf24;
-  }
-}
-
-.equipment-skill-visual-sweep {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: min(92vw, 920px);
-  height: 7px;
-  background: linear-gradient(90deg, transparent, var(--skill-primary), var(--skill-secondary), transparent);
-  filter: drop-shadow(0 0 14px var(--skill-primary));
-  transform: translate(-50%, -50%) rotate(-18deg) scaleX(0);
-  animation: equipmentVisualSweep 1.75s ease-out forwards;
-}
-
-.equipment-skill-visual-sigil {
-  position: absolute;
-  left: 50%;
-  top: 42%;
-  width: 88px;
-  aspect-ratio: 1;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--skill-secondary) 78%, transparent);
-  background:
-    linear-gradient(135deg, rgba(2, 6, 23, 0.82), rgba(15, 23, 42, 0.62)),
-    conic-gradient(from 90deg, var(--skill-primary), var(--skill-secondary), var(--skill-accent), var(--skill-primary));
-  color: #fff;
-  font-size: 1rem;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  text-shadow: 0 0 14px var(--skill-secondary);
-  box-shadow:
-    0 0 30px color-mix(in srgb, var(--skill-primary) 62%, transparent),
-    inset 0 0 22px rgba(255, 255, 255, 0.12);
-  transform: translate(-50%, -50%) scale(0.62) rotate(-20deg);
-  animation: equipmentVisualSigil 1.75s cubic-bezier(0.2, 0.85, 0.2, 1) forwards;
-}
-
-.equipment-skill-visual-caption {
-  position: absolute;
-  left: 50%;
-  top: calc(42% + 66px);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  transform: translateX(-50%);
-  text-align: center;
-  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.86);
-  animation: equipmentVisualCaption 1.75s ease-out forwards;
-}
-
-.equipment-skill-visual-source {
-  color: color-mix(in srgb, var(--skill-secondary) 82%, white);
-  font-size: clamp(12px, 1.7vw, 16px);
-  font-weight: 800;
-}
-
-.equipment-skill-visual-name {
-  color: #f8fafc;
-  font-size: clamp(24px, 4.6vw, 54px);
-  font-weight: 950;
-  line-height: 1;
-}
-
-@media (max-width: 768px) {
-  .equipment-skill-visual-sigil {
-    top: 39%;
-    width: 72px;
-  }
-
-  .equipment-skill-visual-caption {
-    top: calc(39% + 56px);
-    width: min(86vw, 360px);
-  }
-}
-
-@keyframes equipmentVisualFade {
-  0% {
-    opacity: 0;
-  }
-  10%,
-  76% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-
-@keyframes equipmentVisualRing {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.58);
-  }
-  28% {
-    opacity: 0.9;
-    transform: translate(-50%, -50%) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(1.22);
-  }
-}
-
-@keyframes equipmentVisualGlyph {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.42) rotate(-30deg);
-  }
-  24%,
-  62% {
-    opacity: 0.86;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(1.12) rotate(34deg);
-  }
-}
-
-@keyframes equipmentVisualSweep {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) rotate(-18deg) scaleX(0);
-  }
-  18% {
-    opacity: 1;
-    transform: translate(-50%, -50%) rotate(-18deg) scaleX(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -50%) rotate(-18deg) scaleX(0.2) translateX(28%);
-  }
-}
-
-@keyframes equipmentVisualSigil {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.62) rotate(-20deg);
-  }
-  22% {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1.05) rotate(0deg);
-  }
-  76% {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1) rotate(8deg);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.9) rotate(18deg);
-  }
-}
-
-@keyframes equipmentVisualCaption {
-  0%,
-  12% {
-    opacity: 0;
-    transform: translate(-50%, 10px);
-  }
-  28%,
-  74% {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -8px);
-  }
-}
-
-// ========== 协同作战立绘特效 ==========
-.companion-assist-effect {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 88;
-  overflow: hidden;
-}
-
-.companion-assist-strike {
-  position: absolute;
-  top: 22%;
-  right: 7%;
-  width: min(44vw, 520px);
-  height: min(44vw, 520px);
-  border: 2px solid rgba(125, 211, 252, 0.75);
-  border-radius: 50%;
-  box-shadow:
-    0 0 24px rgba(125, 211, 252, 0.55),
-    inset 0 0 36px rgba(251, 191, 36, 0.22);
-  animation: companionStrike 1.8s ease-out forwards;
-}
-
-.companion-assist-portrait {
-  position: absolute;
-  right: 8%;
-  bottom: 12%;
-  width: min(36vw, 320px);
-  max-height: 76vh;
-  object-fit: contain;
-  filter: drop-shadow(0 0 28px rgba(125, 211, 252, 0.65)) drop-shadow(0 10px 32px rgba(0, 0, 0, 0.75));
-  animation: companionPortraitIn 1.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
-}
-
-.companion-assist-caption {
-  position: absolute;
-  right: clamp(20px, 9vw, 140px);
-  bottom: 9%;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
-  animation: companionCaptionIn 1.8s ease-out forwards;
-}
-
-.companion-name {
-  font-size: clamp(22px, 4vw, 44px);
-  font-weight: 800;
-  color: #f8fafc;
-}
-
-.companion-skill {
-  font-size: clamp(13px, 2vw, 18px);
-  color: #fde68a;
-}
-
-@media (max-width: 768px) {
-  .companion-assist-strike {
-    top: 26%;
-    right: -16%;
-    width: 78vw;
-    height: 78vw;
-  }
-
-  .companion-assist-portrait {
-    right: -4%;
-    bottom: 18%;
-    width: min(58vw, 240px);
-    max-height: 58vh;
-  }
-
-  .companion-assist-caption {
-    right: 18px;
-    bottom: 14%;
-  }
-}
-
-@keyframes companionStrike {
-  0% {
-    opacity: 0;
-    transform: scale(0.5) rotate(-16deg);
-  }
-  22% {
-    opacity: 1;
-    transform: scale(1) rotate(0deg);
-  }
-  68% {
-    opacity: 0.85;
-    transform: scale(1.08) rotate(8deg);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.35) rotate(18deg);
-  }
-}
-
-@keyframes companionPortraitIn {
-  0% {
-    opacity: 0;
-    transform: translateX(34%) scale(0.9);
-  }
-  18% {
-    opacity: 1;
-    transform: translateX(0) scale(1.04);
-  }
-  72% {
-    opacity: 1;
-    transform: translateX(0) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translateX(18%) scale(0.96);
-  }
-}
-
-@keyframes companionCaptionIn {
-  0%,
-  10% {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  26%,
-  70% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-}
-
-// ========== BOSS阶段转换特效 ==========
-.phase-transition-effect {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 90;
-  overflow: hidden;
-}
-
-// 闪光效果
-.transition-flash {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: radial-gradient(circle at center, rgba(255, 255, 255, 0.9) 0%, transparent 70%);
-  animation: flashEffect 0.8s ease-out;
-}
-
-// 粒子效果
-.transition-particles {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.transition-particles .particle {
-  position: absolute;
-  width: 4px;
-  height: 4px;
-  background: #ff1493;
-  border-radius: 50%;
-  box-shadow:
-    0 0 10px #ff1493,
-    0 0 20px #ff1493;
-  left: var(--x);
-  top: var(--y);
-  animation: particleExplode 1.5s ease-out var(--delay) forwards;
-}
-
-// 冲击波效果
-.transition-shockwave {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 100px;
-  height: 100px;
-  margin: -50px 0 0 -50px;
-  border: 3px solid #ff1493;
-  border-radius: 50%;
-  animation: shockwaveExpand 1.2s ease-out;
-}
-
-// 第一阶段转第二阶段特效（红粉色）
-.phase-transition-effect.phase1to2 {
-  .transition-flash {
-    background: radial-gradient(circle at center, rgba(255, 20, 147, 0.8) 0%, transparent 70%);
-  }
-
-  .particle {
-    background: #ff1493;
-    box-shadow:
-      0 0 10px #ff1493,
-      0 0 20px #ff1493;
-  }
-
-  .transition-shockwave {
-    border-color: #ff1493;
-    box-shadow:
-      0 0 20px #ff1493,
-      0 0 40px #ff1493,
-      inset 0 0 20px #ff1493;
-  }
-}
-
-// 第二阶段转第三阶段特效（紫色）
-.phase-transition-effect.phase2to3 {
-  .transition-flash {
-    background: radial-gradient(circle at center, rgba(138, 43, 226, 0.8) 0%, transparent 70%);
-  }
-
-  .particle {
-    background: #8a2be2;
-    box-shadow:
-      0 0 10px #8a2be2,
-      0 0 20px #8a2be2;
-  }
-
-  .transition-shockwave {
-    border-color: #8a2be2;
-    box-shadow:
-      0 0 20px #8a2be2,
-      0 0 40px #8a2be2,
-      inset 0 0 20px #8a2be2;
-  }
-}
-
-// 庄方宜的深渊潮汐：冷色高压水牢与鳞光从屏幕边缘回卷。
-.phase-transition-effect.zhuang-fangyi-tide {
-  .transition-flash {
-    background: radial-gradient(
-      circle at center,
-      rgba(34, 211, 238, 0.62) 0%,
-      rgba(15, 23, 42, 0.78) 48%,
-      transparent 76%
-    );
-    animation-duration: 1.2s;
-  }
-
-  .particle {
-    background: #67e8f9;
-    box-shadow:
-      0 0 10px #22d3ee,
-      0 0 24px #0ea5e9;
-  }
-
-  .transition-shockwave {
-    border-color: #67e8f9;
-    box-shadow:
-      0 0 24px #22d3ee,
-      0 0 60px #075985,
-      inset 0 0 28px #0ea5e9;
-  }
-}
-
-// 闪光动画
-@keyframes flashEffect {
-  0% {
-    opacity: 0;
-    transform: scale(0.5);
-  }
-  30% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.5);
-  }
-}
-
-// 粒子爆炸动画
-@keyframes particleExplode {
-  0% {
-    opacity: 1;
-    transform: translate(0, 0) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(calc((var(--x) - 50%) * 2), calc((var(--y) - 50%) * 2)) scale(0);
-  }
-}
-
-// 冲击波扩散动画
-@keyframes shockwaveExpand {
-  0% {
-    width: 100px;
-    height: 100px;
-    margin: -50px 0 0 -50px;
-    opacity: 1;
-  }
-  100% {
-    width: 2000px;
-    height: 2000px;
-    margin: -1000px 0 0 -1000px;
-    opacity: 0;
-  }
-}
-
-// ========== 伊甸芙宁沉睡图标 (只显示zzz) ==========
-.eden-sleep-icon {
-  position: absolute;
-  top: 80px;
-  right: 3%;
-  z-index: 30;
-  pointer-events: none;
-
-  @media (min-width: 1024px) {
-    top: 100px;
-    right: 5%;
-  }
-
-  .sleep-icon {
-    font-size: 28px;
-    animation: sleepFloat 2s ease-in-out infinite;
-
-    @media (min-width: 1024px) {
-      font-size: 40px;
-    }
-  }
-}
-
-// ========== 黑崎晴雯债务显示 ==========
-.heisaki-debt-display {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 25;
-  pointer-events: none;
-
-  .debt-container {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.75rem 1.25rem;
-    background: linear-gradient(135deg, rgba(234, 179, 8, 0.15) 0%, rgba(161, 98, 7, 0.25) 100%);
-    border: 2px solid rgba(234, 179, 8, 0.6);
-    border-radius: 12px;
-    box-shadow:
-      0 0 20px rgba(234, 179, 8, 0.3),
-      0 0 40px rgba(234, 179, 8, 0.15),
-      inset 0 0 15px rgba(234, 179, 8, 0.1);
-    backdrop-filter: blur(8px);
-    animation: debtPulse 2s ease-in-out infinite;
-
-    @media (min-width: 1024px) {
-      padding: 1rem 1.75rem;
-      gap: 0.75rem;
-    }
-  }
-
-  .debt-icon {
-    font-size: 1.5rem;
-    animation: coinSpin 3s ease-in-out infinite;
-
-    @media (min-width: 1024px) {
-      font-size: 2rem;
-    }
-  }
-
-  .debt-info {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .debt-label {
-    font-size: 0.625rem;
-    font-weight: 600;
-    color: rgba(234, 179, 8, 0.8);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-
-    @media (min-width: 1024px) {
-      font-size: 0.75rem;
-    }
-  }
-
-  .debt-value {
-    font-size: 1.25rem;
-    font-weight: 700;
-    color: #fbbf24;
-    text-shadow: 0 0 10px rgba(234, 179, 8, 0.5);
-    font-family: 'Courier New', monospace;
-
-    @media (min-width: 1024px) {
-      font-size: 1.75rem;
-    }
-
-    &.debt-danger {
-      color: #f87171;
-      text-shadow: 0 0 15px rgba(248, 113, 113, 0.6);
-      animation: debtDanger 0.5s ease-in-out infinite alternate;
-    }
-  }
-}
-
-@keyframes debtPulse {
-  0%,
-  100% {
-    box-shadow:
-      0 0 20px rgba(234, 179, 8, 0.3),
-      0 0 40px rgba(234, 179, 8, 0.15),
-      inset 0 0 15px rgba(234, 179, 8, 0.1);
-  }
-  50% {
-    box-shadow:
-      0 0 30px rgba(234, 179, 8, 0.5),
-      0 0 60px rgba(234, 179, 8, 0.25),
-      inset 0 0 20px rgba(234, 179, 8, 0.15);
-  }
-}
-
-@keyframes coinSpin {
-  0%,
-  100% {
-    transform: rotateY(0deg);
-  }
-  50% {
-    transform: rotateY(180deg);
-  }
-}
-
-@keyframes debtDanger {
-  from {
-    transform: scale(1);
-  }
-  to {
-    transform: scale(1.05);
-  }
-}
-
-// ========== 艾格妮丝卡路里显示 ==========
-.agnes-calorie-display {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 25;
-  pointer-events: none;
-
-  .calorie-container {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.75rem 1.25rem;
-    background: linear-gradient(135deg, rgba(236, 72, 153, 0.15) 0%, rgba(168, 85, 247, 0.25) 100%);
-    border: 2px solid rgba(236, 72, 153, 0.6);
-    border-radius: 12px;
-    box-shadow:
-      0 0 20px rgba(236, 72, 153, 0.3),
-      0 0 40px rgba(236, 72, 153, 0.15),
-      inset 0 0 15px rgba(236, 72, 153, 0.1);
-    backdrop-filter: blur(8px);
-    animation: caloriePulse 2s ease-in-out infinite;
-
-    @media (min-width: 1024px) {
-      padding: 1rem 1.75rem;
-      gap: 0.75rem;
-    }
-  }
-
-  .calorie-icon {
-    font-size: 1.5rem;
-    animation: cakeWobble 2s ease-in-out infinite;
-
-    @media (min-width: 1024px) {
-      font-size: 2rem;
-    }
-  }
-
-  .calorie-info {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .calorie-label {
-    font-size: 0.625rem;
-    font-weight: 600;
-    color: rgba(236, 72, 153, 0.8);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-
-    @media (min-width: 1024px) {
-      font-size: 0.75rem;
-    }
-  }
-
-  .calorie-value {
-    font-size: 1.25rem;
-    font-weight: 700;
-    color: #f472b6;
-    text-shadow: 0 0 10px rgba(236, 72, 153, 0.5);
-    font-family: 'Courier New', monospace;
-
-    @media (min-width: 1024px) {
-      font-size: 1.75rem;
-    }
-
-    &.calorie-high {
-      color: #c084fc;
-      text-shadow: 0 0 15px rgba(192, 132, 252, 0.6);
-      animation: calorieHigh 0.5s ease-in-out infinite alternate;
-    }
-  }
-}
-
-@keyframes caloriePulse {
-  0%,
-  100% {
-    box-shadow:
-      0 0 20px rgba(236, 72, 153, 0.3),
-      0 0 40px rgba(236, 72, 153, 0.15),
-      inset 0 0 15px rgba(236, 72, 153, 0.1);
-  }
-  50% {
-    box-shadow:
-      0 0 30px rgba(236, 72, 153, 0.5),
-      0 0 60px rgba(236, 72, 153, 0.25),
-      inset 0 0 20px rgba(236, 72, 153, 0.15);
-  }
-}
-
-@keyframes cakeWobble {
-  0%,
-  100% {
-    transform: rotate(-5deg);
-  }
-  50% {
-    transform: rotate(5deg);
-  }
-}
-
-@keyframes calorieHigh {
-  from {
-    transform: scale(1);
-  }
-  to {
-    transform: scale(1.05);
-  }
-}
-
-@keyframes sleepFloat {
-  0%,
-  100% {
-    transform: translateY(0);
-    opacity: 0.8;
-  }
-  50% {
-    transform: translateY(-10px);
-    opacity: 1;
-  }
-}
-
-// 保留旧的水盾样式（可选择删除，但保留以防需要）
-.eden-water-shield {
-  position: absolute;
-  // 定位到敌人立绘区域
-  top: 40%; // 向上移动
-  right: 3%;
-  transform: translateY(-50%);
-  pointer-events: none;
-  z-index: 5; // 在立绘之后
-
-  // 移动端尺寸 (匹配 avatar max-width: 180px)
-  width: 200px;
-  height: 300px;
-
-  @media (min-width: 1024px) {
-    // 桌面端尺寸 (匹配 avatar max-width: 320px)
-    width: 350px;
-    height: 530px;
-    right: 5%;
-  }
-
-  .water-shield-overlay {
-    position: absolute;
-    inset: -15%; // 使用百分比覆盖，随父元素缩放
-    background: linear-gradient(
-      135deg,
-      rgba(96, 165, 250, 0.3) 0%,
-      rgba(59, 130, 246, 0.4) 25%,
-      rgba(96, 165, 250, 0.2) 50%,
-      rgba(59, 130, 246, 0.35) 75%,
-      rgba(96, 165, 250, 0.3) 100%
-    );
-    border-radius: 50%;
-    animation:
-      waterShieldPulse 3s ease-in-out infinite,
-      waterShieldRotate 8s linear infinite;
-    box-shadow:
-      0 0 30px rgba(96, 165, 250, 0.5),
-      0 0 60px rgba(59, 130, 246, 0.3),
-      inset 0 0 40px rgba(96, 165, 250, 0.2);
-  }
-
-  .sleep-icon {
-    position: absolute;
-    top: 5%;
-    right: -15%;
-    font-size: 24px; // 移动端
-    animation: sleepFloat 2s ease-in-out infinite;
-
-    @media (min-width: 1024px) {
-      font-size: 36px; // 桌面端
-    }
-  }
-}
-
-@keyframes waterShieldPulse {
-  0%,
-  100% {
-    opacity: 0.7;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.05);
-  }
-}
-
-@keyframes waterShieldRotate {
-  from {
-    filter: hue-rotate(0deg);
-  }
-  to {
-    filter: hue-rotate(30deg);
-  }
-}
-
-@keyframes sleepFloat {
-  0%,
-  100% {
-    transform: translateY(0);
-    opacity: 0.8;
-  }
-  50% {
-    transform: translateY(-10px);
-    opacity: 1;
-  }
-}
-
-// ========== 伊甸芙宁倒计时显示 (响应式缩放) ==========
-.eden-countdown {
-  position: absolute;
-  // 移动端定位
-  top: 60px;
-  right: 1%;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 10px;
-  background: linear-gradient(135deg, rgba(30, 64, 175, 0.8), rgba(59, 130, 246, 0.6));
-  border: 2px solid rgba(96, 165, 250, 0.6);
-  border-radius: 16px;
-  color: white;
-  font-weight: bold;
-  z-index: 25;
-  animation: fadeIn 0.3s ease-out;
-  box-shadow: 0 0 10px rgba(59, 130, 246, 0.4);
-
-  @media (min-width: 1024px) {
-    // 桌面端定位
-    top: 80px;
-    right: 3%;
-    gap: 8px;
-    padding: 8px 16px;
-    border-radius: 20px;
-    box-shadow: 0 0 15px rgba(59, 130, 246, 0.4);
-  }
-
-  .countdown-icon {
-    font-size: 14px;
-
-    @media (min-width: 1024px) {
-      font-size: 20px;
-    }
-  }
-
-  .countdown-number {
-    font-size: 16px;
-    font-family: 'Courier New', monospace;
-    min-width: 20px;
-    text-align: center;
-
-    @media (min-width: 1024px) {
-      font-size: 24px;
-      min-width: 30px;
-    }
-  }
-
-  &.countdown-urgent {
-    background: linear-gradient(135deg, rgba(220, 38, 38, 0.8), rgba(239, 68, 68, 0.6));
-    border-color: rgba(248, 113, 113, 0.6);
-    animation: urgentPulse 0.5s ease-in-out infinite;
-    box-shadow: 0 0 20px rgba(239, 68, 68, 0.5);
-  }
-}
-
-@keyframes urgentPulse {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.1);
-  }
-}
-</style>

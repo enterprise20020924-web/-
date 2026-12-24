@@ -13,25 +13,24 @@
       @keydown.space.prevent="openLauncher"
     >
       <img
-        v-for="(portrait, theme) in PHONE_LAUNCHER_PORTRAITS"
-        v-show="launcherTheme === theme"
-        :key="theme"
         class="launcher-character"
-        :src="portrait.url"
+        :src="launcherPortrait.url"
         alt=""
         draggable="false"
       />
     </button>
 
-    <StatusBar :is-visible="isVisible" @close="close" @theme-change="launcherTheme = $event" />
+    <StatusBar v-if="hasOpened" :is-visible="isVisible" :subscreen-assets="assets" @close="close" @theme-change="launcherTheme = $event" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { useNarrativeChatTheme } from '../../../../modules/narrative-chat-theme';
 import { PHONE_LAUNCHER_PORTRAITS, type PhoneLauncherTheme } from '../../shared/launcher-portraits';
 import StatusBar from './StatusBar.vue';
-
+import type { ShittimSubscreenAssets } from '../../../subscreen-assets';
+defineProps<{ assets: ShittimSubscreenAssets }>();
 const LAUNCHER_SIZE = 256;
 const MOBILE_LAUNCHER_SIZE = 120;
 const VIEWPORT_PADDING = 12;
@@ -62,7 +61,18 @@ const launcherPosition = ref<LauncherPosition>({
   x: VIEWPORT_PADDING,
   y: VIEWPORT_PADDING,
 });
-const launcherTheme = ref<PhoneLauncherTheme>('aqua');
+function readSavedLauncherTheme(): PhoneLauncherTheme {
+  try {
+    const raw = window.localStorage?.getItem(PHONE_PREFS_STORAGE_KEY);
+    if (!raw) return 'aqua';
+    const parsed = JSON.parse(raw);
+    return parsed?.theme === 'midnight' ? 'midnight' : 'aqua';
+  } catch {
+    return 'aqua';
+  }
+}
+const launcherTheme = ref<PhoneLauncherTheme>(readSavedLauncherTheme());
+const { isMidnightMode: isNarrativeMidnight } = useNarrativeChatTheme();
 const launcherPortrait = computed(() => PHONE_LAUNCHER_PORTRAITS[launcherTheme.value]);
 const isLiteVisuals = ref(false);
 const dragState = ref<DragState>(null);
@@ -81,14 +91,50 @@ if (!globalAny.__statusBarState) {
 }
 
 const isVisible = globalAny.__statusBarState.isVisible;
+const hasOpened = ref(Boolean(isVisible.value));
+
+watch(
+  isVisible,
+  visible => {
+    if (visible) hasOpened.value = true;
+  },
+  { immediate: true },
+);
+
+watch(
+  isNarrativeMidnight,
+  (midnight, previous) => {
+    if (hasOpened.value) return;
+    if (midnight || previous !== undefined) {
+      const nextTheme: PhoneLauncherTheme = midnight ? 'midnight' : 'aqua';
+      launcherTheme.value = nextTheme;
+      if (previous !== undefined) {
+        try {
+          const storage = getStorage();
+          const raw = storage?.getItem(PHONE_PREFS_STORAGE_KEY);
+          const parsed = raw ? JSON.parse(raw) : {};
+          if (parsed && typeof parsed === 'object') {
+            parsed.theme = nextTheme;
+            storage?.setItem(PHONE_PREFS_STORAGE_KEY, JSON.stringify(parsed));
+          }
+        } catch {
+          // Ignore storage errors while phone is still lazy-unmounted.
+        }
+      }
+    }
+  },
+  { immediate: true },
+);
 
 globalAny.__statusBarState.open = () => {
+  hasOpened.value = true;
   isVisible.value = true;
 };
 globalAny.__statusBarState.close = () => {
   isVisible.value = false;
 };
 globalAny.__statusBarState.toggle = () => {
+  if (!isVisible.value) hasOpened.value = true;
   isVisible.value = !isVisible.value;
 };
 

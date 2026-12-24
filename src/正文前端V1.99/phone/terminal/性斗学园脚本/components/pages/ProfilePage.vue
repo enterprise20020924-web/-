@@ -109,9 +109,24 @@
 
     <!-- 角色头像 -->
     <div class="profile-header">
-      <div class="profile-avatar" @click="handleAvatarClick">
+      <StudentBand />
+      <div class="profile-avatar" role="button" tabindex="0" aria-label="更换头像"
+        @click="handleAvatarClick" @keydown.enter.prevent="handleAvatarClick" @keydown.space.prevent="handleAvatarClick">
+        <svg v-if="isDocked" class="shittim-portrait-ring" viewBox="0 0 90 90" fill="none" aria-hidden="true">
+          <g class="shittim-orbit-spin" stroke="#30c6ed">
+            <circle cx="45" cy="45" r="40" stroke-dasharray="22 3 3 3" vector-effect="non-scaling-stroke" />
+            <path d="m45 3 2 4-2 4-2-4Z M45 79l2 4-2 4-2-4Z" fill="#68ebff" />
+          </g>
+          <path d="M4 20v-8l8-8h8m50 0h8l8 8v8m0 50v8l-8 8h-8m-50 0h-8l-8-8v-8" stroke="var(--sk-blue)" vector-effect="non-scaling-stroke" />
+        </svg>
         <div class="avatar-inner">
-          <img v-if="avatarUrl" :src="avatarUrl" alt="头像" class="avatar-image" @error="handleImageError" />
+          <img
+            v-if="avatarUrl"
+            :src="avatarUrl"
+            :class="['avatar-image', { 'is-chibi': isChibiAvatarUrl(avatarUrl) }]"
+            alt="头像"
+            @error="handleImageError"
+          />
           <i v-else class="fas fa-user"></i>
         </div>
         <div class="avatar-upload-hint">
@@ -121,8 +136,8 @@
       <input ref="fileInputRef" type="file" accept="image/*" style="display: none" @change="handleAvatarChange" />
       <div class="profile-summary">
         <div class="profile-name-panel">
-          <span class="profile-field-caption">STUDENT PROFILE</span>
-          <h2 class="profile-name">学员档案</h2>
+          <span class="profile-field-caption">学员档案</span>
+          <h2 class="profile-name">{{ characterData.角色基础?._姓名 || characterData.角色基础?.姓名 || '学园访客' }}</h2>
         </div>
         <div class="profile-level">
           <span class="level-badge">
@@ -131,10 +146,10 @@
           </span>
           <span class="potential-badge">
             <small>潜力</small>
-            <strong>{{ (characterData.核心状态?._潜力 || 5.0).toFixed(1) }}</strong>
+              <strong>{{ (characterData.核心状态?._潜力 ?? 5.0).toFixed(1) }}</strong>
           </span>
         </div>
-        <div class="profile-pending-row" aria-label="档案信息">
+        <div v-if="!isDocked" class="profile-pending-row" aria-label="档案信息">
           <span class="profile-pending-item">
             <small>学园段位</small>
             <strong>{{ characterData.角色基础?._段位 || '未定级' }}</strong>
@@ -144,6 +159,14 @@
             <strong>{{ characterData.角色基础?.难度 || '普通' }}</strong>
           </span>
         </div>
+      </div>
+      <ShittimRankEmblem v-if="isDocked" :rank="characterData.角色基础?._段位 || '无段位'" size="md" />
+      <div v-if="isDocked" class="shittim-pass-serial">
+        <svg width="54" height="12" viewBox="0 0 54 12" aria-hidden="true">
+          <path d="M1 0v12m2-12v12m5-12v12m3-12v12m5-12v12m1-12v12m4-12v12m3-12v12m6-12v12m4-12v12m2-12v12m5-12v12m4-12v12m3-12v12m4-12v12" fill="none" stroke="currentColor" />
+          <path d="M5 0v12m8-12v12m14-12v12m11-12v12m11-12v12" fill="none" stroke="currentColor" stroke-width="2" />
+        </svg>
+        <small>天海学园</small><span>{{ characterData.角色基础?.难度 || '普通' }} / {{ characterData.角色基础?._段位 || '未定级' }}</span>
       </div>
     </div>
 
@@ -157,7 +180,7 @@
         </div>
       </div>
       <div class="points-card skill-points">
-        <i class="fas fa-book-sparkles"></i>
+        <i :class="isDocked ? 'fas fa-book-open' : 'fas fa-book-sparkles'"></i>
         <div class="points-info">
           <span class="points-label">技能点</span>
           <span class="points-value">{{ characterData.核心状态?.$技能点 || 0 }}</span>
@@ -251,11 +274,15 @@
         <div class="progress-item">
           <div class="progress-header">
             <span><i class="fas fa-bolt"></i> 耐力</span>
-            <span class="progress-value">
+            <span v-if="isDocked" class="progress-value">
+              {{ characterData.核心状态?.$耐力 ?? 100 }} / {{ characterData.核心状态?.$最大耐力 ?? 100 }}
+            </span>
+            <span v-else class="progress-value">
               {{ characterData.核心状态?.$耐力 || 100 }} / {{ characterData.核心状态?.$最大耐力 || 100 }}
             </span>
           </div>
-          <div class="progress-bar">
+          <ShittimKineticGauge v-if="isDocked" :value="characterData.核心状态?.$耐力 ?? 100" :max="characterData.核心状态?.$最大耐力 ?? 100" tone="stamina" />
+          <div v-else class="progress-bar">
             <div
               class="progress-fill stamina"
               :style="{
@@ -268,11 +295,15 @@
         <div class="progress-item">
           <div class="progress-header">
             <span><i class="fas fa-heart-pulse"></i> 快感</span>
-            <span class="progress-value">
+            <span v-if="isDocked" class="progress-value">
+              {{ characterData.核心状态?.$快感 ?? 0 }} / {{ characterData.核心状态?.$最大快感 ?? 100 }}
+            </span>
+            <span v-else class="progress-value">
               {{ characterData.核心状态?.$快感 || 0 }} / {{ characterData.核心状态?.$最大快感 || 100 }}
             </span>
           </div>
-          <div class="progress-bar">
+          <ShittimKineticGauge v-if="isDocked" :value="characterData.核心状态?.$快感 ?? 0" :max="characterData.核心状态?.$最大快感 ?? 100" tone="pleasure" />
+          <div v-else class="progress-bar">
             <div
               class="progress-fill lust"
               :style="{
@@ -291,7 +322,8 @@
                 : `${experienceProgress.current} / ${experienceProgress.required}`
             }}</span>
           </div>
-          <div class="progress-bar">
+          <ShittimKineticGauge v-if="isDocked" :value="experienceProgress.percentage" :max="100" tone="exp" />
+          <div v-else class="progress-bar">
             <div class="progress-fill exp" :style="{ width: `${experienceProgress.percentage}%` }"></div>
           </div>
           <div class="progress-header">
@@ -311,7 +343,8 @@
             <span><i class="fas fa-heart"></i> {{ meter.name }}</span>
             <span class="progress-value">{{ meter.value }} / {{ meter.max }}</span>
           </div>
-          <div
+          <ShittimKineticGauge v-if="isDocked" :value="meter.value" :max="meter.max" tone="mechanism" :aria-label="meter.name" />
+          <div v-else
             class="progress-bar"
             role="progressbar"
             :aria-label="meter.name"
@@ -327,6 +360,7 @@
 
     <!-- 战斗属性 -->
     <div class="detail-card">
+      <ShittimGlassPlate v-if="isDocked" variant="card" />
       <h3 class="detail-title"><i class="fas fa-swords"></i> 战斗属性</h3>
       <div class="attribute-grid">
         <div class="attribute-item">
@@ -350,6 +384,7 @@
 
     <!-- 永久状态 -->
     <div class="detail-card" v-if="permanentStates && permanentStates.length > 0">
+      <ShittimGlassPlate v-if="isDocked" variant="card" />
       <h3 class="detail-title"><i class="fas fa-gem"></i> 永久状态</h3>
       <div class="states-list">
         <span v-for="(state, index) in permanentStates" :key="index" class="state-tag permanent">
@@ -372,6 +407,7 @@
 
     <!-- 临时状态 -->
     <div class="detail-card" v-if="hasTempStates">
+      <ShittimGlassPlate v-if="isDocked" variant="card" />
       <h3 class="detail-title"><i class="fas fa-clock"></i> 临时状态</h3>
       <div class="states-list">
         <span v-for="state in tempStates" :key="state.name" class="state-tag temp">
@@ -396,6 +432,11 @@
 </template>
 
 <script setup lang="ts">
+import { useShittimDockedContext } from '../shittim-ui/shittimContext';
+import ShittimGlassPlate from '../shittim-ui/ShittimGlassPlate.vue';
+import StudentBand from '../StudentBand.vue';
+import ShittimRankEmblem from '../shittim-ui/ShittimRankEmblem.vue';
+import ShittimKineticGauge from '../shittim-ui/ShittimKineticGauge.vue';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import {
   clearStoredPlayerAvatar,
@@ -404,14 +445,15 @@ import {
 } from '../../../shared/localPreferences';
 import { getLatestMvuData, replaceLatestMvuData, runLatestMvuTransaction } from '../../../shared/mvuStore';
 import { allocateAttributePoints } from '../../../shared/attribute-growth';
-import { getPermanentBonus, getPlayerDerivedStats, getTemporaryBonus } from '../../../shared/statSelectors';
+import { getPermanentBonus, getPlayerDerivedStats, getTemporaryBonus } from '../../../shared/playerStatSelectors';
 import { getExperienceProgress } from '../../../shared/experience';
 import { getDefaultPlayerAvatarUrl } from '../../phone/backstreetAvatarSettings';
 import { readPlayerIdentityId } from '../../../../../identity/selection';
 import { readIdentityMechanismMeters } from '../../../../../identity/mechanisms';
 import { resolveIdentityPortraitProfile } from '../../../../../identity/presentation';
-import { getRelationshipAvatarUrl } from '../../../../../assets/relationship-avatar';
+import { getRelationshipAvatarUrl, isChibiAvatarUrl } from '../../../../../assets/relationship-avatar';
 
+const { isDocked, triggerPulse } = useShittimDockedContext();
 const props = defineProps<{
   characterData: any;
   combatData: any;
@@ -495,6 +537,7 @@ async function upgradeAttribute(key: string, pointCost = 1) {
       // 成长、自由点和投入账本在同一份楼层数据内结算、保存。
       if (!allocateAttributePoints(mvuData, key, cost)) return;
       await replaceLatestMvuData(mvuData);
+      triggerPulse('gold');
 
       if (typeof toastr !== 'undefined') {
         toastr.success(`已消耗 ${cost} 点属性点`, '属性提升成功', { timeOut: 1500 });
@@ -867,7 +910,14 @@ onUnmounted(() => stopAvatarUpdate?.());
     width: 100%;
     height: 100%;
     object-fit: cover;
+    object-position: top center;
     border-radius: 50%;
+
+    &.is-chibi {
+      object-position: 50% 10%;
+      transform: scale(1.44);
+      transform-origin: 50% 10%;
+    }
   }
 
   i {

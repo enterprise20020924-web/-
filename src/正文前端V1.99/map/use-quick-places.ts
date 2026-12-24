@@ -1,14 +1,13 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue';
-import { campusLocations } from './campus-map-data';
+import { campusLocationById } from './campus-map-data';
 
 export const CAMPUS_QUICK_PLACES_KEY = 'amami-campus-map:quick-places:v1';
 const changeEvent = 'amami-campus-quick-places-change';
-const validIds = new Set(campusLocations.map(place => place.id));
 let sessionIds: number[] = [];
 
 export function normalizeQuickPlaces(value: unknown): number[] {
   return Array.isArray(value)
-    ? [...new Set(value.filter((id): id is number => typeof id === 'number' && validIds.has(id)))]
+    ? [...new Set(value.filter((id): id is number => typeof id === 'number' && campusLocationById.has(id)))]
     : [];
 }
 
@@ -66,7 +65,7 @@ export function useQuickPlaces() {
   }
 
   function toggle(id: number) {
-    if (!validIds.has(id)) return false;
+    if (!campusLocationById.has(id)) return false;
     const current = read();
     const adding = !current.includes(id);
     save(adding ? [id, ...current] : current.filter(item => item !== id));

@@ -1,4 +1,4 @@
-import { NAME_ALIASES } from '../战斗界面/enemyDatabase';
+import { ENEMY_DATABASE, NAME_ALIASES } from '../战斗界面/enemyDatabase';
 import { getAvatarResourceName } from '../性斗学园脚本/phone/backstreetAvatarSettings';
 
 export const CHARACTER_AVATAR_VARIATIONS_VARIABLE_KEY = '性斗学园头像差分记录';
@@ -103,7 +103,13 @@ export interface AvatarVariationRecord {
 
 export type SerializableAvatarVariationMap = Record<string, AvatarVariationRecord>;
 
-export const AVATAR_VARIATION_CONFIGS: AvatarVariationConfig[] = [{ characterName: '樱岛麻衣', imageFolder: '麻衣' }];
+export const AVATAR_VARIATION_CONFIGS: AvatarVariationConfig[] = [
+  { characterName: '樱岛麻衣', imageFolder: '麻衣' },
+  { characterName: '蓝原结衣', imageFolder: '蓝原结衣' },
+  { characterName: '雪女', imageFolder: '雪女' },
+  { characterName: '僵尸天羽', imageFolder: '僵尸天羽' },
+  { characterName: '格里芬斯通', imageFolder: '格里芬斯通' },
+];
 
 function emptyMutationResult(): AvatarVariationMutationResult {
   return {
@@ -118,6 +124,24 @@ function normalizeCharacterName(name: string): string {
     .trim()
     .replace(/[·・‧•\s\u3000._\-\u2014]/g, '');
 }
+
+const CANONICAL_ENEMY_NAME_MAP = (() => {
+  const map = new Map<string, string>();
+  for (const key of Object.keys(ENEMY_DATABASE)) {
+    const baseName = getAvatarResourceName(key);
+    const normalizedBase = normalizeCharacterName(baseName);
+    const canonical =
+      NAME_ALIASES[normalizedBase] || (baseName in ENEMY_DATABASE ? baseName : key);
+    const normalizedKey = normalizeCharacterName(key);
+    if (normalizedBase && !map.has(normalizedBase)) {
+      map.set(normalizedBase, canonical);
+    }
+    if (normalizedKey && !map.has(normalizedKey)) {
+      map.set(normalizedKey, canonical);
+    }
+  }
+  return map;
+})();
 
 function normalizeVariationKey(value: unknown): AvatarVariationKey | null {
   return AVATAR_VARIATION_KEYS.includes(value as AvatarVariationKey) ? (value as AvatarVariationKey) : null;
@@ -152,6 +176,23 @@ function readCharacterVariables(): Record<string, any> {
   return {};
 }
 
+function notifyArchiveSnapshotDirty(): void {
+  if (typeof window === 'undefined') return;
+  const targets = [window];
+  try {
+    if (window.top && window.top !== window) targets.push(window.top);
+  } catch {
+    // Ignore cross-origin top frame.
+  }
+  for (const target of targets) {
+    try {
+      target.dispatchEvent(new CustomEvent('amami:archive-snapshot-dirty', { detail: { reason: 'avatar-variation' } }));
+    } catch {
+      // Best-effort event dispatch.
+    }
+  }
+}
+
 function saveAvatarVariationMap(unlockMap: SerializableAvatarVariationMap): boolean {
   try {
     const globalAny = window as any;
@@ -160,6 +201,7 @@ function saveAvatarVariationMap(unlockMap: SerializableAvatarVariationMap): bool
         { [CHARACTER_AVATAR_VARIATIONS_VARIABLE_KEY]: unlockMap },
         CHARACTER_VARIABLE_OPTION,
       );
+      notifyArchiveSnapshotDirty();
       return true;
     }
   } catch (error) {
@@ -228,6 +270,15 @@ export function getAvatarVariationConfigForCharacter(characterName: string): Ava
     return createDefaultConfig(aliasTarget);
   }
 
+  // 完整角色名优先于别名子串匹配，防止新角色或含公共字的角色串到别人的差分目录。
+  const knownEnemyName = CANONICAL_ENEMY_NAME_MAP.get(normalizedName);
+  if (knownEnemyName) {
+    const matched = AVATAR_VARIATION_CONFIGS.find(
+      config => normalizeCharacterName(config.characterName) === normalizeCharacterName(knownEnemyName),
+    );
+    return matched ?? createDefaultConfig(knownEnemyName);
+  }
+
   const byFullName = [...AVATAR_VARIATION_CONFIGS].sort((a, b) => b.characterName.length - a.characterName.length);
   const includedConfig = byFullName.find(config =>
     normalizedName.includes(normalizeCharacterName(config.characterName)),
@@ -252,7 +303,7 @@ export function getAvatarVariationConfigForCharacter(characterName: string): Ava
     return createDefaultConfig(fullName);
   }
 
-  return createDefaultConfig(characterName.trim());
+  return createDefaultConfig(characterName.trim().replace(/[·・]/g, ''));
 }
 
 export function getAvatarVariationCharacterName(characterName: string): string | null {

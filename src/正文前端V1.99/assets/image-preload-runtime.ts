@@ -1,14 +1,23 @@
-import { collectForkImageAssets } from './image-preload-manifest';
+import { prepareForkImageAssets } from './image-preload-manifest-runtime';
 import { createBrowserImageLoader, createImagePreloader } from './image-preloader';
 import type { ImagePreloadController } from './image-preload-types';
-import { createPersistentImageCache, type PersistentImageCache } from './persistent-image-cache';
+import { createPersistentImageCache, ImageHttpError, type PersistentImageCache } from './persistent-image-cache';
 import { selectPersistentImageStore, type ImageCacheHost } from './persistent-image-store';
 import { bindCachedImages } from './image-cache-bindings';
+import { rawFirstRelationshipAvatars } from './relationship-avatar';
+import { personalTalentPortraits } from './personal-talent-portraits';
+
+declare const __webpack_hash__: string;
 
 let controller: ImagePreloadController | undefined;
 let cache: PersistentImageCache | undefined;
 let cacheHost: ImageCacheHost | undefined;
-const bindings = new Map<Window, { document: Document; stop: () => void }>();
+interface WindowBindingEntry {
+  document: Document;
+  refs: number;
+  dispose: () => void;
+}
+const bindings = new Map<Window, WindowBindingEntry>();
 
 function getForkImageCache(host?: Window): PersistentImageCache {
   if (cache) return cache;
@@ -16,31 +25,27 @@ function getForkImageCache(host?: Window): PersistentImageCache {
   cacheHost = owner;
   const store = selectPersistentImageStore(owner);
   const validate = createBrowserImageLoader(owner);
-  cache = createPersistentImageCache(collectForkImageAssets(), {
+  cache = createPersistentImageCache([], {
     store,
-    async fetchImage(source, signal) {
+    preferRaw: [...rawFirstRelationshipAvatars, personalTalentPortraits.torako.portraitUrl],
+    rawPreferences: owner.localStorage,
+    release: __webpack_hash__,
+    async fetchImage(source, signal, priority) {
       const request = new AbortController();
       const onAbort = () => request.abort();
       signal.addEventListener('abort', onAbort, { once: true });
       const timer = owner.setTimeout(onAbort, 45_000);
       try {
         if (signal.aborted) request.abort();
-        const response = await owner.fetch(source, { signal: request.signal, cache: 'force-cache' });
-        if (!response.ok) throw new Error(`图片下载失败：HTTP ${response.status}`);
+        const response = await owner.fetch(source, { signal: request.signal, cache: 'force-cache', priority });
+        if (!response.ok) throw new ImageHttpError(response.status);
         return await response.blob();
       } finally {
         owner.clearTimeout(timer);
         signal.removeEventListener('abort', onAbort);
       }
     },
-    async validateImage(image, signal) {
-      const url = owner.URL.createObjectURL(image);
-      try {
-        await validate(url, signal);
-      } finally {
-        owner.URL.revokeObjectURL(url);
-      }
-    },
+    validateImage: (_image, signal, url) => validate(url, signal),
     createObjectUrl: image => owner.URL.createObjectURL(image),
     revokeObjectUrl: url => owner.URL.revokeObjectURL(url),
   });
@@ -49,34 +54,84 @@ function getForkImageCache(host?: Window): PersistentImageCache {
 }
 
 export function bindForkImageCache(target: Window, host?: Window): () => void {
-  const current = bindings.get(target);
-  if (current?.document === target.document) return current.stop;
-  current?.stop();
-  const stopImages = bindCachedImages(target, getForkImageCache(host));
-  let stopped = false;
-  const stop = () => {
-    if (stopped) return;
-    stopped = true;
-    target.removeEventListener('pagehide', stop);
-    stopImages();
-    bindings.delete(target);
+  let entry = bindings.get(target);
+  if (entry?.document === target.document) {
+    entry.refs++;
+  } else {
+    entry?.dispose();
+    const stopImages = bindCachedImages(target, getForkImageCache(host));
+    let disposed = false;
+    const next: WindowBindingEntry = {
+      document: target.document,
+      refs: 1,
+      dispose() {
+        if (disposed) return;
+        disposed = true;
+        target.removeEventListener('pagehide', next.dispose);
+        stopImages();
+        if (bindings.get(target) === next) bindings.delete(target);
+      },
+    };
+    bindings.set(target, next);
+    target.addEventListener('pagehide', next.dispose, { once: true });
+    entry = next;
+  }
+  const current = entry;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    if (--current.refs <= 0) current.dispose();
   };
-  bindings.set(target, { document: target.document, stop });
-  target.addEventListener('pagehide', stop, { once: true });
-  return stop;
+}
+
+export function peekForkCachedImage(source: string): string | undefined {
+  return cache?.peek(source);
+}
+
+export function retainForkCachedImage(source: string, host?: Window): {
+  peek(): string | undefined;
+  resolve(): Promise<string>;
+  release(): void;
+} {
+  const images = getForkImageCache(host);
+  if (!images.handles(source)) {
+    return {
+      peek: () => source,
+      resolve: () => Promise.resolve(source),
+      release: () => undefined,
+    };
+  }
+  let releaseLease: (() => void) | undefined = images.retain(source);
+  return {
+    peek: () => images.peek(source),
+    resolve: () => images.resolve(source, undefined, 'high'),
+    release() {
+      releaseLease?.();
+      releaseLease = undefined;
+    },
+  };
+}
+/** The startup hook warms the inventory independently of on-demand display registration. */
+export function ensureForkImageManifestReady(): void {
+  void prepareForkImageAssets().catch(error => console.warn('[图片预载] 清单预读失败', error));
 }
 
 /** Owned by the script, so changing admission steps or unmounting its frame does not stop a run. */
 export function getForkImagePreloader(host: Window): ImagePreloadController {
   const images = getForkImageCache(host);
-  controller ??= createImagePreloader(collectForkImageAssets(), images.preload, 6, images.cachedSources);
+  controller ??= createImagePreloader(async () => {
+    const assets = await prepareForkImageAssets();
+    images.register(assets);
+    return assets;
+  }, images.preload, 2, images.cachedSources, images.foregroundPending, host as Window & typeof globalThis);
   return controller;
 }
 
 export function disposeForkImagePreloader() {
   controller?.dispose();
   controller = undefined;
-  bindings.forEach(binding => binding.stop());
+  [...bindings.values()].forEach(binding => binding.dispose());
   cache?.dispose();
   cache = undefined;
   cacheHost = undefined;

@@ -2,7 +2,8 @@
   <div class="backstreet-page">
     <aside v-if="!activeContact" class="contact-panel" :class="{ 'group-mode': activeThreadKind === 'group' }">
       <div class="contact-toolbar">
-        <button
+        <ShittimMomoBrand v-if="isDocked" @back="emit('backHome')" />
+        <button v-else
           class="home-back-btn"
           type="button"
           title="返回主菜单"
@@ -391,6 +392,7 @@
               :class="{ 'actions-open': activeActionMessageId === message.id }"
               @click="toggleMessageActions(message)"
             >
+              <svg v-if="isDocked" class="shittim-bubble-tail" viewBox="0 0 12 14" aria-hidden="true"><path :d="messageTailPath" fill="currentColor" /></svg>
               <div class="message-actions">
                 <button
                   v-if="message.sender === 'user'"
@@ -493,6 +495,7 @@
             <span v-else>{{ contactInitial(activeDisplayName) }}</span>
           </span>
           <div class="message-bubble typing">
+            <svg v-if="isDocked" class="shittim-bubble-tail" viewBox="0 0 12 14" aria-hidden="true"><path :d="messageTailPath" fill="currentColor" /></svg>
             <span></span>
             <span></span>
             <span></span>
@@ -528,7 +531,7 @@
             <span class="mention-name">@{{ member }}</span>
           </button>
         </div>
-        <div v-if="showEmojiPanel" class="emoji-panel" aria-label="emoji 与表情包列表">
+        <div v-if="showEmojiPanel" class="emoji-panel" aria-label="表情与表情包列表">
           <div class="emoji-tabs">
             <button
               class="emoji-tab"
@@ -536,7 +539,7 @@
               type="button"
               @mousedown.prevent="emojiPanelTab = 'emoji'"
             >
-              emoji
+              表情
             </button>
             <button
               class="emoji-tab"
@@ -549,13 +552,15 @@
           </div>
           <div v-if="emojiPanelTab === 'emoji'" class="emoji-grid">
             <button
-              v-for="emoji in EMOJI_OPTIONS"
+              v-for="{ text: emoji, label, icon } in EMOJI_OPTIONS"
               :key="emoji"
+              :title="label"
+              :aria-label="label"
               class="emoji-option"
               type="button"
               @mousedown.prevent="insertEmoji(emoji)"
             >
-              {{ emoji }}
+              <i :class="icon" aria-hidden="true"></i>
             </button>
           </div>
           <div v-else class="sticker-panel">
@@ -640,8 +645,8 @@
           class="composer-emoji-toggle"
           :class="{ active: showEmojiPanel }"
           type="button"
-          title="emoji"
-          aria-label="emoji"
+          title="选择表情"
+          aria-label="选择表情"
           :disabled="isSending || activeIsDissolved"
           @click="toggleEmojiPanel"
         >
@@ -723,6 +728,8 @@
 </template>
 
 <script setup lang="ts">
+import { useShittimDockedContext } from '../shittim-ui/shittimContext';
+import ShittimMomoBrand, { messageTailPath } from '../shittim-ui/ShittimMomoBrand.vue';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { backstreetService } from '../../phone/backstreetService';
 import type { BackstreetContact, BackstreetMessage, BackstreetThreadKind } from '../../phone/types';
@@ -761,6 +768,7 @@ import {
   type AvatarVariationOption,
 } from '../../../shared/avatarVariationStore';
 
+const { isDocked, triggerPulse } = useShittimDockedContext();
 const props = defineProps<{
   characterData: any;
 }>();
@@ -780,28 +788,28 @@ const STICKER_PROMPT_STORAGE_KEY = 'fatria-backstreet-sticker-hidden-from-prompt
 const STICKER_PROMPT_TOGGLE_HELP =
   '适用于非多模态模型：勾选后聊天里仍显示表情包，但发送给 AI 的内容会改为文字描述，不再发送图片输入。';
 const EMOJI_OPTIONS = [
-  '😀',
-  '😄',
-  '😂',
-  '😊',
-  '😉',
-  '🥺',
-  '😳',
-  '😭',
-  '😤',
-  '😏',
-  '🤔',
-  '😎',
-  '👍',
-  '🙏',
-  '👏',
-  '👀',
-  '💢',
-  '💦',
-  '✨',
-  '🔥',
-  '❤️',
-  '💔',
+  { label: '笑脸', icon: 'fas fa-face-grin', text: String.fromCodePoint(0x1f600) },
+  { label: '开心', icon: 'fas fa-face-grin-beam', text: String.fromCodePoint(0x1f604) },
+  { label: '笑哭', icon: 'fas fa-face-grin-tears', text: String.fromCodePoint(0x1f602) },
+  { label: '微笑', icon: 'fas fa-face-smile-beam', text: String.fromCodePoint(0x1f60a) },
+  { label: '眨眼', icon: 'fas fa-face-grin-wink', text: String.fromCodePoint(0x1f609) },
+  { label: '恳求', icon: 'fas fa-face-sad-tear', text: String.fromCodePoint(0x1f97a) },
+  { label: '脸红', icon: 'fas fa-face-flushed', text: String.fromCodePoint(0x1f633) },
+  { label: '大哭', icon: 'fas fa-face-sad-cry', text: String.fromCodePoint(0x1f62d) },
+  { label: '生气', icon: 'fas fa-face-angry', text: String.fromCodePoint(0x1f624) },
+  { label: '得意', icon: 'fas fa-face-grin-squint', text: String.fromCodePoint(0x1f60f) },
+  { label: '思考', icon: 'fas fa-face-meh', text: String.fromCodePoint(0x1f914) },
+  { label: '酷', icon: 'fas fa-glasses', text: String.fromCodePoint(0x1f60e) },
+  { label: '赞', icon: 'fas fa-thumbs-up', text: String.fromCodePoint(0x1f44d) },
+  { label: '拜托', icon: 'fas fa-hands-praying', text: String.fromCodePoint(0x1f64f) },
+  { label: '鼓掌', icon: 'fas fa-hands-clapping', text: String.fromCodePoint(0x1f44f) },
+  { label: '围观', icon: 'fas fa-eye', text: String.fromCodePoint(0x1f440) },
+  { label: '恼火', icon: 'fas fa-bolt', text: String.fromCodePoint(0x1f4a2) },
+  { label: '汗滴', icon: 'fas fa-droplet', text: String.fromCodePoint(0x1f4a6) },
+  { label: '闪光', icon: 'fas fa-wand-sparkles', text: String.fromCodePoint(0x2728) },
+  { label: '火焰', icon: 'fas fa-fire', text: String.fromCodePoint(0x1f525) },
+  { label: '爱心', icon: 'fas fa-heart', text: String.fromCodePoint(0x2764, 0xfe0f) },
+  { label: '心碎', icon: 'fas fa-heart-crack', text: String.fromCodePoint(0x1f494) },
 ];
 
 interface PendingImageAttachment {
@@ -1170,12 +1178,12 @@ function normalizeStickerManifest(manifest: StickerManifest | null | undefined):
     .filter((item): item is StickerOption => Boolean(item));
 }
 
-function loadStickerManifestScript(): Promise<StickerManifest | null> {
+function loadStickerManifestScript(force = false): Promise<StickerManifest | null> {
   return new Promise(resolve => {
     const globalTarget = window as typeof window & Record<string, unknown>;
     delete globalTarget[STICKER_MANIFEST_GLOBAL];
     const script = document.createElement('script');
-    script.src = withCacheBust(STICKER_MANIFEST_SCRIPT_URL);
+    script.src = force ? withCacheBust(STICKER_MANIFEST_SCRIPT_URL) : STICKER_MANIFEST_SCRIPT_URL;
     script.async = true;
     script.onload = () => {
       script.remove();
@@ -1194,10 +1202,11 @@ async function loadStickerManifest(force = false) {
   isLoadingStickers.value = true;
   stickerLoadError.value = '';
   try {
-    const scriptManifest = await loadStickerManifestScript();
+    const scriptManifest = await loadStickerManifestScript(force);
+    const manifestUrl = force ? withCacheBust(STICKER_MANIFEST_JSON_URL) : STICKER_MANIFEST_JSON_URL;
     const manifest =
       scriptManifest ||
-      ((await fetch(withCacheBust(STICKER_MANIFEST_JSON_URL), { cache: 'no-store' }).then(response => {
+      ((await fetch(manifestUrl, force ? { cache: 'no-store' } : undefined).then(response => {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         return response.json() as Promise<StickerManifest>;
       })) as StickerManifest);
@@ -1458,7 +1467,7 @@ function getStickerFileName(sticker: StickerOption, contentType: string): string
 async function fetchStickerAsFile(sticker: StickerOption): Promise<File> {
   let response: Response;
   try {
-    response = await fetch(sticker.url, { cache: 'no-store' });
+    response = await fetch(sticker.url, { cache: 'force-cache' });
   } catch (error) {
     throw new Error(
       `表情包图片读取失败：图床未允许当前页面跨域读取图片。请在 R2 CORS Policy 中允许 ${window.location.origin} 后重试。`,
@@ -1556,6 +1565,7 @@ async function sendMessage() {
     const imageRefs = await savePendingImageAttachments(contact);
     clearPendingImageAttachments();
     await backstreetService.appendUserMessage(contact, text, props.characterData || {}, { imageRefs });
+    triggerPulse('pink');
     await loadThread(contact);
     await scrollToBottom();
     await loadContacts();
@@ -1663,6 +1673,7 @@ function backToContacts() {
 }
 
 function setThreadKind(kind: BackstreetThreadKind) {
+  if (activeThreadKind.value !== kind) triggerPulse('pink');
   activeThreadKind.value = kind;
   searchText.value = '';
   errorText.value = '';
@@ -1745,10 +1756,7 @@ async function addPrivateContact() {
         relationSystem[name] = { 好感度: 0, 支配度: 0, 誓约: '无', 关系类型: '朋友' };
       }
 
-      await replaceLatestMvuData(mvuData);
-      window.dispatchEvent(
-        new CustomEvent('mvu-data-updated', { detail: { source: 'backstreet-add-contact', contact: name } }),
-      );
+      await replaceLatestMvuData(mvuData, { source: 'backstreet-add-contact', contact: name });
       await loadContacts(statData);
       closeContactCreator();
       const contact = contacts.value.find(item => item.type !== 'group' && item.name === name) || {
@@ -1848,6 +1856,7 @@ async function sendSticker(sticker: StickerOption) {
       imageRefs: [imageRef],
       imageHiddenFromPrompt: stickerHiddenFromPrompt.value,
     });
+    triggerPulse('pink');
     await loadThread(contact);
     await scrollToBottom();
     await loadContacts();
@@ -3742,11 +3751,10 @@ async function scrollToBottom() {
         position: absolute;
         top: 10px;
         right: -6px;
-        width: 0;
-        height: 0;
-        border: 6px solid transparent;
-        border-left-color: #8b5cf6;
-        border-right: 0;
+        width: 6px;
+        height: 12px;
+        background: #8b5cf6;
+        clip-path: polygon(0 0, 100% 50%, 0 100%);
       }
     }
   }
@@ -3769,11 +3777,10 @@ async function scrollToBottom() {
         position: absolute;
         top: 10px;
         left: -6px;
-        width: 0;
-        height: 0;
-        border: 6px solid transparent;
-        border-right-color: rgba(255, 255, 255, 0.1);
-        border-left: 0;
+        width: 6px;
+        height: 12px;
+        background: rgba(255, 255, 255, 0.1);
+        clip-path: polygon(100% 0, 100% 100%, 0 50%);
       }
     }
   }

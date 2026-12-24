@@ -1,46 +1,75 @@
 import type { CharacterSkillEntry, CharacterSkillTuple } from './character-skills';
 import { normalizeCharacterDataName, resolveCharacterDataName } from './character-name-runtime';
 
+interface SkillGroup {
+  key: string;
+  order: number;
+  tuples: CharacterSkillTuple[];
+  entries?: CharacterSkillEntry[];
+}
+interface PrefixNode {
+  children: Map<string, PrefixNode>;
+  terminal?: SkillGroup;
+  best?: SkillGroup;
+}
+
+function preferred(left: SkillGroup | undefined, right: SkillGroup | undefined) {
+  if (!left || !right) return left ?? right;
+  return right.key.length > left.key.length || (right.key.length === left.key.length && right.order < left.order)
+    ? right : left;
+}
+
+function entriesFor(group: SkillGroup) {
+  return group.entries ??= group.tuples.map(createSkillEntry);
+}
+
 export function createCharacterSkillResolver(characterSkillEntries: Array<[string, CharacterSkillTuple[]]>) {
-  const characterSkillMap = new Map(
-    characterSkillEntries.map(([name, skills]) => [normalizeCharacterDataName(name), skills.map(createSkillEntry)]),
-  );
-  const skillsByCanonicalName = new Map<string, CharacterSkillEntry[]>();
+  const exact = new Map<string, SkillGroup>();
+  for (const [name, tuples] of characterSkillEntries) {
+    const key = normalizeCharacterDataName(name);
+    exact.set(key, { key, order: exact.get(key)?.order ?? exact.size, tuples });
+  }
+  const canonical = new Map<string, SkillGroup>();
   for (const [name] of characterSkillEntries) {
     const key = normalizeCharacterDataName(name);
     const canonicalKey = normalizeCharacterDataName(resolveCharacterDataName(name) ?? name);
-    if (!skillsByCanonicalName.has(canonicalKey) || key === canonicalKey) {
-      skillsByCanonicalName.set(canonicalKey, characterSkillMap.get(key)!);
-    }
+    if (key === canonicalKey || !canonical.has(canonicalKey)) canonical.set(canonicalKey, exact.get(key)!);
   }
-  const skillPrefixes = [...characterSkillMap].sort(([left], [right]) => right.length - left.length);
+  const root: PrefixNode = { children: new Map() };
+  for (const group of exact.values()) {
+    let node = root;
+    for (let i = 0; i < group.key.length; i++) {
+      const char = group.key[i];
+      let child = node.children.get(char);
+      if (!child) node.children.set(char, child = { children: new Map() });
+      node = child;
+      node.best = preferred(node.best, group);
+    }
+    node.terminal = group;
+  }
 
   return function resolveCharacterSkillEntries(candidates: string[]) {
-    const names = uniqueNonEmpty(candidates);
-    const normalizedCandidates = names.map(normalizeCharacterDataName);
-
-    for (const candidate of names) {
-      const canonicalName = resolveCharacterDataName(candidate);
-      const canonicalMatch =
-        canonicalName === null ? undefined : skillsByCanonicalName.get(normalizeCharacterDataName(canonicalName));
-      if (canonicalMatch !== undefined) return canonicalMatch;
-      const directMatch = characterSkillMap.get(normalizeCharacterDataName(candidate));
-      if (directMatch !== undefined) {
-        return directMatch;
-      }
+    const keys: string[] = [];
+    for (const name of candidates) {
+      if (!name?.trim()) continue;
+      const key = normalizeCharacterDataName(name);
+      const canonicalName = resolveCharacterDataName(name);
+      const hit = (canonicalName === null ? undefined : canonical.get(normalizeCharacterDataName(canonicalName))) ?? exact.get(key);
+      if (hit) return entriesFor(hit);
+      if (key.length >= 3) keys.push(key);
     }
-
-    for (const [key, entries] of skillPrefixes) {
-      if (
-        normalizedCandidates.some(
-          candidate => candidate.length >= 3 && (key.startsWith(candidate) || candidate.startsWith(key)),
-        )
-      ) {
-        return entries;
+    let match: SkillGroup | undefined;
+    for (const key of keys) {
+      let node: PrefixNode | undefined = root;
+      match = preferred(match, root.terminal);
+      for (let i = 0; i < key.length; i++) {
+        node = node.children.get(key[i]);
+        if (!node) break;
+        match = preferred(match, node.terminal);
       }
+      match = preferred(match, node?.best);
     }
-
-    return [];
+    return match ? entriesFor(match) : [];
   };
 }
 
@@ -57,8 +86,4 @@ function createSkillEntry(skill: CharacterSkillTuple): CharacterSkillEntry {
     buffs: skill[8],
     effect: skill[9],
   };
-}
-
-function uniqueNonEmpty(values: Array<string | null | undefined>) {
-  return Array.from(new Set(values.map(value => value?.trim() ?? '').filter(value => value.length > 0)));
 }

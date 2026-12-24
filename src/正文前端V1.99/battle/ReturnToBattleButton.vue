@@ -1,5 +1,5 @@
 <template>
-  <button class="bp-return-battle" type="button" title="返回本楼层的战斗" @click="emit('resume')">
+  <button class="bp-return-battle" type="button" title="返回本楼层的战斗" @click="resume">
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path d="m14.5 3 3 3L4 19l-1 2 2-1L18 6.5l3-3V3h-3l-3.5 3.5M3 3h3l15 16M9 6 6 9m9 6 4 4m-3-2 3-3M4 14l6 6" />
     </svg>
@@ -9,6 +9,11 @@
 
 <script setup lang="ts">
 const emit = defineEmits<{ resume: [] }>();
+function resume(event: MouseEvent) {
+  // The story header is hidden as soon as the session becomes visible.
+  (event.currentTarget as HTMLButtonElement).blur();
+  emit('resume');
+}
 </script>
 
 <style scoped>

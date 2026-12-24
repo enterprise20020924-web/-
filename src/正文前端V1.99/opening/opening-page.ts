@@ -1,52 +1,95 @@
 import { createApp, h } from 'vue';
-import App from '../../性斗学园测试版/开局/app.vue';
-import AdmissionCharacterStage from './AdmissionCharacterStage.vue';
-import AdmissionReloadScenery from './AdmissionReloadScenery.vue';
-import AdmissionReloadDial from './AdmissionReloadDial.vue';
-import AdmissionReloadWelcome from './AdmissionReloadWelcome.vue';
-import AdmissionReloadBrand from './AdmissionReloadBrand.vue';
-import AdmissionTabletShell from './AdmissionTabletShell.vue';
-import AdmissionImagePreload from './AdmissionImagePreload.vue';
+import AdmissionApp from './AdmissionApp.vue';
 import type { ImagePreloadController } from '../assets/image-preload-types';
-import '../../性斗学园测试版/开局/tailwind.css';
-import '../../性斗学园测试版/开局/index.scss';
-import '../../性斗学园测试版/shared/skylink.scss';
-import '../../性斗学园测试版/shared/skylink-opening.scss';
-import '../../性斗学园测试版/shared/skylink-admission.scss';
-import '../../性斗学园测试版/shared/skylink-dossier.scss';
-import './admission-archive.scss';
-import './admission-characters.scss';
-import './admission-select.scss';
-import './admission-reload.scss';
-import './admission-reload-forms.scss';
-import './admission-reload-select.scss';
+
+const PRELOAD_MVU_FALLBACK_DELAY_MS = 1500;
+
+function hasOpeningMvuReady(): boolean {
+  try {
+    const globalAny = window as any;
+    const mvu = globalAny.Mvu;
+    if (!mvu || typeof mvu.getMvuData !== 'function') return false;
+    const data = mvu.getMvuData({ type: 'message', message_id: 'latest' });
+    const lorebooks = Object.keys(data?.initialized_lorebooks ?? {});
+    const stat = data?.stat_data;
+    return lorebooks.includes('性斗学园') || Boolean(stat?.角色基础 || stat?.核心状态);
+  } catch {
+    return false;
+  }
+}
+
 export function mountOpeningPage(imagePreloader: ImagePreloadController) {
   const root = document.getElementById('app')!;
-  const app = createApp({
-    render: () =>
-      h(AdmissionTabletShell, null, {
-        default: () =>
-          h(
-            App,
-            { archiveTheme: true, class: 'is-reload-theme' },
-            {
-              'opening-scenery': () => h(AdmissionReloadScenery),
-              'header-brand': () => h(AdmissionReloadBrand),
-              'header-visual': (props: { current: number; total: number }) => h(AdmissionReloadDial, props),
-              'welcome-visual': () => h(AdmissionReloadWelcome),
-              'sidebar-assistant': () => h(AdmissionImagePreload, { controller: imagePreloader }),
-              'character-selection': (props: Record<string, unknown>) => h(AdmissionCharacterStage, props),
-            },
-          ),
-      }),
-  });
+  const app = createApp({ render: () => h(AdmissionApp, { imagePreloader }) });
   app.mount(root);
-  // Start once when the opening becomes visible; subsequent mounts retain pauses and progress.
-  if (imagePreloader.snapshot().status === 'idle') void imagePreloader.start();
+
   let mounted = true;
+  let preloadStarted = false;
+  let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+  const listenerStops: Array<() => void> = [];
+
+  const cleanupPreloadWaiters = () => {
+    if (fallbackTimer !== null) {
+      clearTimeout(fallbackTimer);
+      fallbackTimer = null;
+    }
+    while (listenerStops.length > 0) {
+      try {
+        listenerStops.pop()?.();
+      } catch {
+        // Ignore teardown errors.
+      }
+    }
+  };
+
+  const kickPreloader = () => {
+    if (!mounted || preloadStarted) return;
+    preloadStarted = true;
+    cleanupPreloadWaiters();
+    if (imagePreloader.snapshot().status === 'idle') {
+      void imagePreloader.start();
+    }
+  };
+
+  // 让出开局前 0~1.5s 带宽与主线程给 MVU 初始变量与 Schema 注册，MVU 一就绪立刻启动图片预载
+  if (imagePreloader.snapshot().status === 'idle') {
+    if (hasOpeningMvuReady()) {
+      fallbackTimer = setTimeout(kickPreloader, 120);
+    } else {
+      const globalAny = window as any;
+      const bindMvuEvents = (mvu: any) => {
+        if (!mounted || preloadStarted || typeof globalAny.eventOn !== 'function' || !mvu?.events) return;
+        for (const eventName of [mvu.events.VARIABLE_INITIALIZED, mvu.events.VARIABLE_UPDATE_ENDED].filter(Boolean)) {
+          const handle = globalAny.eventOn(eventName, () => {
+            if (hasOpeningMvuReady()) kickPreloader();
+          });
+          if (handle && typeof handle.stop === 'function') {
+            listenerStops.push(() => handle.stop());
+          }
+        }
+      };
+
+      if (globalAny.Mvu) {
+        bindMvuEvents(globalAny.Mvu);
+      } else if (typeof globalAny.waitGlobalInitialized === 'function') {
+        void globalAny.waitGlobalInitialized('Mvu').then(() => {
+          if (!mounted || preloadStarted) return;
+          if (hasOpeningMvuReady()) {
+            kickPreloader();
+          } else {
+            bindMvuEvents(globalAny.Mvu);
+          }
+        }).catch(() => undefined);
+      }
+
+      fallbackTimer = setTimeout(kickPreloader, PRELOAD_MVU_FALLBACK_DELAY_MS);
+    }
+  }
+
   const unmount = () => {
     if (!mounted) return;
     mounted = false;
+    cleanupPreloadWaiters();
     window.removeEventListener('pagehide', unmount);
     app.unmount();
   };

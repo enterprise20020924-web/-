@@ -1,17 +1,19 @@
-import { klona } from 'klona';
-import { countNarrativeFloors, settleBank } from './loan';
+import { needsBankSettlement, settleBank } from './loan';
+import { getCurrentNarrativeFloor, currentFloorIndex } from '../money/narrative-floor-index';
+import { hasInMemoryLedgerBranches, readAmamiState } from '../state/model';
+import { hydrateAmamiState } from '../state/persistence';
 import { getLatestMvuData, replaceLatestMvuData, runLatestMvuTransaction } from '../phone/terminal/shared/mvuStore';
 
 export function currentBankFloor() {
-  return countNarrativeFloors(getChatMessages('0-{{lastMessageId}}'));
+  return getCurrentNarrativeFloor();
 }
 
 export async function updateBank(operation?: (data: Mvu.MvuData, floor: number) => void) {
   return runLatestMvuTransaction('如月银行', async () => {
-    const source = await getLatestMvuData();
-    if (!source?.stat_data) throw new Error('角色档案尚未就绪。');
-    const data = klona(source);
-    const floor = currentBankFloor();
+    const data = await getLatestMvuData();
+    if (!data?.stat_data) throw new Error('角色档案尚未就绪。');
+    const floor = getCurrentNarrativeFloor(undefined, undefined, true);
+    if (!operation && !needsBankSettlement(data, floor)) return { data, floor };
     const changed = settleBank(data, floor, !operation);
     operation?.(data, floor);
     if (changed || operation) await replaceLatestMvuData(data);
@@ -20,8 +22,15 @@ export async function updateBank(operation?: (data: Mvu.MvuData, floor: number) 
 }
 
 export function installBankRuntime() {
-  const settlement = eventOn('mag_before_message_update', ({ variables }: { variables: Mvu.MvuData }) => {
-    settleBank(variables, currentBankFloor());
+  const settlement = eventOn('mag_before_message_update', ({ variables, message_content }) => {
+    const state = readAmamiState(variables);
+    if (hasInMemoryLedgerBranches(state) && !state?.bank) return;
+    const index = currentFloorIndex(true);
+    const target = index?.find(message_content);
+    hydrateAmamiState(variables, target ?? 'latest');
+    if (!variables._amamiState?.bank) return;
+    const floor = index ? index.count(target, message_content) : currentBankFloor();
+    if (needsBankSettlement(variables, floor)) settleBank(variables, floor);
   });
   const prompt = injectPrompts([
     {

@@ -1,17 +1,18 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { NarrativeModeStorage } from './narrative-view-mode';
 
-export const NARRATIVE_PORTRAIT_SIZE_KEY = 'amami-narrative-portrait-size:v1';
+export const NARRATIVE_PORTRAIT_SIZE_KEY = 'amami-narrative-portrait-size:v2';
 const CHANGE_EVENT = 'amami-narrative-portrait-size-change';
 
-export function normalizeNarrativePortraitSize(value: unknown): 120 | 160 {
-  // Only an explicit Classic choice opts out of the new ADV default.
-  return value === 120 || value === '120' ? 120 : 160;
+export function normalizeNarrativePortraitSize(value: unknown): 100 | 120 | 160 {
+  if (value === 120 || value === '120') return 120;
+  if (value === 160 || value === '160') return 160;
+  return 100;
 }
 
 export function useNarrativePortraitSize(targetWindow: Window | null = typeof window === 'undefined' ? null : window) {
   let storage: NarrativeModeStorage | null = null;
-  let initialSize: 120 | 160 = 160;
+  let initialSize: 100 | 120 | 160 = 100;
   try {
     storage = targetWindow?.localStorage ?? null;
     initialSize = normalizeNarrativePortraitSize(storage?.getItem(NARRATIVE_PORTRAIT_SIZE_KEY));

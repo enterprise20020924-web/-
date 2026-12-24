@@ -4,6 +4,7 @@ import type { VirtueItem } from './virtueItems';
 import { grantBackpackItemIfMissing, grantCombatVictoryExperience, readCombatStatData } from './combatPersistence';
 import { resolveOpponentExperienceEntry } from '../../正文前端V1.99/progression/opponent-experience';
 import type { CombatLogEntry } from './types';
+import type { RewardReceipt } from './arena39/record';
 import {
   createLegendaryEquipmentMvuData,
   EXORCISM_FINAL_REWARD_EQUIPMENT,
@@ -106,7 +107,11 @@ function syncSevenSinsProgressByLegacyDrops(
   return changed;
 }
 
-async function syncSevenSinsBossReward(enemyName: string, resolvedEnemyName: string): Promise<RewardLog[]> {
+async function syncSevenSinsBossReward(
+  enemyName: string,
+  resolvedEnemyName: string,
+  receipt: RewardReceipt,
+): Promise<RewardLog[]> {
   const logs: RewardLog[] = [];
   const progress = readSevenSinsBossProgressFromChat();
   const ownedEquipmentNames = await readOwnedEquipmentNames();
@@ -140,6 +145,7 @@ async function syncSevenSinsBossReward(enemyName: string, resolvedEnemyName: str
     changed = true;
 
     if (granted) {
+      receipt.items.push(SEVEN_SINS_REWARD_EQUIPMENT.name);
       logs.push({
         message: `【七宗罪】七罪归一，获得EX特殊装备：${SEVEN_SINS_REWARD_EQUIPMENT.name}`,
         type: 'victory',
@@ -163,7 +169,11 @@ function isExorcismFinalBoss(enemyName: string, resolvedEnemyName: string): bool
   return text.includes('万魔之母') || text.includes('万魔母') || text.includes('motherdemon');
 }
 
-export async function grantVictoryRewards(enemyName: string, isVictory: boolean): Promise<RewardLog[]> {
+export async function grantVictoryRewards(
+  enemyName: string,
+  isVictory: boolean,
+  receipt: RewardReceipt,
+): Promise<RewardLog[]> {
   if (!isVictory) {
     return [];
   }
@@ -175,6 +185,10 @@ export async function grantVictoryRewards(enemyName: string, isVictory: boolean)
     const expTarget = resolveOpponentExperienceEntry(enemyName) ? enemyName : resolvedEnemyName;
     const expResult = await grantCombatVictoryExperience(expTarget);
     if (expResult?.granted && expResult.entry) {
+      receipt.experience = expResult.actualExperience;
+      receipt.levels = expResult.levelsGained;
+      receipt.credit = expResult.goldEarned;
+      receipt.firstWin = expResult.isFirstWin;
       const phaseTag = expResult.isFirstWin ? '首胜经验' : '复战经验';
       const bonusNote =
         expResult.multiplier > 1
@@ -208,6 +222,7 @@ export async function grantVictoryRewards(enemyName: string, isVictory: boolean)
     if (virtueItem) {
       const granted = await grantBackpackItemIfMissing(virtueItem.name, createVirtueItemMvuData(virtueItem));
       if (granted) {
+        receipt.items.push(virtueItem.name);
         logs.push({
           message: `【七美德】获得SS级特殊装备：${virtueItem.name}`,
           type: 'victory',
@@ -230,6 +245,7 @@ export async function grantVictoryRewards(enemyName: string, isVictory: boolean)
       );
 
       if (granted) {
+        receipt.items.push(EXORCISM_FINAL_REWARD_EQUIPMENT.name);
         logs.push({
           message: `【驱魔净化】获得SSS级特殊装备：${EXORCISM_FINAL_REWARD_EQUIPMENT.name}`,
           type: 'victory',
@@ -245,7 +261,7 @@ export async function grantVictoryRewards(enemyName: string, isVictory: boolean)
   }
 
   try {
-    logs.push(...(await syncSevenSinsBossReward(enemyName, resolvedEnemyName)));
+    logs.push(...(await syncSevenSinsBossReward(enemyName, resolvedEnemyName, receipt)));
   } catch (error) {
     console.warn('[战斗界面] 同步七罪Boss奖励失败', error);
   }
@@ -260,6 +276,7 @@ export async function grantVictoryRewards(enemyName: string, isVictory: boolean)
       });
 
       if (granted) {
+        receipt.items.push('沐芯兰的权限卡');
         logs.push({
           message: '获得道具：沐芯兰的权限卡 ×1',
           type: 'info',

@@ -1,4 +1,5 @@
 import type { DialogueMapEntry, DialogueMapKind, StoredDialogueMap } from '../types/narrative';
+import { moodField } from './dialogue-emotion';
 import { stripRgbTags } from './rgb-names';
 
 export const DIALOGUE_MAP_DATA_KEY = 'baipo_dialogue_map_v1';
@@ -7,7 +8,7 @@ export const DIALOGUE_MAP_PROMPT_ID = 'baipo-dialogue-map-contract-v1';
 const DIALOGUE_MAP_TAG_PATTERN = /<dialogue_map\b[^>]*>[\s\S]*?<\/dialogue_map>/gi;
 const DIALOGUE_MAP_CAPTURE_PATTERN = /<dialogue_map\b[^>]*>([\s\S]*?)<\/dialogue_map>/gi;
 const INLINE_DIALOGUE_TAG_PATTERN = /<台词(\d+)\b([^<>]*?)\/?>/giu;
-const INLINE_DIALOGUE_ATTRIBUTE_PATTERN = /\b(speaker|focus)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/giu;
+const INLINE_DIALOGUE_ATTRIBUTE_PATTERN = /\b(speaker|focus|mood)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/giu;
 const CONTENT_BLOCK_CAPTURE_PATTERN = /(<(content|maintext)\b[^>]*>)([\s\S]*?)(<\/\2>)/gi;
 const CONTENT_CLOSE_TAG_PATTERN = /<\/(?:content|maintext)>/gi;
 const VALID_DIALOGUE_MAP_KINDS = new Set<DialogueMapKind>(['speech', 'narration', 'sfx', 'action']);
@@ -21,16 +22,12 @@ export const DIALOGUE_MAP_OUTPUT_CONTRACT = [
   '<baipo_dialogue_map_protocol>',
   '**此段规则为meta级别规则，不允许遗忘**',
   '【正文前端逐句台词标签协议】',
-  '普通剧情输出 <content>...</content> 时，必须在写出每一句人物直接台词的当下，紧跟一个同一行自闭合标签；<fight> 战斗楼层禁止输出这些标签。标签是控制数据，不是正文内容。',
-  '固定格式：第一句台词后写 <台词1 speaker="说话人名或null" focus="焦点名或null"/>，第二句写 <台词2 .../>，之后严格按正文出现顺序连续编号，禁止跳号、重号、倒序或省略。',
-  '示例：“大家早上好！”<台词1 speaker="星野光" focus="星野光"/>她向台下挥手。',
-  '标签必须紧贴它所标注台词的末尾：带引号台词放在闭引号之后；角色名冒号后的无引号原话放在该句句末之后；台词后的动作或旁白必须写在标签之后。不得把若干句台词共用一个标签。',
-  '强制台词判定：凡成对中文或英文双引号内含句末符号（。！？!?……）的内容，一律是直接台词并必须紧跟标签；“啊？干嘛？”之类短句、语气词、单字问答和路人发言也绝不能漏。明确“某人说/问/答/喊”的无引号原话同样需要标签。',
-  '纯旁白、动作、环境、心理描写、被提及的书面文字、物体声和拟声不加台词标签。正文中每出现一句直接台词就立即写标签，不得等正文完成后再回头补，不得只标主要人物、只标部分台词或用省略号代替。',
-  'speaker 必须在写该句时根据当前语义确定：优先使用明确姓名；临时人物使用“普通女生、眼镜男生、引导员、工作人员”等正文身份；确实无法判断才写 null。不得虚构姓名，不得把普通男生/女生归为玩家，不得因省事批量写 null。简称、完整姓名与玩家身份由前端统一解析。',
-  '只要 speaker 非 null，focus 就必须非 null并默认逐字复制 speaker，路人同样如此；只有正文明确把镜头转向另一角色时 focus 才能不同。speaker 为 null 且没有明确焦点时 focus 才写 null。无对应立绘的 focus 只保留身份，不展示立绘。',
-  '同一自然段有多句台词时，每句仍各自紧跟独立编号标签；两个不同说话人的台词绝不能共用标签。标签属性必须使用英文双引号，标签内不得添加解释、Markdown 或其他字段。',
-  '禁止在 </content> 后再输出 dialogue_map JSON；前端会按每个台词标签的实际位置机械生成 p、line_start、line_end、anchor 并写入变量。输出前只需核对：直接台词数量必须与台词标签数量完全相同，编号必须从 1 连续到最后一条。',
+  '普通剧情 <content> 或 <maintext> 中每句直接台词后立即在同一行紧贴一个自闭合标签，置于闭引号或无引号原话句末之后、动作旁白之前。<fight> 楼层禁用。',
+  '“大家早上好！”<台词1 speaker="星野光" focus="星野光" mood="happy"/>她向台下挥手。',
+  '中文或英文双引号内有句末符号（。！？!?……）、冒号后原话、明确说问答喊的原话都要标。短句、单字、语气词、路人及同段多句无遗漏。旁白、动作、环境、心理、书面引用和拟声不标。',
+  'speaker 填说话人姓名或正文身份（如普通女生），不虚构姓名或冒认玩家，确实未知才填 null。focus 默认照抄 speaker，仅镜头明确转向他人时填该人。',
+  'mood 按说话人此刻表情选一个英文值，和 focus 无关。neutral 常态或不明，happy 开心，angry 生气，surprised 惊讶，sad 难过，shy 害羞，smug 得意。',
+  '只用以上三个英文双引号属性。按出现顺序从台词1连续编号，不共用、不跳号、不重号。核对标签数与直接台词数相同，不另输出 dialogue_map JSON。',
   '</baipo_dialogue_map_protocol>',
 ].join('\n');
 
@@ -74,25 +71,17 @@ export function readStoredDialogueMap(
 
   const storedSourceHash = typeof record.sourceHash === 'string' ? record.sourceHash : '';
   const entries = sanitizeDialogueMapEntries(record.entries);
-  const sourceHashMatches = storedSourceHash === hashDialogueMapSource(sourceText);
+  if (!entries.length) return null;
+  const stored: StoredDialogueMap = { version: 1, sourceHash: storedSourceHash, entries };
+  if (storedSourceHash === hashDialogueMapSource(sourceText)) return stored;
+  if (!allowSourceCompatibleHashMismatch) return null;
+  const boundaries = getBoundarySourceParagraphs(sourceText);
+  if (entries.some(entry => findBoundaryParagraphNumber(entry, boundaries) !== null)) return stored;
   const paragraphs = getNormalizedSourceParagraphs(sourceText);
-  const boundaryParagraphs = getBoundarySourceParagraphs(sourceText);
-  const hasSourceCompatibleSignature =
-    entries.some(entry => findBoundaryParagraphNumber(entry, boundaryParagraphs) !== null) ||
-    filterDialogueMapEntriesForSource(entries, sourceText).length > 0 ||
-    findGlobalParagraphOffset(entries, sourceText, paragraphs) !== null;
-  if (
-    entries.length === 0 ||
-    (!sourceHashMatches && (!allowSourceCompatibleHashMismatch || !hasSourceCompatibleSignature))
-  ) {
-    return null;
-  }
-
-  return {
-    version: 1,
-    sourceHash: storedSourceHash,
-    entries,
-  };
+  return filterByParagraphs(entries, paragraphs, boundaries).length ||
+    findGlobalParagraphOffset(entries, paragraphs, boundaries) !== null
+    ? stored
+    : null;
 }
 
 function getNormalizedSourceParagraphs(sourceText: string) {
@@ -103,15 +92,51 @@ function getNormalizedSourceParagraphs(sourceText: string) {
 }
 
 function getBoundarySourceParagraphs(sourceText: string) {
-  return sourceText
+  const lines = sourceText
     .split(/\n(?:[ \t]*\n)+/)
     .map(paragraph => normalizeBoundaryText(paragraph))
     .filter(paragraph => paragraph.length > 0);
+  let edges: Map<string, number> | undefined;
+  let exact: Map<string, number> | undefined;
+  function matchingLine(text: string) {
+    if (lines.length < 40) return findUniqueParagraph(lines, line => line === text);
+    if (!exact) {
+      exact = new Map();
+      for (let i = 0; i < lines.length; i++) exact.set(lines[i], exact.has(lines[i]) ? 0 : i + 1);
+    }
+    return exact.get(text) || null;
+  }
+  // 行内标记和 V2 映射通常携带首尾各十字。0 表示段界重复，不能据此移动段号。
+  function matchingEdges(start: string, end: string) {
+    if (start.length !== 10 || end.length !== 10 || lines.length < 40) {
+      return findUniqueParagraph(lines, line => line.startsWith(start) && line.endsWith(end));
+    }
+    if (!edges) {
+      edges = new Map();
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (line.length < 10) continue;
+        const key = line.slice(0, 10) + line.slice(-10);
+        edges.set(key, edges.has(key) ? 0 : i + 1);
+      }
+    }
+    return edges.get(start + end) ?? null;
+  }
+  return { lines, matchingEdges, matchingLine };
 }
 
+type ParagraphBoundaries = ReturnType<typeof getBoundarySourceParagraphs>;
+
 export function filterDialogueMapEntriesForSource(entries: DialogueMapEntry[], sourceText: string) {
-  const paragraphs = getNormalizedSourceParagraphs(sourceText);
-  const boundaryParagraphs = getBoundarySourceParagraphs(sourceText);
+  if (entries.length === 0) return [];
+  return filterByParagraphs(
+    entries,
+    getNormalizedSourceParagraphs(sourceText),
+    getBoundarySourceParagraphs(sourceText),
+  );
+}
+
+function filterByParagraphs(entries: DialogueMapEntry[], paragraphs: string[], boundaryParagraphs: ParagraphBoundaries) {
   if (paragraphs.length === 0) {
     return [];
   }
@@ -128,21 +153,22 @@ export function filterDialogueMapEntriesForSource(entries: DialogueMapEntry[], s
 
     const paragraph = paragraphs[paragraphNumber - 1];
     const anchor = normalizeVerificationText(entry.anchor);
-    const matchingParagraphs = paragraphs.filter(candidate => anchor.length > 0 && candidate.includes(anchor));
-    return anchor.length > 0 && matchingParagraphs.length === 1 && paragraph.includes(anchor);
+    return (
+      anchor.length > 0 &&
+      paragraph.includes(anchor) &&
+      findUniqueParagraph(paragraphs, candidate => candidate.includes(anchor)) !== null
+    );
   });
 }
 
 export function calibrateDialogueMapEntriesForSource(entries: DialogueMapEntry[], sourceText: string) {
-  const focusNormalizedEntries = entries.map(ensureDialogueMapEntryFocus);
-  const paragraphs = getNormalizedSourceParagraphs(sourceText);
+  if (entries.length === 0) return [];
   const boundaryParagraphs = getBoundarySourceParagraphs(sourceText);
-  if (focusNormalizedEntries.length === 0 || paragraphs.length === 0) {
-    return [];
-  }
+  if (!boundaryParagraphs.lines.some(line => stripVerificationPunctuation(line).length)) return [];
 
   let hasBoundaryCalibration = false;
-  const boundaryCalibratedEntries = focusNormalizedEntries.map(entry => {
+  const boundaryCalibratedEntries = entries.map(raw => {
+    const entry = ensureDialogueMapEntryFocus(raw);
     const paragraphNumber = findBoundaryParagraphNumber(entry, boundaryParagraphs);
     if (paragraphNumber === null || paragraphNumber === entry.p) {
       return entry;
@@ -151,55 +177,54 @@ export function calibrateDialogueMapEntriesForSource(entries: DialogueMapEntry[]
     hasBoundaryCalibration = true;
     return { ...entry, p: paragraphNumber };
   });
-  if (hasBoundaryCalibration) {
+  // 只有段数比连续标注多时才可能整段偏移，按需准备去标点的锚点文本。
+  if (hasBoundaryCalibration || entries.length < 3 || boundaryParagraphs.lines.length <= entries.length) {
     return boundaryCalibratedEntries;
   }
 
-  const globalOffset = findGlobalParagraphOffset(focusNormalizedEntries, sourceText, paragraphs);
+  const paragraphs = boundaryParagraphs.lines.map(stripVerificationPunctuation).filter(Boolean);
+  const globalOffset = findGlobalParagraphOffset(boundaryCalibratedEntries, paragraphs, boundaryParagraphs);
   if (globalOffset === null) {
-    return focusNormalizedEntries;
+    return boundaryCalibratedEntries;
   }
 
-  return focusNormalizedEntries.map(entry => ({
+  return boundaryCalibratedEntries.map(entry => ({
     ...entry,
     i: entry.i + globalOffset,
     p: entry.p === null ? null : entry.p + globalOffset,
   }));
 }
 
-function findBoundaryParagraphNumber(entry: DialogueMapEntry, paragraphs: string[]) {
+function findUniqueParagraph(paragraphs: string[], matches: (paragraph: string) => boolean) {
+  let found: number | null = null;
+  for (let index = 0; index < paragraphs.length; index++) {
+    if (!matches(paragraphs[index])) continue;
+    if (found !== null) return null;
+    found = index + 1;
+  }
+  return found;
+}
+
+function findBoundaryParagraphNumber(entry: DialogueMapEntry, boundaries: ParagraphBoundaries) {
   const lineStart = normalizeBoundaryText(entry.line_start ?? '');
   const lineEnd = normalizeBoundaryText(entry.line_end ?? '');
-  const anchor = normalizeBoundaryText(entry.anchor);
-  if (lineStart.length === 0 && lineEnd.length === 0 && anchor.length === 0) {
-    return null;
-  }
-
-  const findUniqueMatch = (predicate: (paragraph: string) => boolean) => {
-    const matches = paragraphs
-      .map((paragraph, index) => (predicate(paragraph) ? index + 1 : null))
-      .filter((paragraphNumber): paragraphNumber is number => paragraphNumber !== null);
-    return matches.length === 1 ? matches[0] : null;
-  };
+  if (!lineStart && !lineEnd) return null;
+  const paragraphs = boundaries.lines;
 
   if (lineStart.length > 0 && lineEnd.length > 0) {
-    const exactMatch = findUniqueMatch(paragraph => paragraph === lineStart && paragraph === lineEnd);
-    if (exactMatch !== null) {
-      return exactMatch;
+    if (lineStart === lineEnd) {
+      const exactMatch = boundaries.matchingLine(lineStart);
+      if (exactMatch !== null) return exactMatch;
     }
-
-    const strictBoundaryMatch = findUniqueMatch(
-      paragraph => paragraph.startsWith(lineStart) && paragraph.endsWith(lineEnd),
-    );
-    if (strictBoundaryMatch !== null) {
-      return strictBoundaryMatch;
-    }
+    const strictBoundaryMatch = boundaries.matchingEdges(lineStart, lineEnd);
+    if (strictBoundaryMatch !== null) return strictBoundaryMatch || null;
   }
 
   // Some models copy the dialogue sentence edges instead of the whole natural
   // paragraph edges. Accept that only when all supplied snippets identify one
   // and the same paragraph; snippet length is never used as a validity gate.
-  return findUniqueMatch(paragraph => {
+  const anchor = normalizeBoundaryText(entry.anchor);
+  return findUniqueParagraph(paragraphs, paragraph => {
     const containsStart = lineStart.length > 0 && paragraph.includes(lineStart);
     const containsEnd = lineEnd.length > 0 && paragraph.includes(lineEnd);
     const containsAnchor = anchor.length > 0 && paragraph.includes(anchor);
@@ -214,7 +239,7 @@ function findBoundaryParagraphNumber(entry: DialogueMapEntry, paragraphs: string
   });
 }
 
-function findGlobalParagraphOffset(entries: DialogueMapEntry[], sourceText: string, paragraphs: string[]) {
+function findGlobalParagraphOffset(entries: DialogueMapEntry[], paragraphs: string[], boundaryParagraphs: ParagraphBoundaries) {
   const hasContinuousDeclaredParagraphs = entries.every(
     (entry, index) => entry.i === index + 1 && entry.p === index + 1,
   );
@@ -229,10 +254,8 @@ function findGlobalParagraphOffset(entries: DialogueMapEntry[], sourceText: stri
         return null;
       }
 
-      const matchingParagraphs = paragraphs
-        .map((paragraph, index) => (paragraph.includes(anchor) ? index + 1 : null))
-        .filter((paragraphNumber): paragraphNumber is number => paragraphNumber !== null);
-      return matchingParagraphs.length === 1 ? matchingParagraphs[0] - entry.p : null;
+      const number = findUniqueParagraph(paragraphs, paragraph => paragraph.includes(anchor));
+      return number === null ? null : number - entry.p;
     })
     .filter((offset): offset is number => offset !== null);
   const requiredAnchorCount = Math.max(3, Math.ceil(entries.length * 0.7));
@@ -253,27 +276,24 @@ function findGlobalParagraphOffset(entries: DialogueMapEntry[], sourceText: stri
     i: entry.i + globalOffset,
     p: entry.p === null ? null : entry.p + globalOffset,
   }));
-  const calibratedEntries = filterDialogueMapEntriesForSource(shiftedEntries, sourceText);
+  const calibratedEntries = filterByParagraphs(shiftedEntries, paragraphs, boundaryParagraphs);
   return calibratedEntries.length >= requiredAnchorCount ? globalOffset : null;
 }
 
 export function isDialogueMapCompleteForSource(entries: DialogueMapEntry[], sourceText: string) {
+  if (entries.length === 0) return true;
   const paragraphs = getNormalizedSourceParagraphs(sourceText);
-  if (paragraphs.length === 0) {
-    return entries.length === 0;
-  }
-  if (entries.length === 0) {
-    return true;
-  }
+  if (paragraphs.length === 0) return false;
 
   return entries.every((entry, index) => entry.i === index + 1 && entry.p !== null && entry.p <= paragraphs.length);
 }
 
 function normalizeVerificationText(value: string) {
-  return stripRgbTags(value)
-    .normalize('NFKC')
-    .replace(/[{}·・•‧∙･．.\s"'“”「」『』]/g, '')
-    .trim();
+  return stripVerificationPunctuation(stripRgbTags(value).normalize('NFKC'));
+}
+
+function stripVerificationPunctuation(value: string) {
+  return value.replace(/[{}·・•‧∙･．.\s"'“”「」『』]/g, '');
 }
 
 function normalizeBoundaryText(value: string) {
@@ -307,8 +327,8 @@ export function extractDialogueMapFromMessage(message: string) {
     rawEntries.push(match[1] ?? '');
   }
   const bareMap = rawEntries.length === 0 ? extractBareDialogueMapAfterContent(messageWithoutInlineMarkers) : null;
-  const payload = rawEntries[rawEntries.length - 1] ?? bareMap?.payload ?? '';
-  const legacyEntries = sanitizeDialogueMapEntries(parseDialogueMapPayload(payload));
+  const legacyEntries =
+    bareMap?.entries ?? sanitizeDialogueMapEntries(parseDialogueMapPayload(rawEntries.at(-1) ?? ''));
   const legacyFound = rawEntries.length > 0 || bareMap !== null;
   const cleanedMessage =
     bareMap === null
@@ -344,48 +364,182 @@ function extractInlineDialogueMapFromMessage(message: string) {
   return { found, cleanedMessage, entries };
 }
 
+type InlineMarker = {
+  offset: number;
+  attributes: string;
+  suffix: string;
+  next: number;
+  insideRgb?: boolean;
+  entry?: DialogueMapEntry;
+};
+
+const inlineQuoteKind = new Uint8Array(65536);
+for (const [index, char] of [...'“「『”」』"'].entries()) inlineQuoteKind[char.charCodeAt(0)] = index + 1;
+
 function extractInlineDialogueMapFromContent(content: string) {
-  INLINE_DIALOGUE_TAG_PATTERN.lastIndex = 0;
-  const markers = Array.from(content.matchAll(INLINE_DIALOGUE_TAG_PATTERN));
-  const cleanedContent = stripInlineDialogueMarkers(content);
-  if (markers.length === 0) {
-    return { found: false, cleanedContent, entries: [] as DialogueMapEntry[] };
+  const markers: InlineMarker[] = [];
+  let removed = 0;
+  const cleanedContent = content.replace(
+    INLINE_DIALOGUE_TAG_PATTERN,
+    (tag, _number, attributes: string, index: number) => {
+      markers.push({ offset: index - removed, attributes, suffix: '', next: 0 });
+      removed += tag.length;
+      return '';
+    },
+  );
+  if (!markers.length) return { found: false, cleanedContent, entries: [] as DialogueMapEntry[] };
+
+  // 段界基于整段去色结果。标签处的锚还要保留当时前缀对未闭合 RGB 的处理。
+  const plain = projectInlineMarkerOffsets(cleanedContent, markers);
+  const entries = readInlineEntries(plain, markers);
+  return { found: true, cleanedContent, entries };
+}
+
+function projectInlineMarkerOffsets(cleanedContent: string, markers: InlineMarker[]) {
+  let markerIndex = 0;
+  let removed = 0;
+  const plain = cleanedContent.replace(/<\/?RGB\s*>/gi, (tag, start: number) => {
+    while (markerIndex < markers.length && markers[markerIndex].offset < start + tag.length) {
+      const marker = markers[markerIndex++];
+      const part = marker.offset - start;
+      if (part > 0) {
+        marker.insideRgb = true;
+        marker.suffix = part === 1 || (part === 2 && tag[1] === '/') ? tag.slice(0, part) : '';
+        marker.offset = start;
+      }
+      marker.offset -= removed;
+    }
+    removed += tag.length;
+    return '';
+  });
+  for (; markerIndex < markers.length; markerIndex++) markers[markerIndex].offset -= removed;
+  const partials = plain.matchAll(/<\/?R(?:GB?)?\s*/gi);
+  let partial = partials.next();
+  for (const marker of markers) {
+    while (!partial.done && partial.value.index + partial.value[0].length < marker.offset) partial = partials.next();
+    if (!marker.insideRgb && !partial.done) {
+      const minEnd = partial.value.index + (partial.value[0][1] === '/' ? 3 : 2);
+      if (marker.offset >= minEnd) marker.offset = partial.value.index;
+    }
   }
 
-  const paragraphs = splitNaturalParagraphs(stripRgbTags(cleanedContent));
-  const entries = markers.flatMap((marker, markerIndex) => {
-    const markerOffset = marker.index ?? 0;
-    const cleanedPrefix = stripRgbTags(stripInlineDialogueMarkers(content.slice(0, markerOffset)));
-    const prefixParagraphs = splitNaturalParagraphs(cleanedPrefix);
-    const paragraphNumber = prefixParagraphs.length;
-    const paragraph = paragraphs[paragraphNumber - 1];
-    const paragraphPrefix = prefixParagraphs[paragraphNumber - 1];
-    if (paragraphNumber <= 0 || paragraph === undefined || paragraphPrefix === undefined) {
-      return [];
-    }
+  return plain;
+}
 
-    const attributes = parseInlineDialogueAttributes(marker[2] ?? '');
-    const speaker = sanitizeSpeakerLabel(attributes.speaker);
-    const focus = sanitizeSpeakerLabel(attributes.focus) ?? speaker;
-    return [
-      {
-        i: markerIndex + 1,
-        p: paragraphNumber,
-        line_start: sanitizeBoundarySnippet(paragraph, 'start'),
-        line_end: sanitizeBoundarySnippet(paragraph, 'end'),
-        anchor: extractInlineDialogueAnchor(paragraphPrefix),
+function readInlineEntries(plain: string, markers: InlineMarker[]) {
+  const boundaries = splitNaturalParagraphs(plain.replace(/<\/?(?:R|RG|RGB)\s*$/i, '')).map(text => {
+    const normalized = text.replace(/\s+/g, ' ');
+    return { line_start: normalized.slice(0, 10).trimEnd(), line_end: normalized.slice(-10).trimStart() };
+  });
+  // 残缺 RGB 可让相邻标记的可见位置倒退。按偏移串起标记，保留其原始编号。
+  const heads = new Uint32Array(plain.length + 1);
+  for (let i = markers.length - 1; i >= 0; i--) {
+    const marker = markers[i];
+    marker.next = heads[marker.offset];
+    heads[marker.offset] = i + 1;
+  }
+  const counts = new Uint32Array(boundaries.length);
+  const compact = plain.replace(/\s+/g, ' ');
+  const offsets = new Uint32Array(plain.length + 1);
+  let compactOffset = 0;
+  let whitespace = false;
+  let lineFeed = false;
+  let newParagraph = true;
+  let p = 0;
+  let start = 0;
+  let end = 0;
+  let colon = -1;
+  let quoteStart = -1;
+  const opening = [-1, -1, -1, -1];
+  const spaces = /\s/g;
+  let nextSpace = spaces.exec(plain)?.index;
+
+  function snippet(from: number, to: number, suffix = '') {
+    // 空白已压成一个字符，只需多取首尾各一格就能确定前十二个单元。
+    const limit = offsets[from] + 14;
+    return (compact.slice(offsets[from], Math.min(offsets[to], limit)) + (offsets[to] <= limit ? suffix : ''))
+      .trim()
+      .slice(0, 12);
+  }
+
+  for (let i = 0; i <= plain.length; i++) {
+    offsets[i] = compactOffset;
+    for (let id = heads[i]; id; id = markers[id - 1].next) {
+      const marker = markers[id - 1];
+      const suffix = marker.suffix;
+      const startsParagraph = newParagraph && !!suffix;
+      const number = startsParagraph ? p + 1 : p;
+      const boundary = boundaries[number - 1];
+      if (!boundary) continue;
+      let anchor: string;
+      if (startsParagraph) anchor = suffix;
+      else if (!suffix && quoteStart >= 0) anchor = snippet(quoteStart + 1, end - 1);
+      else {
+        const stop = suffix ? i : end;
+        anchor =
+          colon >= 0
+            ? snippet(colon + 1, stop, suffix)
+            : sanitizeAnchor(plain.slice(Math.max(start, stop + suffix.length - 12), stop) + suffix);
+        if (!anchor) anchor = snippet(start, stop, suffix);
+      }
+      const attributes = parseInlineDialogueAttributes(marker.attributes);
+      const speaker = sanitizeSpeakerLabel(attributes.speaker);
+      const focus =
+        attributes.focus === attributes.speaker ? speaker : (sanitizeSpeakerLabel(attributes.focus) ?? speaker);
+      marker.entry = {
+        i: id,
+        p: number,
+        ...boundary,
+        anchor: anchor.trim() || boundary.line_start,
         speaker,
         focus,
-        kind: 'speech' as const,
-      },
-    ];
-  });
-
-  return {
-    found: true,
-    cleanedContent,
-    entries: sanitizeDialogueMapEntries(entries),
-  };
+        kind: 'speech',
+        ...moodField(attributes.mood),
+      };
+      counts[number - 1]++;
+    }
+    if (i === plain.length) break;
+    const code = plain.charCodeAt(i);
+    const space = nextSpace === i;
+    if (space) nextSpace = spaces.exec(plain)?.index;
+    if (!space || !whitespace) compactOffset++;
+    whitespace = space;
+    if (code === 10) {
+      if (lineFeed) newParagraph = true;
+      lineFeed = true;
+    } else if (code !== 32 && code !== 9) lineFeed = false;
+    if (space) continue;
+    if (newParagraph) {
+      p++;
+      start = i;
+      colon = -1;
+      opening.fill(-1);
+      newParagraph = false;
+    }
+    end = i + 1;
+    if (code === 0xff1a || code === 58) colon = i;
+    const kind = inlineQuoteKind[code];
+    quoteStart = -1;
+    if (kind > 0 && kind <= 3) {
+      if (opening[kind - 1] < 0) opening[kind - 1] = i;
+    } else if (kind >= 4) {
+      const open = opening[kind - 4];
+      if (open >= 0 && open + 1 < i) quoteStart = open;
+      opening[kind - 4] = kind === 7 ? i : -1;
+    }
+  }
+  // 写入每段的连续区间，段内仍按标记出现顺序排列。
+  let size = 0;
+  for (let i = 0; i < counts.length; i++) {
+    const count = counts[i];
+    counts[i] = size;
+    size += count;
+  }
+  const entries = new Array<DialogueMapEntry>(size);
+  for (const { entry } of markers) {
+    if (entry) entries[counts[entry.p! - 1]++] = entry;
+  }
+  return entries;
 }
 
 function splitNaturalParagraphs(content: string) {
@@ -396,28 +550,19 @@ function splitNaturalParagraphs(content: string) {
 }
 
 function parseInlineDialogueAttributes(source: string) {
-  const attributes: { speaker?: string; focus?: string } = {};
+  const standard = /^\s*speaker="([^"]*)"\s+focus="([^"]*)"(?:\s+mood="([^"]*)")?\s*$/.exec(source);
+  if (standard) return { speaker: standard[1], focus: standard[2], mood: standard[3] };
+  const attributes: { speaker?: string; focus?: string; mood?: string } = {};
   INLINE_DIALOGUE_ATTRIBUTE_PATTERN.lastIndex = 0;
-  for (const match of source.matchAll(INLINE_DIALOGUE_ATTRIBUTE_PATTERN)) {
-    const key = match[1]?.toLowerCase() as 'speaker' | 'focus' | undefined;
+  let match: RegExpExecArray | null;
+  while ((match = INLINE_DIALOGUE_ATTRIBUTE_PATTERN.exec(source)) !== null) {
+    const key = match[1]?.toLowerCase() as keyof typeof attributes;
     const value = match[2] ?? match[3] ?? match[4] ?? '';
     if (key !== undefined) {
       attributes[key] = value;
     }
   }
   return attributes;
-}
-
-function extractInlineDialogueAnchor(paragraphPrefix: string) {
-  const text = paragraphPrefix.trim();
-  const quotedTail = text.match(/(?:“([^”]+)”|"([^"]+)"|「([^」]+)」|『([^』]+)』)$/u);
-  if (quotedTail !== null) {
-    return sanitizeAnchor(quotedTail.slice(1).find(value => value !== undefined) ?? quotedTail[0]);
-  }
-
-  const colonIndex = Math.max(text.lastIndexOf('：'), text.lastIndexOf(':'));
-  const directSpeechTail = colonIndex >= 0 ? text.slice(colonIndex + 1) : text.slice(-12);
-  return sanitizeAnchor(directSpeechTail) || sanitizeAnchor(text);
 }
 
 function parseDialogueMapPayload(payload: string): unknown {
@@ -475,6 +620,7 @@ function sanitizeDialogueMapEntries(value: unknown): DialogueMapEntry[] {
       speaker,
       focus: focus ?? speaker,
       kind: sanitizeMapKind(entryRecord.kind),
+      ...moodField(entryRecord.mood),
     });
   }
 
@@ -511,6 +657,13 @@ function sanitizeParagraphNumber(value: unknown) {
   return Number.isInteger(numberValue) && numberValue > 0 ? numberValue : null;
 }
 
+// These tagged speakers would otherwise be truncated to a shorter known name or treated as clothing.
+export function isPortraitLabel(label: string) {
+  return /^(?:响木)?天音(?:校服|学生会制服|苍蓝星形态|苍蓝星|卫冕者)$|^(?:伊甸恋学生时代|蕾米莉亚双人图[前后]景|黑法老奈亚拉托提普|伊妮娅德瓦卢瓦|伊尼亚德瓦卢瓦|小夜月静夜魔装影姬)$/.test(
+    label.replace(/[·・（）()_\s]/g, ''),
+  );
+}
+
 function sanitizeSpeakerLabel(value: unknown) {
   if (value === null || value === undefined) {
     return null;
@@ -524,7 +677,7 @@ function sanitizeSpeakerLabel(value: unknown) {
     normalizedValue.length > 18 ||
     /[，,。！？!?；;、"'“”「」『』<>[\]{}]/.test(normalizedValue) ||
     NON_PERSON_LABEL_PATTERN.test(normalizedValue) ||
-    LOCATION_OR_OBJECT_LABEL_PATTERN.test(normalizedValue) ||
+    (LOCATION_OR_OBJECT_LABEL_PATTERN.test(normalizedValue) && !isPortraitLabel(normalizedValue)) ||
     UNSAFE_LABEL_FRAGMENT_PATTERN.test(normalizedValue)
   ) {
     return null;
@@ -580,12 +733,13 @@ function extractBareDialogueMapAfterContent(message: string) {
   }
 
   const payload = tail.slice(jsonStartInTail, jsonEndInTail + 1);
-  if (sanitizeDialogueMapEntries(parseDialogueMapPayload(payload)).length === 0) {
+  const entries = sanitizeDialogueMapEntries(parseDialogueMapPayload(payload));
+  if (!entries.length) {
     return null;
   }
 
   return {
-    payload,
+    entries,
     start: contentEnd + jsonStartInTail,
     end: contentEnd + jsonEndInTail + 1,
   };

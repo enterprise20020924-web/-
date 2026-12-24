@@ -213,27 +213,36 @@ export function calculateIncomingPlayerDamage(params: {
   totalDamage: number;
   talent: TalentData | null;
   talentContext: TalentSystem.TalentEffectContext | null;
+  incomingDamageMultiplier?: number;
 }): number {
   let finalDamage = params.totalDamage;
 
-  if (!params.talent || !params.talentContext || params.totalDamage <= 0) {
-    return finalDamage;
+  if (params.talent && params.talentContext && params.totalDamage > 0) {
+    const talentResult = TalentSystem.processTalentOnDamageReceived(
+      params.talent,
+      params.talentContext,
+      params.totalDamage,
+    );
+
+    if (talentResult.damageReduction) {
+      finalDamage = Math.max(0, finalDamage - talentResult.damageReduction);
+    }
+    if (talentResult.damageReductionPercent) {
+      finalDamage = Math.max(0, Math.floor(finalDamage * (1 - talentResult.damageReductionPercent / 100)));
+    }
+    if (talentResult.skipEffect) {
+      finalDamage = 0;
+    }
   }
 
-  const talentResult = TalentSystem.processTalentOnDamageReceived(
-    params.talent,
-    params.talentContext,
-    params.totalDamage,
-  );
-
-  if (talentResult.damageReduction) {
-    finalDamage = Math.max(0, finalDamage - talentResult.damageReduction);
-  }
-  if (talentResult.damageReductionPercent) {
-    finalDamage = Math.max(0, Math.floor(finalDamage * (1 - talentResult.damageReductionPercent / 100)));
-  }
-  if (talentResult.skipEffect) {
-    finalDamage = 0;
+  if (
+    typeof params.incomingDamageMultiplier === 'number' &&
+    Number.isFinite(params.incomingDamageMultiplier) &&
+    params.incomingDamageMultiplier >= 0 &&
+    params.incomingDamageMultiplier !== 1 &&
+    finalDamage > 0
+  ) {
+    finalDamage = Math.max(0, Math.floor(finalDamage * params.incomingDamageMultiplier));
   }
 
   return finalDamage;
@@ -468,6 +477,7 @@ export function resolveEnemySkillAttack(params: {
   createTalentContext: () => TalentSystem.TalentEffectContext;
   damageMultiplier?: number;
   attackDamageMultiplier?: number;
+  incomingDamageMultiplier?: number;
   guaranteedCritFromStatus?: boolean;
   attackerLevelOverride?: number;
   targetLevelOverride?: number;
@@ -597,7 +607,24 @@ export function resolveEnemySkillAttack(params: {
         totalDamage: result.totalDamage,
         talent: params.talent,
         talentContext: params.talent && result.totalDamage > 0 ? params.createTalentContext() : null,
+        incomingDamageMultiplier: params.incomingDamageMultiplier,
       });
+
+      if (
+        typeof params.incomingDamageMultiplier === 'number' &&
+        params.incomingDamageMultiplier > 0 &&
+        params.incomingDamageMultiplier < 1 &&
+        result.totalDamage > 0 &&
+        finalDamage < result.totalDamage
+      ) {
+        afterDialogueEvents.push(
+          createLogEvent(
+            `【魔装护幕】快感增长减半，实际承受 ${finalDamage} 点快感`,
+            'system',
+            'buff',
+          ),
+        );
+      }
 
       const pleasureChange = applyPleasureDamage(params.player, finalDamage);
       afterDialogueEvents.push(

@@ -1,0 +1,103 @@
+/* The active speaker owns the left inset. All persistent actions now fit beside the text. */
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'][data-shot='two'] {
+  --left-x: 26cqw;
+  --right-x: 74cqw;
+  --left-y: 12cqh;
+  --right-y: 11.2cqh;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'][data-shot='two']:not([data-tide='ebb']) {
+  --left-zoom: .978;
+  --right-zoom: .978;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'] .tide-dialogue.has-route {
+  --panel-height: max(112px, 22cqh);
+  --line-top: max(28px, 5.25cqh, calc(var(--panel-height) * .17));
+  --rail-space: max(7px, 1.25cqh);
+  --tide-rail: clamp(30px, 4.5cqh, 50px);
+  height: var(--panel-height);
+  min-height: 0;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'] .tide-dialogue.has-route .tide-line {
+  max-height: max(1lh, round(down, var(--panel-height) - var(--line-top) - var(--rail-space), 1lh));
+  margin-right: max(33.5%, 236px);
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'] .has-route:has(.speaker-print) {
+  --print-width: min(17.5cqw, calc(var(--panel-height) * 1.4), 32cqh);
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'] .has-route .speaker-print {
+  bottom: -.5%;
+  height: min(calc(100% + 1.8cqh), 27cqh);
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'] .tide-dialogue.has-route .tide-bottom {
+  left: auto;
+  right: max(1.2cqw, var(--bp-safe-right, 0px));
+  bottom: max(1.1cqh, var(--bp-safe-bottom, 0px));
+  width: max-content;
+  background: linear-gradient(98deg, transparent, #051439cb 18%, #061336e6 95%, transparent);
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'] .tide-pages {
+  font-size: clamp(12px, min(1.65cqh, 1.58cqw), 18px);
+  gap: .38em;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'] .tide-pages .tide-advance {
+  padding-inline: 1.05em 1.4em;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'][data-tide='ebb'] .tide-bottom::before {
+  inset: -.8cqh -1cqw -1.25cqh -2cqw;
+}
+@property --amami-swell {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+.bp-galgame-screen[data-camera='director'] .tide-dialogue {
+  animation: none;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'][data-cue='ebb'][data-tide='flood'] .bp-galgame-sprites .bp-actor-sprite {
+  transition-timing-function: cubic-bezier(.32,.22,.32,1), ease-out, ease;
+}
+.bp-galgame-screen[data-camera='director'] .tide-dialogue :is(.tide-ink, .tide-underlay, .tidal-rim, .tide-film:not(.is-crossing)) {
+  transform: translateY(var(--amami-swell, 0%));
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera='director'][data-clean] {
+  --water-level: 110%;
+  cursor: pointer;
+}
+.amami-stage:has([data-clean]) .sky-header,
+.bp-galgame-screen[data-clean] .tide-dialogue .tide-bottom {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.bp-galgame-screen[data-clean] .bp-galgame-sprites .bp-actor-sprite { cursor: pointer; }
+.bp-galgame-screen[data-camera='director'] .bp-galgame-scene-bg { cursor: pointer; }
+@media (prefers-reduced-motion: no-preference) {
+  .reading-curve { transition: d .53s var(--tide-ease); }
+}
+@container theatre (max-width: 930px) {
+  .ContentChatRenderer .bp-galgame-screen[data-camera='director'] .tide-pages .tide-advance { padding-inline: .82em 1em; }
+  .ContentChatRenderer .bp-galgame-screen[data-camera='director'] .tide-pages { gap: .16em; }
+}
+@container theatre (max-width: 675px) {
+  .ContentChatRenderer .bp-galgame-screen[data-camera='director'] .tide-dialogue.has-route {
+    --rail-space: 34px;
+    --panel-height: max(122px, 22cqh);
+    --tide-rail: 25px;
+  }
+  .ContentChatRenderer .bp-galgame-screen[data-camera='director'] .tide-dialogue.has-route .tide-line { margin-right: 4%; }
+  .ContentChatRenderer .bp-galgame-screen[data-camera='director'] .tide-dialogue.has-route .tide-bottom { bottom: 3px; }
+  .ContentChatRenderer .bp-galgame-screen[data-camera='director'] .has-route .speaker-print { height: min(100%, 32cqh); }
+}
+@container theatre (max-height: 465px) {
+  .ContentChatRenderer .bp-galgame-screen[data-camera='director'] .tide-dialogue.has-route {
+    --line-top: 26px;
+  }
+  .ContentChatRenderer .bp-galgame-screen[data-camera='director'][data-shot='two'] {
+    --left-y: 15cqh;
+    --right-y: 13cqh;
+  }
+  .ContentChatRenderer .bp-galgame-screen[data-camera='director'][data-shot='two'][data-tide='ebb'] {
+    --left-zoom: .745;
+    --right-zoom: .745;
+  }
+}

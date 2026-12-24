@@ -1,4 +1,14 @@
-import { backstreetWorldbookStore } from './backstreetWorldbook';
+import {
+  isMomoPromptMessageVisible as shouldIncludeMessageInPrompt,
+  isPromptVisibleUserImageMessage,
+  momoChatStore,
+} from '../momotalk/store/momoStorage';
+import { momoInvitationStore } from '../momotalk/store/invitationStore';
+import { getHostChatId, readHostChat } from '../../../../state/host-context';
+import {
+  buildActiveInvitationPromptInjection,
+  buildPrivateChatEventMemoryBlock,
+} from '../momotalk/services/invitationBridge';
 import { parseBackstreetReply, type ParsedBackstreetReply } from './backstreetParser';
 import { buildMainSceneSnapshot } from './mainSceneSnapshot';
 import { generateNovelAiImage } from './novelAiImageClient';
@@ -90,20 +100,6 @@ function isImageMessage(message: Partial<BackstreetMessage>): boolean {
   return message.kind === 'image' || Boolean(message.imageRef || message.imagePrompt || message.imageError);
 }
 
-function isPromptVisibleUserImageMessage(message: Partial<BackstreetMessage>): boolean {
-  return (
-    message.sender === 'user' &&
-    isImageMessage(message) &&
-    Boolean(safeString(message.imageRef)) &&
-    !message.imageHiddenFromPrompt
-  );
-}
-
-function shouldIncludeMessageInPrompt(message: Partial<BackstreetMessage>): boolean {
-  if (safeString(message.text)) return true;
-  if (message.sender === 'user' && message.imageHiddenFromPrompt) return false;
-  return isImageMessage(message);
-}
 
 function formatMessageTextForPrompt(
   message: Partial<BackstreetMessage>,
@@ -136,7 +132,7 @@ function formatThreadMessagesForPrompt(
   maxItems = 30,
   options: { inlineImageRefs?: Set<string> } = {},
 ): string {
-  const promptMessages = messages.filter(shouldIncludeMessageInPrompt).slice(-maxItems);
+  const promptMessages = messages.slice(-maxItems);
   return formatTimestampedLines(
     promptMessages,
     message => formatMessageTimestamp(message),
@@ -200,11 +196,15 @@ function clampInteger(value: unknown, min: number, max: number, fallback: number
   return Math.min(max, Math.max(min, Math.round(numericValue)));
 }
 
+let lastSettingsRaw: string | null = null;
+let lastSettings = DEFAULT_MAIN_INJECTION_SETTINGS;
+
 function readBackstreetMainInjectionSettings(): BackstreetMainInjectionSettings {
   try {
-    const raw = window.localStorage?.getItem(PHONE_PREFS_STORAGE_KEY);
+    const raw = window.localStorage?.getItem(PHONE_PREFS_STORAGE_KEY) ?? null;
+    if (raw === lastSettingsRaw) return lastSettings;
     const parsed = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
-    return {
+    lastSettings = {
       presentPrivateLimit: clampInteger(
         parsed.backstreetPresentPrivateMessageCount,
         0,
@@ -224,6 +224,8 @@ function readBackstreetMainInjectionSettings(): BackstreetMainInjectionSettings 
         DEFAULT_MAIN_INJECTION_SETTINGS.globalRecentLimit,
       ),
     };
+    lastSettingsRaw = raw;
+    return lastSettings;
   } catch {
     return { ...DEFAULT_MAIN_INJECTION_SETTINGS };
   }
@@ -262,8 +264,38 @@ function getDisplayName(thread: BackstreetThreadData): string {
   return thread.kind === 'group' ? safeString(thread.groupName) || '群聊' : safeString(thread.contact);
 }
 
+const visibleMessages = new WeakMap<BackstreetMessage[], BackstreetMessage[]>();
 function getRoleplayMessages(thread: BackstreetThreadData): BackstreetMessage[] {
-  return thread.messages.filter(shouldIncludeMessageInPrompt);
+  let visible = visibleMessages.get(thread.messages);
+  if (!visible) {
+    visible = thread.messages.filter(shouldIncludeMessageInPrompt);
+    visibleMessages.set(thread.messages, visible);
+  }
+  return visible;
+}
+
+const recentByThread = new WeakMap<BackstreetThreadData, BackstreetMessageContext[]>();
+function recentMessages(thread: BackstreetThreadData): BackstreetMessageContext[] {
+  let recent = recentByThread.get(thread);
+  if (!recent) {
+    recent = getRoleplayMessages(thread).slice().sort((a, b) => getMessageSortTime(b) - getMessageSortTime(a))
+      .slice(0, 50).map(message => ({ thread, message }));
+    recentByThread.set(thread, recent);
+  }
+  return recent;
+}
+
+function prepareMemory(data: ReturnType<typeof momoChatStore.exportSnapshot>) {
+  const threads = momoChatStore.listRawThreadsSync();
+  let recent: BackstreetMessageContext[] | undefined;
+  return {
+    data,
+    sortedThreads: [...threads].sort((a, b) => b.updatedAt - a.updatedAt),
+    get recent() {
+      return recent ??= threads.flatMap(recentMessages)
+        .sort((a, b) => getMessageSortTime(b.message) - getMessageSortTime(a.message)).slice(0, 50);
+    },
+  };
 }
 
 function getMessageSortTime(message: BackstreetMessage): number {
@@ -297,12 +329,12 @@ function formatThreadBlock(thread: BackstreetThreadData, messages: BackstreetMes
 }
 
 function buildFixedMainInjection(
-  threads: BackstreetThreadData[],
+  memory: ReturnType<typeof prepareMemory>,
   presentNames: string[],
   settings: BackstreetMainInjectionSettings,
 ): string {
   const sections: string[] = [];
-  const sortedThreads = [...threads].sort((left, right) => Number(right.updatedAt || 0) - Number(left.updatedAt || 0));
+  const { sortedThreads } = memory;
 
   if (settings.presentPrivateLimit > 0 && presentNames.length > 0) {
     const privateBlocks = sortedThreads
@@ -337,13 +369,7 @@ function buildFixedMainInjection(
   }
 
   if (settings.globalRecentLimit > 0) {
-    const globalMessages = threads
-      .flatMap(thread =>
-        getRoleplayMessages(thread).map(message => ({ thread, message }) satisfies BackstreetMessageContext),
-      )
-      .sort((left, right) => getMessageSortTime(right.message) - getMessageSortTime(left.message))
-      .slice(0, settings.globalRecentLimit)
-      .reverse();
+    const globalMessages = memory.recent.slice(0, settings.globalRecentLimit).reverse();
     if (globalMessages.length > 0) {
       sections.push(
         `【全局最近 ${settings.globalRecentLimit} 条后街记录｜不要求相关角色在场】\n${formatTimestampedLines(
@@ -772,40 +798,49 @@ function logNovelAiIllustrationState(thread: BackstreetThreadData, state: NovelA
 }
 
 export class BackstreetService {
-  private async enforceUserImagePromptLimit(
-    contact: string,
-    thread: BackstreetThreadData,
-  ): Promise<BackstreetThreadData> {
-    const visibleImages = getPromptVisibleUserImageMessages(thread.messages);
-    const generationSettings = loadBackstreetGenerationSettings();
-    const overflowCount = visibleImages.length - generationSettings.maxUserImagesInPrompt;
-    if (overflowCount <= 0) return thread;
+  private memory?: ReturnType<typeof prepareMemory>;
+  private memoryBlock?: { memory: ReturnType<typeof prepareMemory>; present: string[]; settings: BackstreetMainInjectionSettings; text: string };
+  private presence?: { chat: string; floor: unknown; swipe: unknown; names: Promise<string[]> };
+  private readonly nobody: string[] = [];
 
-    let nextThread = thread;
-    for (const message of visibleImages.slice(0, overflowCount)) {
-      nextThread = await backstreetWorldbookStore.replaceMessage(contact, message.id, {
-        ...message,
-        imageHiddenFromPrompt: true,
-      });
-    }
-    return nextThread;
+  invalidateMainScene(): void {
+    this.presence = undefined;
   }
 
+  private presentNames(chat: string): Promise<string[]> {
+    const floor = readHostChat()?.at(-1);
+    const swipe = floor?.swipe_id;
+    if (!this.presence || this.presence.chat !== chat || this.presence.floor !== floor || this.presence.swipe !== swipe) {
+      const names = getLatestStatData().catch(() => null).then(stat => {
+        if (!stat && this.presence?.names === names) this.presence = undefined;
+        return getPresentNames(stat);
+      });
+      this.presence = { chat, floor, swipe, names };
+    }
+    return this.presence.names;
+  }
+
+
   async ensureReady(): Promise<void> {
-    await backstreetWorldbookStore.ensureReady();
+    await momoChatStore.ensureReady();
+  }
+
+  listContactsSync(characterData: any): BackstreetContact[] {
+    return momoChatStore.listContactsSync(characterData);
   }
 
   async listContacts(characterData: any): Promise<BackstreetContact[]> {
-    return backstreetWorldbookStore.listContacts(characterData);
+    return momoChatStore.listContacts(characterData);
   }
 
   async createGroup(name: string, members: string[]): Promise<BackstreetContact> {
-    await backstreetWorldbookStore.ensureReady();
-    return backstreetWorldbookStore.createGroup(name, members);
+    await momoChatStore.ensureReady();
+    return momoChatStore.createGroup(name, members);
   }
 
   async addGroupMembers(contact: string, members: string[], characterData: any): Promise<BackstreetMessage[]> {
-    const thread = await backstreetWorldbookStore.addGroupMembers(
+    await momoChatStore.ensureReady();
+    const thread = momoChatStore.addGroupMembers(
       contact,
       members,
       getCurrentDate(characterData),
@@ -815,7 +850,8 @@ export class BackstreetService {
   }
 
   async removeGroupMember(contact: string, member: string, characterData: any): Promise<BackstreetMessage[]> {
-    const thread = await backstreetWorldbookStore.removeGroupMember(
+    await momoChatStore.ensureReady();
+    const thread = momoChatStore.removeGroupMember(
       contact,
       member,
       getCurrentDate(characterData),
@@ -825,7 +861,8 @@ export class BackstreetService {
   }
 
   async dissolveGroup(contact: string, characterData: any): Promise<BackstreetMessage[]> {
-    const thread = await backstreetWorldbookStore.dissolveGroup(
+    await momoChatStore.ensureReady();
+    const thread = momoChatStore.dissolveGroup(
       contact,
       getCurrentDate(characterData),
       getCurrentTime(characterData),
@@ -833,8 +870,12 @@ export class BackstreetService {
     return thread.messages;
   }
 
+  getMessagesSync(contact: string): BackstreetMessage[] {
+    return momoChatStore.getThreadSync(contact).messages;
+  }
+
   async getMessages(contact: string): Promise<BackstreetMessage[]> {
-    const thread = await backstreetWorldbookStore.getThread(contact);
+    const thread = await momoChatStore.getThread(contact);
     return thread.messages;
   }
 
@@ -844,7 +885,7 @@ export class BackstreetService {
     characterData: any,
     options: AppendUserMessageOptions = {},
   ): Promise<BackstreetMessage> {
-    const thread = await backstreetWorldbookStore.getThread(contact);
+    const thread = await momoChatStore.getThread(contact);
     if (thread.kind === 'group' && thread.dissolved) throw new Error('群聊已解散，不能继续发送消息');
     const currentDate = getCurrentDate(characterData);
     const currentTime = getCurrentTime(characterData);
@@ -879,53 +920,63 @@ export class BackstreetService {
             },
           ];
 
-    const nextThread = await backstreetWorldbookStore.appendMessages(contact, userMessages);
-    await this.enforceUserImagePromptLimit(contact, nextThread);
+    momoChatStore.appendMessagesSync(contact, userMessages, loadBackstreetGenerationSettings().maxUserImagesInPrompt);
     return userMessages[0];
   }
 
   async generateContactReply(contact: string, characterData: any): Promise<BackstreetMessage[]> {
-    let thread = await backstreetWorldbookStore.getThread(contact);
-    if (thread.kind === 'group' && thread.dissolved) throw new Error('群聊已解散，不能继续生成回复');
-    thread = await this.enforceUserImagePromptLimit(contact, thread);
+    const current = await momoChatStore.getThread(contact);
+    if (current.kind === 'group' && current.dissolved) throw new Error('群聊已解散，不能继续生成回复');
+    const thread = momoChatStore.limitPromptImages(contact, loadBackstreetGenerationSettings().maxUserImagesInPrompt);
     const replies =
       thread.kind === 'group'
         ? await this.generateGroupReply(thread, characterData)
         : await this.generateReply(contact, thread.messages, characterData);
     const persistentReplies = replies.filter(reply => reply.sender === 'contact' || reply.sender === 'system');
     if (persistentReplies.length > 0) {
-      await backstreetWorldbookStore.appendMessages(contact, persistentReplies);
+      momoChatStore.appendMessagesSync(contact, persistentReplies);
     }
     return replies;
   }
 
+  async editMessageText(contact: string, messageId: string, nextText: string): Promise<BackstreetMessage[]> {
+    await momoChatStore.ensureReady();
+    return momoChatStore.editMessageText(contact, messageId, nextText).messages;
+  }
+
   async setUserImagePromptHidden(contact: string, messageId: string, hidden: boolean): Promise<BackstreetMessage[]> {
-    const thread = await backstreetWorldbookStore.getThread(contact);
+    const thread = await momoChatStore.getThread(contact);
     const message = thread.messages.find(item => item.id === messageId);
     if (!message || message.sender !== 'user' || !isImageMessage(message) || !safeString(message.imageRef)) {
       throw new Error('未找到可设置的用户图片消息');
     }
 
-    let nextThread = await backstreetWorldbookStore.replaceMessage(contact, messageId, {
-      ...message,
-      imageHiddenFromPrompt: hidden || undefined,
-    });
-    if (!hidden) nextThread = await this.enforceUserImagePromptLimit(contact, nextThread);
-    return nextThread.messages;
+    const limit = hidden ? undefined : loadBackstreetGenerationSettings().maxUserImagesInPrompt;
+    return momoChatStore.replaceMessage(contact, messageId, { ...message, imageHiddenFromPrompt: hidden || undefined }, limit).messages;
   }
 
   async deleteMessage(contact: string, messageId: string): Promise<BackstreetMessage[]> {
-    const thread = await backstreetWorldbookStore.deleteMessage(contact, messageId);
+    await momoChatStore.ensureReady();
+    const thread = momoChatStore.deleteMessage(contact, messageId);
     return thread.messages;
   }
 
   async deleteMessagesAfter(contact: string, messageId: string): Promise<BackstreetMessage[]> {
-    const thread = await backstreetWorldbookStore.deleteMessagesAfter(contact, messageId);
+    await momoChatStore.ensureReady();
+    const thread = momoChatStore.deleteMessagesAfter(contact, messageId);
     return thread.messages;
   }
 
+  exportSnapshotJson(): string {
+    return momoChatStore.exportSnapshotJson();
+  }
+
+  importSnapshotJson(rawJson: string): { threadCount: number; messageCount: number } {
+    return momoChatStore.importSnapshotJson(rawJson);
+  }
+
   async rerollImageMessage(contact: string, messageId: string): Promise<BackstreetMessage[]> {
-    const thread = await backstreetWorldbookStore.getThread(contact);
+    const thread = await momoChatStore.getThread(contact);
     const message = thread.messages.find(item => item.id === messageId);
     if (!message || !isImageMessage(message)) throw new Error('未找到可重 roll 的图片消息');
     if (message.imageSource !== 'novelai' || !safeString(message.imagePrompt)) {
@@ -948,7 +999,7 @@ export class BackstreetService {
       createdAt: Date.now(),
     };
 
-    const nextThread = await backstreetWorldbookStore.replaceMessage(contact, messageId, nextMessage);
+    const nextThread = momoChatStore.replaceMessage(contact, messageId, nextMessage);
     if (previousRef && previousRef !== image.ref) {
       void deleteIndexedImage(previousRef).catch(() => undefined);
     }
@@ -966,16 +1017,34 @@ export class BackstreetService {
     return { userMessage, replies };
   }
 
-  async buildMainChatInjection(_promptMessages: unknown[]): Promise<string> {
+  async buildMainChatInjection(_promptMessages: unknown[] = []): Promise<string> {
+    const chat = getHostChatId();
     const settings = readBackstreetMainInjectionSettings();
-    if (settings.presentPrivateLimit <= 0 && settings.presentGroupLimit <= 0 && settings.globalRecentLimit <= 0) {
-      return '';
+    if (!settings.presentPrivateLimit && !settings.presentGroupLimit && !settings.globalRecentLimit) {
+      return buildActiveInvitationPromptInjection();
     }
+    await momoChatStore.ensureReady();
+    if (chat !== getHostChatId()) return '';
+    const snap = momoInvitationStore.readActiveSnapshot();
+    const counts = momoChatStore.getPromptThreadCounts();
+    const needsPresent = (counts.private > 0 && settings.presentPrivateLimit > 0) || (counts.group > 0 && settings.presentGroupLimit > 0);
+    const globalRecent = counts.private + counts.group > 0 && settings.globalRecentLimit > 0;
+    if (!needsPresent && !globalRecent) return snap.active ? buildActiveInvitationPromptInjection(snap) : '';
 
-    const statData = await getLatestStatData().catch(() => null);
-    const presentNames = getPresentNames(statData);
-    const threads = await backstreetWorldbookStore.listRawThreads({ force: true });
-    return buildFixedMainInjection(threads, presentNames, settings);
+    const present = needsPresent ? await this.presentNames(chat) : this.nobody;
+    if (chat !== getHostChatId()) return '';
+    const data = momoChatStore.exportSnapshot();
+    let text = '';
+    if (globalRecent || present.length) {
+      if (this.memory?.data !== data) this.memory = prepareMemory(data);
+      if (this.memoryBlock?.memory !== this.memory || this.memoryBlock.settings !== settings || this.memoryBlock.present !== present) {
+        text = buildFixedMainInjection(this.memory, present, settings);
+        this.memoryBlock = { memory: this.memory, present, settings, text };
+      } else text = this.memoryBlock.text;
+    }
+    if (!snap.active) return text;
+    const invitation = await buildActiveInvitationPromptInjection(snap);
+    return [invitation, text].filter(Boolean).join('\n\n');
   }
 
   private normalizeGroupSpeaker(speaker: string, members: string[]): string {
@@ -1071,13 +1140,13 @@ export class BackstreetService {
     });
 
     const [archiveHits, loreContexts, rawThreads] = await Promise.all([
-      backstreetWorldbookStore.searchArchiveMemory(query),
+      Promise.resolve(momoChatStore.searchArchiveMemorySync(query)),
       Promise.all(
         members
           .slice(0, generationSettings.groupLoreMemberCount)
           .map(member => phoneLoreContextBuilder.build({ contact: member, characterData }).catch(() => '')),
       ),
-      backstreetWorldbookStore.listRawThreads({ force: true }),
+      momoChatStore.listRawThreads(),
     ]);
     const whitelistLoreContext = uniqueStrings(loreContexts.filter(Boolean)).join('\n\n');
     const groupMemberPrivateHistory = buildGroupMemberPrivateHistory(
@@ -1178,10 +1247,11 @@ ${latestUserMessage}
       limit: generationSettings.privateArchiveMemoryCount,
     });
 
-    const [archiveHits, whitelistLoreContext, rawThreads] = await Promise.all([
-      backstreetWorldbookStore.searchArchiveMemory(query),
+    const [archiveHits, whitelistLoreContext, rawThreads, eventMemoryBlock] = await Promise.all([
+      Promise.resolve(momoChatStore.searchArchiveMemorySync(query)),
       phoneLoreContextBuilder.build({ contact: contactName, characterData }),
-      backstreetWorldbookStore.listRawThreads({ force: true }),
+      momoChatStore.listRawThreads(),
+      buildPrivateChatEventMemoryBlock(contactName).catch(() => ''),
     ]);
     const relatedGroupHistory = buildPrivateContactGroupHistory(
       rawThreads,
@@ -1229,16 +1299,15 @@ ${latestUserMessage}
       playerName: PLAYER_NAME_MACRO,
     });
 
-    const phoneContext = `${whitelistLoreContext}
-
-${mainSceneSnapshot}
-
-【后街当前会话】
-${historyText || '暂无'}
-
-${relatedGroupHistory || '【私聊对象相关群聊记录】暂无'}
-
-${formatMemoryHits(archiveHits, '筛选的过往后街聊天记录') || '【筛选的过往后街聊天记录】暂无'}`;
+    const phoneContextSections = [
+      whitelistLoreContext,
+      mainSceneSnapshot,
+      ...(eventMemoryBlock ? [eventMemoryBlock] : []),
+      `【后街当前会话】\n${historyText || '暂无'}`,
+      relatedGroupHistory || '【私聊对象相关群聊记录】暂无',
+      formatMemoryHits(archiveHits, '筛选的过往后街聊天记录') || '【筛选的过往后街聊天记录】暂无',
+    ];
+    const phoneContext = phoneContextSections.join('\n\n');
 
     const userPrompt = `当前时间：${getCurrentTime(characterData)}
 当前位置：${safeString(characterData?.位置系统?.地点名称) || '未知'} ${safeString(characterData?.位置系统?.坐标)}

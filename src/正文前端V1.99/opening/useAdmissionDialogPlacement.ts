@@ -8,8 +8,8 @@ export function useAdmissionDialogPlacement(active: Ref<boolean>, enabled: () =>
     dispose();
     if (!visible || !enabled()) return;
     await nextTick();
-    const overlay = document.querySelector<HTMLElement>('[data-archive-dialog]');
-    const card = overlay?.querySelector<HTMLElement>('.opening-modal-card');
+    const overlay = document.querySelector<HTMLElement>('[data-admission-dialog]');
+    const card = overlay?.querySelector<HTMLElement>('.am-dialog__card');
     if (!overlay || !card) return;
     const hosts: Window[] = [window];
     for (let child = window; child.parent !== child && child.frameElement; child = child.parent) {
@@ -48,7 +48,7 @@ export function useAdmissionDialogPlacement(active: Ref<boolean>, enabled: () =>
       const visibleTop = (top - origin) / scale;
       const visibleHeight = (bottom - top) / scale;
       const center = visibleTop + Math.max(visibleHeight / 2, card.offsetHeight / 2 + 16);
-      overlay.style.setProperty('--archive-modal-shift', `${Math.round(center - window.innerHeight / 2)}px`);
+      overlay.style.setProperty('--am-dialog-shift', `${Math.round(center - window.innerHeight / 2)}px`);
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);
@@ -67,7 +67,7 @@ export function useAdmissionDialogPlacement(active: Ref<boolean>, enabled: () =>
         host.removeEventListener('scroll', schedule, true);
         host.removeEventListener('resize', schedule);
       }
-      overlay.style.removeProperty('--archive-modal-shift');
+      overlay.style.removeProperty('--am-dialog-shift');
     };
   });
   onBeforeUnmount(() => dispose());

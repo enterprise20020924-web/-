@@ -49,11 +49,16 @@ export async function selectCombatCG(params: {
     };
   }
 
-  const [{ selectCGEvent }, { getCGImageKey, unlockCharacterCGKey }] = await Promise.all([
+  const [{ getCGConfigByCharacter, selectCGEvent }, { getCGSlotKey, unlockCharacterCGKey }] = await Promise.all([
     import(/* webpackChunkName: "battle-cg" */ './data/cgConfig'),
     import(/* webpackChunkName: "battle-cg" */ '../shared/cgUnlockStore'),
   ]);
-  const cgResult = selectCGEvent(params.enemyName, params.playerGender, params.phase === 'victory');
+  const pool = getCGConfigByCharacter(params.enemyName)?.[params.playerGender === '男' ? 'male' : 'female'][
+    params.phase === 'victory' ? 'victory' : 'defeat'
+  ];
+  const cgResult = pool?.length
+    ? selectCGEvent(params.enemyName, params.playerGender, params.phase === 'victory')
+    : null;
   if (!cgResult) {
     return {
       imageUrl: null,
@@ -64,13 +69,13 @@ export async function selectCombatCG(params: {
     };
   }
 
-  const cgKey = getCGImageKey(cgResult.event.id, cgResult.imageIndex);
+  const cgKey = getCGSlotKey(cgResult.genderKey, cgResult.resultKey, cgResult.event.id, cgResult.imageIndex);
   return {
     imageUrl: cgResult.imageUrl,
     description: cgResult.description,
     eventName: cgResult.event.name,
     cgKey,
-    unlockedNewCG: await unlockCharacterCGKey(params.enemyName, cgKey),
+    unlockedNewCG: await unlockCharacterCGKey(cgResult.characterName, cgKey),
   };
 }
 

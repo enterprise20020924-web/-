@@ -1,3 +1,4 @@
+import { EDEN } from './encounterRules';
 import * as BossSystem from './bossSystem';
 import type { BossDialogue, BossState } from './bossSystem';
 import type { CombatLogEntry, TurnState } from './types';
@@ -547,12 +548,13 @@ export function createEdenTurnStartResult(params: {
 
   const actions: EnemyTurnStartAction[] = [];
   const countdownResult = BossSystem.processEdenTurnStart(params.boundTurns);
-  const isUrgent = countdownResult.countdownValue <= 3;
+  const shown = countdownResult.triggerSkill16 ? 0 : countdownResult.countdownValue;
+  const isUrgent = shown <= EDEN.bindCost + EDEN.turnCost;
   actions.push({
     kind: 'log',
     message: params.isEnemyBound
-      ? `【懒惰·倒计时】剩余 ${countdownResult.countdownValue} 回合（被束缚额外-2）`
-      : `【懒惰·倒计时】剩余 ${countdownResult.countdownValue} 回合`,
+      ? `【懒惰·倒计时】剩余 ${shown} 回合（被束缚额外-${EDEN.bindCost}）`
+      : `【懒惰·倒计时】剩余 ${shown} 回合`,
     source: 'system',
     type: params.isEnemyBound ? (isUrgent ? 'critical' : 'info') : isUrgent ? 'danger' : 'critical',
   });
@@ -561,7 +563,7 @@ export function createEdenTurnStartResult(params: {
     const awakeningBuff = params.enemyStatuses['苏醒激怒'];
     if (awakeningBuff?.加成 && typeof awakeningBuff.加成.基础忍耐力成算 === 'number') {
       const oldValue = awakeningBuff.加成.基础忍耐力成算;
-      const newValue = oldValue - 15;
+      const newValue = oldValue - EDEN.defenseDecay;
       actions.push(
         {
           kind: 'setEnemyStatus',
@@ -601,7 +603,7 @@ export function createEdenTurnStartResult(params: {
       },
       {
         kind: 'setDialogueSkippable',
-        skippable: false,
+        skippable: true,
       },
       {
         kind: 'queueBossDialogues',

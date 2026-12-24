@@ -1,7 +1,9 @@
+import { HEISAKI, EDEN } from './encounterRules';
 import * as BossSystem from './bossSystem';
 import type { BossDialogue, BossState } from './bossSystem';
-import type { CombatResult } from './combatCalculator';
-import type { CombatLogEntry, Skill } from './types';
+import { forecastAttack, type AttackModifiers, type CombatResult } from './combatCalculator';
+import type { CombatLogEntry, Skill, Character } from './types';
+import { MAGIC_GIRL_SLASH_SKILL_ID, calculateMoonshadowBonusTrueDamage } from './magicGirlUltimate';
 import type { TalentData } from '../性斗学园脚本/data/talentDatabase';
 import * as TalentSystem from './talentSystem';
 import type { TimedStatusEffect } from '../shared/statusEngine';
@@ -85,32 +87,111 @@ function getCritDamageBoostFromTalent(talent: TalentData): number {
   return 0;
 }
 
-export function createPlayerAttackPreparation(params: {
+interface AttackSource {
   skill: Skill;
   talent: TalentData | null;
-  talentContext: TalentSystem.TalentEffectContext;
   talentState: TalentSystem.TalentState;
   currentTurn: number;
   bossState: BossState;
-}): PlayerAttackPreparation {
+}
+function includesBind(skill: Skill) {
+  return !!skill.data?.buffs.some(effect => effect.type === 'bind');
+}
+export function nextAttackTalent(source: AttackSource) {
+  return TalentSystem.planTalentAttack(source.talent, source.talentState, includesBind(source.skill)).result;
+}
+
+function attackModifiers(source: AttackSource, active: TalentSystem.TalentEffectResult): PlayerAttackOptions {
+  const { talent, talentState: state, currentTurn, bossState } = source;
+  const sin = TalentSystem.getSinTalentType(talent);
+  const sinEffects =
+    sin === 'sloth'
+      ? TalentSystem.getSlothAttackModifiers(state, currentTurn)
+      : sin === 'wrath'
+        ? TalentSystem.getWrathModifiers(state)
+        : undefined;
+  const confident = sin === 'pride' && state.prideAbsoluteConfidence;
+  const extraCrit = sin === 'greed' && state.greedStacks >= 3 ? 150 : talent ? getCritDamageBoostFromTalent(talent) : 0;
+  return {
+    guaranteedHit: Boolean(active.guaranteedHit || sinEffects?.guaranteedHit || confident),
+    guaranteedCrit: !!sinEffects?.guaranteedCrit,
+    damageMultiplier: active.damageMultiplier,
+    critDamageBoost: extraCrit + (bossState.isBossFight && bossState.bossId === 'eden' ? EDEN.criticalDamageBonus : 0),
+    extraHitCount: confident ? 2 : (sinEffects?.extraHitCount ?? 0),
+  };
+}
+export interface AttackConditions {
+  damageMultiplier: number;
+  sensitiveMultiplier: number;
+  focused: boolean;
+  lockedHitRate?: number;
+  attackerLevelOverride?: number;
+  targetLevelOverride?: number;
+}
+export function resolveAttackConditions(options: PlayerAttackOptions, conditions: AttackConditions): AttackModifiers {
+  const { sensitiveMultiplier, damageMultiplier, focused, ...target } = conditions;
+  const multiplier = (options.damageMultiplier ?? 1) * damageMultiplier * sensitiveMultiplier;
+  return { ...options, ...target, guaranteedCrit: !!options.guaranteedCrit || focused, damageMultiplier: multiplier };
+}
+type PassiveContext = Parameters<typeof TalentSystem.getTalentPassiveModifiers>[1];
+export function passiveContext(player: Character, enemy: Character, cost = 0): PassiveContext {
+  return {
+    playerPleasure: player.stats.currentPleasure,
+    playerMaxPleasure: player.stats.maxPleasure,
+    playerStamina: Math.max(0, player.stats.currentEndurance - cost),
+    playerMaxStamina: player.stats.maxEndurance,
+    enemyPleasure: enemy.stats.currentPleasure,
+    enemyMaxPleasure: enemy.stats.maxPleasure,
+  };
+}
+function passiveDamage(value: number, passive: ReturnType<typeof TalentSystem.getTalentPassiveModifiers>) {
+  const boostPercent = passive.damageBoostPercent + passive.powerCoeffBoost;
+  return { boostPercent, boostedDamage: Math.max(value, Math.floor(value * (1 + boostPercent / 100))) };
+}
+export function forecastPlayerAttack(
+  source: AttackSource,
+  player: Character,
+  enemy: Character,
+  cost: number,
+  conditions: AttackConditions,
+) {
+  if (!source.skill.data) return;
+  const talent = nextAttackTalent(source);
+  const mods = resolveAttackConditions(attackModifiers(source, talent), conditions);
+  const hits = forecastAttack(player, enemy, source.skill.data, mods);
+  const passive = TalentSystem.getTalentPassiveModifiers(source.talent, passiveContext(player, enemy, cost));
+  const bonus =
+    source.skill.id === MAGIC_GIRL_SLASH_SKILL_ID
+      ? calculateMoonshadowBonusTrueDamage(player.stats.currentEndurance)
+      : 0;
+  const amount = (value: number) =>
+    hits.count && hits.fullDodgeChance < 100 ? passiveDamage(value + bonus, passive).boostedDamage : 0;
+  return {
+    ...hits,
+    normal: amount(hits.normal),
+    high: amount(hits.high),
+    low: hits.fullDodgeChance > 0 ? 0 : amount(hits.low),
+    bind: !!talent.addBind,
+  };
+}
+
+export function createPlayerAttackPreparation(
+  params: AttackSource & { talentContext: TalentSystem.TalentEffectContext },
+): PlayerAttackPreparation {
   const actions: PlayerAttackAction[] = [];
-  let talentAttackResult: TalentSystem.TalentEffectResult = {};
-  let critDamageBoost = 0;
-  let extraHitCount = 0;
-  let guaranteedCrit = false;
-  let guaranteedHit = false;
+  const talentAttackResult = TalentSystem.processTalentOnAttack(
+    params.talent,
+    params.talentContext,
+    includesBind(params.skill),
+  );
+  const attackOptions = attackModifiers(params, talentAttackResult);
 
   if (params.talent) {
-    const hasBindEffect = params.skill.data?.buffs?.some((effect: any) => effect.type === 'bind') || false;
-    talentAttackResult = TalentSystem.processTalentOnAttack(params.talent, params.talentContext, hasBindEffect);
-    critDamageBoost = getCritDamageBoostFromTalent(params.talent);
-
     const sinType = TalentSystem.getSinTalentType(params.talent);
     switch (sinType) {
       case 'wrath': {
-        const wrathMods = TalentSystem.getWrathModifiers(params.talentState);
-        if (wrathMods.extraHitCount) {
-          extraHitCount = wrathMods.extraHitCount;
+        const { extraHitCount } = attackOptions;
+        if (extraHitCount) {
           actions.push({
             kind: 'log',
             message: `【七宗罪·暴怒】连击+${extraHitCount}`,
@@ -121,13 +202,6 @@ export function createPlayerAttackPreparation(params: {
         break;
       }
       case 'sloth': {
-        const slothMods = TalentSystem.getSlothAttackModifiers(params.talentState, params.currentTurn);
-        guaranteedCrit = Boolean(slothMods.guaranteedCrit);
-        guaranteedHit = Boolean(slothMods.guaranteedHit);
-        if (slothMods.extraHitCount) {
-          extraHitCount = slothMods.extraHitCount;
-        }
-
         if (params.talentState.slothStacks > 0) {
           const stacks = params.talentState.slothStacks;
           actions.push(
@@ -168,8 +242,6 @@ export function createPlayerAttackPreparation(params: {
       }
       case 'pride': {
         if (params.talentState.prideAbsoluteConfidence) {
-          guaranteedHit = true;
-          extraHitCount = 2;
           actions.push({
             kind: 'log',
             message: '【七宗罪·傲慢】绝对自信！必定命中，连击+2',
@@ -183,7 +255,6 @@ export function createPlayerAttackPreparation(params: {
       }
       case 'greed': {
         if (params.talentState.greedStacks >= 3) {
-          critDamageBoost = 150;
           actions.push({
             kind: 'log',
             message: '【七宗罪·贪婪】贪婪层数≥3，暴击伤害提升至300%！',
@@ -197,10 +268,9 @@ export function createPlayerAttackPreparation(params: {
   }
 
   if (params.bossState.isBossFight && params.bossState.bossId === 'eden') {
-    critDamageBoost += 150;
     actions.push({
       kind: 'log',
-      message: '【懒惰·脆弱】对伊甸芙宁的暴击伤害固定为300%！',
+      message: `【懒惰·脆弱】对伊甸芙宁的暴击伤害为${150 + (attackOptions.critDamageBoost ?? 0)}%！`,
       source: 'system',
       type: 'critical',
     });
@@ -208,13 +278,7 @@ export function createPlayerAttackPreparation(params: {
 
   return {
     talentAttackResult,
-    attackOptions: {
-      guaranteedHit: talentAttackResult.guaranteedHit || guaranteedHit,
-      guaranteedCrit,
-      damageMultiplier: talentAttackResult.damageMultiplier,
-      critDamageBoost,
-      extraHitCount,
-    },
+    attackOptions,
     actions,
   };
 }
@@ -222,14 +286,7 @@ export function createPlayerAttackPreparation(params: {
 export function applyTalentPassiveDamageBoost(params: {
   talent: TalentData | null;
   result: CombatResult;
-  context: {
-    playerPleasure: number;
-    playerMaxPleasure: number;
-    playerStamina: number;
-    playerMaxStamina: number;
-    enemyPleasure: number;
-    enemyMaxPleasure: number;
-  };
+  context: PassiveContext;
 }): PlayerAttackAction[] {
   if (!params.talent || params.result.totalDamage <= 0 || params.result.isDodged) {
     return [];
@@ -237,19 +294,11 @@ export function applyTalentPassiveDamageBoost(params: {
 
   const passiveModifiers = TalentSystem.getTalentPassiveModifiers(params.talent, params.context);
 
-  console.info(
-    `[天赋系统] 被动效果检查: 玩家快感=${params.context.playerPleasure}/${params.context.playerMaxPleasure}, 耐力=${params.context.playerStamina}/${params.context.playerMaxStamina}`,
-  );
-  console.info(
-    `[天赋系统] 被动修正: damageBoostPercent=${passiveModifiers.damageBoostPercent}, powerCoeffBoost=${passiveModifiers.powerCoeffBoost}`,
-  );
-
   if (passiveModifiers.damageBoostPercent <= 0 && passiveModifiers.powerCoeffBoost <= 0) {
     return [];
   }
 
-  const boostPercent = passiveModifiers.damageBoostPercent + passiveModifiers.powerCoeffBoost;
-  const boostedDamage = Math.floor(params.result.totalDamage * (1 + boostPercent / 100));
+  const { boostPercent, boostedDamage } = passiveDamage(params.result.totalDamage, passiveModifiers);
   const extraDamage = boostedDamage - params.result.totalDamage;
   if (extraDamage <= 0) {
     return [];
@@ -327,10 +376,7 @@ export function createPlayerCriticalHitActions(params: {
   return actions;
 }
 
-export function createAgnesPlayerDamageActions(params: {
-  bossState: BossState;
-  damage: number;
-}): PlayerAttackAction[] {
+export function createAgnesPlayerDamageActions(params: { bossState: BossState; damage: number }): PlayerAttackAction[] {
   if (!params.bossState.isBossFight || params.bossState.bossId !== 'agnes' || params.damage <= 0) {
     return [];
   }
@@ -570,7 +616,7 @@ export function createHeisakiHighRaritySkillUsedActions(params: {
   const actions: PlayerAttackAction[] = [
     {
       kind: 'log',
-      message: `【利息翻倍】${params.skillName} 下次耐力消耗将翻倍（当前倍率: ${doubleResult.newMultiplier}x）`,
+      message: `【契约加价】${params.skillName} 下次耐力消耗 ×${HEISAKI.price}（累计 ×${doubleResult.newMultiplier}）`,
       source: 'system',
       type: 'debuff',
     },

@@ -1,0 +1,2428 @@
+/**
+ * 入学档案开局的流程状态与提交逻辑。
+ *
+ * `app.vue` 与 V1.99 的新开局界面共用这一份逻辑，界面只负责展示与交互。
+ */
+
+import { useSkylinkMotion } from '../shared/useSkylinkMotion';
+import { syncInitialSetupFromMvu as syncFromMvu } from '../shared/initialSetupSync';
+import { CHAT_ADMISSION_IDENTITY_VARIABLE_KEY } from '../shared/admissionIdentity';
+import { getActivatedCheatCodes, saveActivatedCheatCodes } from '../shared/localPreferences';
+import {
+  getLatestMvuData as getMvuData,
+  updateLatestStatData as updateMvuVariables,
+  grantMoneyWithUpdates,
+} from '../shared/mvuStore';
+import { XIAOYEYUE_LIGHT_DARK_CONSTITUTION_ID, calculateXiaoyeyueLightDarkBonus } from '../shared/xiaoyeyueMagicGirl';
+import {
+  deletePlayerPreset,
+  listPlayerPresets,
+  loadPlayerPreset,
+  renamePlayerPreset,
+  savePlayerPreset,
+  type PlayerPresetSummary,
+} from '../shared/playerPresetStore';
+import { clearUserInfoWorldbook, saveCurrentChatUserInfo, writeUserInfoToWorldbook } from '../shared/userWorldbookSync';
+import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue';
+import { useAdmissionDialogPlacement } from '../../正文前端V1.99/opening/useAdmissionDialogPlacement';
+import { getSelectedIdentity } from './data/identityDatabase';
+import { canSelectConstitution, getConstitutionById } from './data/constitutions';
+import { getMainlineTimelineUpdates, MAINLINE_TIMELINE_CONFIG } from './mainlineTimeline';
+import { applyIdentityStartingAttributes, getIdentityStartingUpdates } from './utils/identityStartingAttributes';
+import { type CharacterData, Difficulty, Gender } from './types';
+import {
+  buildPlayerPersonaDescription,
+  createOrReplacePlayerPersonaFromCharacter,
+  getPlayerPersonaNameMatchCount,
+  normalizePlayerPersonaName,
+} from './utils/playerPersonaWriter';
+import { getUserInfoContent, hasInitializedUserProfile, readUserProfile } from './utils/userProfile';
+import { buildIdentityOpeningInput } from '../../正文前端V1.99/engine/preset-rgb-names';
+import { convertSkillsToMvu } from './utils/skill-converter';
+import {
+  createCustomAdmissionCharacter,
+  createAdmissionIdentityCharacter,
+  type AdmissionGender,
+  type AdmissionIdentityChoice,
+} from './utils/admissionCharacterSelection';
+
+export interface AdmissionFlowOptions {
+  /** 宿主是否使用 V1.99 档案主题；用函数读取，属性变化后仍然生效。 */
+  archiveTheme?: () => boolean;
+}
+
+export function useAdmissionFlow(options: AdmissionFlowOptions = {}) {
+  const { motionReduced, toggleMotion } = useSkylinkMotion();
+  const step = ref(1);
+  const attributeAssessment = ref<{ remaining: number } | null>(null);
+  const excessAttributePoints = computed(() => Math.max(0, -(attributeAssessment.value?.remaining ?? 0)));
+  const archiveTheme = options.archiveTheme ?? (() => false);
+  const loading = ref(false);
+  const characterData = shallowRef<CharacterData>(createCustomAdmissionCharacter(Gender.FEMALE));
+  const playerPresets = shallowRef<PlayerPresetSummary[]>([]);
+  const selectedPlayerPresetName = ref('');
+  const showModal = ref(false);
+  useAdmissionDialogPlacement(showModal, archiveTheme);
+  const modalTitle = ref('');
+  const modalContent = ref('');
+  const isCreatingUserPersona = ref(false);
+  const isUsingTavernUserPersona = ref(false);
+  const userPersonaMessage = ref('');
+  const userPersonaMessageType = ref<'success' | 'warning' | 'error'>('success');
+  const pendingUserPersonaOverwriteName = ref('');
+
+  // 作弊码相关
+  const showCheatInput = ref(false);
+  const cheatCode = ref('');
+  const isCheatActive = ref(false);
+  const activatedCheatCodes = ref<Set<string>>(new Set());
+  const isApplyingCheatCode = ref(false);
+
+  // 生活模拟模式相关
+  const isLifeSimMode = ref(false);
+  const isLifeSimUnlocked = ref(true); // 默认解锁生活模拟模式
+  const showLifeSimConfirm = ref(false); // 生活模拟确认弹窗
+  const selectedNpc = shallowRef<{
+    id: string;
+    name: string;
+    dbKey: string;
+    skillKey: string;
+    level: number;
+    gender?: '男' | '女' | '非二元';
+  } | null>(null);
+
+  const admissionIdentityStage = ref<'choose' | 'edit'>('choose');
+  const admissionSelectionGender = ref<AdmissionGender>(Gender.FEMALE);
+  const admissionSelectedPresetName = ref('');
+  const admissionSelectedArchetypeId = ref<string | null>(null);
+  const customAdmissionDrafts = new Map<AdmissionGender, CharacterData>();
+  const identityAdmissionDrafts = new Map<string, CharacterData>();
+  const isChoosingAdmissionCharacter = computed(
+    () => step.value === 2 && !isLifeSimMode.value && admissionIdentityStage.value === 'choose',
+  );
+
+  function rememberCustomAdmissionDraft() {
+    if (isLifeSimMode.value) return;
+    const gender =
+      characterData.value.gender === Gender.OTHER ? admissionSelectionGender.value : characterData.value.gender;
+    if (admissionSelectedArchetypeId.value) {
+      identityAdmissionDrafts.set(
+        `${gender}:${admissionSelectedArchetypeId.value}:${admissionSelectedPresetName.value}`,
+        characterData.value,
+      );
+      return;
+    }
+    if (admissionSelectedPresetName.value) return;
+    customAdmissionDrafts.set(gender, characterData.value);
+  }
+
+  function showAdmissionCharacterSelection() {
+    rememberCustomAdmissionDraft();
+    admissionSelectionGender.value = characterData.value.gender === Gender.MALE ? Gender.MALE : Gender.FEMALE;
+    refreshPlayerPresets();
+    admissionIdentityStage.value = 'choose';
+  }
+
+  function handleCustomAdmissionChoice(gender: AdmissionGender) {
+    rememberCustomAdmissionDraft();
+    const draft = customAdmissionDrafts.get(gender);
+    characterData.value = sanitizeCharacterData(draft ?? createCustomAdmissionCharacter(gender));
+    admissionSelectionGender.value = gender;
+    admissionSelectedPresetName.value = '';
+    admissionSelectedArchetypeId.value = null;
+    isLifeSimMode.value = false;
+    selectedNpc.value = null;
+    isUsingTavernUserPersona.value = false;
+    pendingUserPersonaOverwriteName.value = '';
+    userPersonaMessage.value = '';
+    admissionIdentityStage.value = 'edit';
+  }
+
+  function handleAdmissionIdentityChoice(choice: AdmissionIdentityChoice) {
+    if (!getSelectedIdentity(choice)) return;
+    rememberCustomAdmissionDraft();
+    const draft = identityAdmissionDrafts.get(`${choice.gender}:${choice.archetypeId}:${choice.presetName || ''}`);
+    const source = draft ?? (choice.presetName ? loadPlayerPreset(choice.presetName) : undefined);
+    if (choice.presetName && !source) {
+      refreshPlayerPresets();
+      toastr.warning('没有找到可载入的人物预设。', '人物预设');
+      return;
+    }
+    characterData.value = sanitizeCharacterData(createAdmissionIdentityCharacter(choice, source ?? undefined));
+    admissionSelectionGender.value = choice.gender;
+    admissionSelectedPresetName.value = choice.presetName || '';
+    admissionSelectedArchetypeId.value = choice.archetypeId;
+    if (choice.presetName) selectedPlayerPresetName.value = choice.presetName;
+    isLifeSimMode.value = false;
+    selectedNpc.value = null;
+    isUsingTavernUserPersona.value = false;
+    pendingUserPersonaOverwriteName.value = '';
+    userPersonaMessage.value = '';
+    admissionIdentityStage.value = 'edit';
+  }
+
+
+  // 生活模拟确认弹窗相关函数
+  const showLifeSimConfirmModal = () => {
+    showLifeSimConfirm.value = true;
+  };
+
+  const cancelLifeSimMode = () => {
+    showLifeSimConfirm.value = false;
+    // 保持在普通模式
+  };
+
+  const confirmLifeSimMode = () => {
+    showLifeSimConfirm.value = false;
+    isLifeSimMode.value = true;
+  };
+
+  const refreshPlayerPresets = () => {
+    playerPresets.value = listPlayerPresets();
+    if (!playerPresets.value.some(preset => preset.name === selectedPlayerPresetName.value)) {
+      selectedPlayerPresetName.value = playerPresets.value[0]?.name || '';
+    }
+  };
+
+  let admissionDisposed = false;
+  let initialMvuSynced = false;
+  const initialMvuListenerStops: Array<() => void> = [];
+
+  const cleanupInitialMvuListeners = () => {
+    while (initialMvuListenerStops.length > 0) {
+      try {
+        initialMvuListenerStops.pop()?.();
+      } catch {
+        // Ignore teardown errors.
+      }
+    }
+  };
+
+  const trySyncInitialMvuSnapshot = async (): Promise<boolean> => {
+    if (admissionDisposed || initialMvuSynced) return initialMvuSynced;
+    try {
+      const mvuData = await getMvuData();
+      if (mvuData?.stat_data) {
+        const syncedAttributes = syncFromMvu(mvuData);
+        if (syncedAttributes) {
+          characterData.value = { ...characterData.value, attributes: syncedAttributes };
+          initialMvuSynced = true;
+          cleanupInitialMvuListeners();
+          return true;
+        }
+      }
+    } catch (error) {
+      console.warn('无法从 MVU 同步数据，使用默认值:', error);
+    }
+    return false;
+  };
+
+  // 从 MVU 变量同步初始数据（若挂载瞬间尚未落盘，监听 VARIABLE_INITIALIZED / VARIABLE_UPDATE_ENDED 自动补同步）
+  onMounted(async () => {
+    activatedCheatCodes.value = getActivatedCheatCodes();
+    refreshPlayerPresets();
+
+    const synced = await trySyncInitialMvuSnapshot();
+    if (synced || admissionDisposed) return;
+
+    const globalAny = window as any;
+    const attachListeners = () => {
+      if (admissionDisposed || initialMvuSynced || typeof globalAny.eventOn !== 'function' || !globalAny.Mvu?.events) {
+        return;
+      }
+      for (const eventName of [
+        globalAny.Mvu.events.VARIABLE_INITIALIZED,
+        globalAny.Mvu.events.VARIABLE_UPDATE_ENDED,
+      ].filter(Boolean)) {
+        const handle = globalAny.eventOn(eventName, () => {
+          void trySyncInitialMvuSnapshot();
+        });
+        if (handle && typeof handle.stop === 'function') {
+          initialMvuListenerStops.push(() => handle.stop());
+        }
+      }
+    };
+
+    if (globalAny.Mvu) {
+      attachListeners();
+    } else if (typeof globalAny.waitGlobalInitialized === 'function') {
+      void globalAny
+        .waitGlobalInitialized('Mvu')
+        .then(() => {
+          if (admissionDisposed || initialMvuSynced) return;
+          attachListeners();
+          void trySyncInitialMvuSnapshot();
+        })
+        .catch(() => undefined);
+    }
+  });
+
+  onUnmounted(() => {
+    admissionDisposed = true;
+    cleanupInitialMvuListeners();
+  });
+
+  // 记录已激活的作弊码
+  const recordActivatedCheatCode = async (code: string) => {
+    activatedCheatCodes.value.add(code);
+    saveActivatedCheatCodes(activatedCheatCodes.value);
+  };
+
+  // 作弊码验证
+  const applyCheatCode = async () => {
+    if (isApplyingCheatCode.value) return;
+    isApplyingCheatCode.value = true;
+
+    try {
+      const { isKnownCheatCode, normalizeCheatCode, redeemCheatCode } =
+        await import(/* webpackChunkName: "admission-cheats" */ '../shared/cheatCodes');
+      const code = normalizeCheatCode(cheatCode.value);
+
+      // 开局与小手机共用同一兑换码服务，保证物品和兑换记录一致。
+      if (isKnownCheatCode(code)) {
+        showCheatInput.value = false;
+        cheatCode.value = '';
+
+        const result = await redeemCheatCode(code);
+        activatedCheatCodes.value = getActivatedCheatCodes();
+        if (result.ok && code === '0210') {
+          updateCharacterData({ difficulty: Difficulty.CHEATER });
+          isCheatActive.value = true;
+        }
+        openModal(result.title, result.message);
+        return;
+      }
+
+      // 检查是否已激活
+      if (activatedCheatCodes.value.has(code)) {
+        openModal('警告', `作弊码 ${code} 已经激活过了，无法重复使用！`);
+        cheatCode.value = '';
+        return;
+      }
+
+      if (code === '0210') {
+        // 天赋作弊码
+        isCheatActive.value = true;
+        showCheatInput.value = false;
+        cheatCode.value = '';
+
+        // 设置难度为作弊者
+        updateCharacterData({ difficulty: Difficulty.CHEATER });
+
+        // 添加全属性+999的特殊装备到MVU背包
+        try {
+          const specialEquipment = {
+            类型: '装备',
+            等级: 'SS',
+            描述: '作弊模式专属装备，全属性大幅提升',
+            加成属性: {
+              魅力加成: 999,
+              幸运加成: 999,
+              基础性斗力加成: 999,
+              基础性斗力成算: 0,
+              基础忍耐力加成: 999,
+              基础忍耐力成算: 0,
+              闪避率加成: 999,
+              暴击率加成: 999,
+            },
+            部位: '特殊装备',
+            数量: 1,
+          };
+
+          await updateMvuVariables({
+            '物品系统.背包.作弊者之证': specialEquipment,
+          });
+          await recordActivatedCheatCode('0210');
+
+          console.info('[开局] 作弊装备已添加到背包');
+          openModal('CHEAT MODE ACTIVATE', '');
+        } catch (error) {
+          console.error('[开局] 添加作弊装备失败:', error);
+          openModal('CHEAT MODE ACTIVATE', '');
+        }
+      } else if (code === '1011') {
+        // 装备作弊码 - 自动装备草莓套装
+        showCheatInput.value = false;
+        cheatCode.value = '';
+
+        try {
+          // 定义装备数据
+          const equipmentSet = {
+            '物品系统._装备栏.主装备': {
+              名称: '草莓奶油洋伞',
+              等级: 'S',
+              描述: '蕾丝花边的遮阳伞，伞尖是草莓形状，伞骨轻盈',
+              加成属性: {
+                魅力加成: 0,
+                幸运加成: 0,
+                基础性斗力加成: 0,
+                基础性斗力成算: 0,
+                基础忍耐力加成: 0,
+                基础忍耐力成算: 0,
+                闪避率加成: 0,
+                暴击率加成: 10,
+              },
+            },
+            '物品系统._装备栏.副装备': {
+              名称: '「草莓奶芙」层叠蕾丝蓬蓬裙',
+              等级: 'S',
+              描述: '采用大量轻盈的多层欧根纱和丝缎编织而成的裙子，裙摆像盛开的花朵一样蓬起。腰间系有一个巨大的蝴蝶结，背后有类似小翅膀的装饰',
+              加成属性: {
+                魅力加成: 0,
+                幸运加成: 0,
+                基础性斗力加成: 0,
+                基础性斗力成算: 0,
+                基础忍耐力加成: 0,
+                基础忍耐力成算: 0,
+                闪避率加成: 10,
+                暴击率加成: 0,
+              },
+            },
+            '物品系统._装备栏.饰品1': {
+              名称: '摇晃的猫耳发箍',
+              等级: 'A',
+              描述: '发箍上的猫耳朵会随着角色移动而摆动，增加动态的萌点',
+              加成属性: {
+                魅力加成: 10,
+                幸运加成: 0,
+                基础性斗力加成: 0,
+                基础性斗力成算: 0,
+                基础忍耐力加成: 0,
+                基础忍耐力成算: 0,
+                闪避率加成: 0,
+                暴击率加成: 0,
+              },
+            },
+            '物品系统._装备栏.饰品2': {
+              名称: '铃铛丝绒项圈',
+              等级: 'A',
+              描述: '极细的丝绒带中心悬挂一颗镂空的银铃铛，走起路来有清脆的响声',
+              加成属性: {
+                魅力加成: 0,
+                幸运加成: 10,
+                基础性斗力加成: 0,
+                基础性斗力成算: 0,
+                基础忍耐力加成: 0,
+                基础忍耐力成算: 0,
+                闪避率加成: 0,
+                暴击率加成: 0,
+              },
+            },
+            '物品系统._装备栏.特殊装备': {
+              名称: '灵魂伴侣·懒洋洋猫',
+              等级: 'SS',
+              描述: '一只趴在角色肩膀上的肥猫公仔，软塌塌地垂着四肢',
+              加成属性: {
+                魅力加成: 0,
+                幸运加成: 0,
+                基础性斗力加成: 0,
+                基础性斗力成算: 0,
+                基础忍耐力加成: 0,
+                基础忍耐力成算: 0,
+                闪避率加成: 0,
+                暴击率加成: 0,
+                最大快感加成: 50,
+              },
+            },
+          };
+
+          await updateMvuVariables(equipmentSet);
+          await recordActivatedCheatCode('1011');
+
+          console.info('[开局] 草莓套装已自动装备');
+          openModal('草莓套装激活', '草莓套装已自动装备到身上！');
+        } catch (error) {
+          console.error('[开局] 装备失败:', error);
+          openModal('错误', '装备失败，请检查MVU变量');
+        }
+      } else if (code === 'SNOW') {
+        // SNOW：纯黑丝绒长围巾
+        showCheatInput.value = false;
+        cheatCode.value = '';
+
+        try {
+          const equipment = {
+            类型: '装备',
+            等级: 'A',
+            描述: '那种"可远观而不可亵玩"的气质。因为太高冷，敌人的攻击似乎都因为自惭形秽而无法命中，同时也散发着致命的成熟魅力',
+            加成属性: {
+              魅力加成: 10,
+              幸运加成: 0,
+              基础性斗力加成: 0,
+              基础性斗力成算: 0,
+              基础忍耐力加成: 0,
+              基础忍耐力成算: 0,
+              闪避率加成: 10,
+              暴击率加成: 0,
+            },
+            部位: '饰品',
+            数量: 1,
+          };
+
+          await updateMvuVariables({
+            '物品系统.背包.纯黑丝绒长围巾': equipment,
+          });
+          await recordActivatedCheatCode('SNOW');
+
+          console.info('[开局] SNOW 作弊码已激活');
+          openModal('作弊码激活', '已获得：纯黑丝绒长围巾');
+        } catch (error) {
+          console.error('[开局] 添加装备失败:', error);
+          openModal('错误', '添加装备失败');
+        }
+      } else if (code === 'PROTECT') {
+        // PROTECT：袖子过长的宽大卫衣
+        showCheatInput.value = false;
+        cheatCode.value = '';
+
+        try {
+          const equipment = {
+            类型: '装备',
+            等级: 'B',
+            描述: '激发所有人的保护欲。虽然本体很脆弱，但总能因为奇迹般的运气（幸运）躲过灾难，或者让敌人不忍心下重手。',
+            加成属性: {
+              魅力加成: 0,
+              幸运加成: 10,
+              基础性斗力加成: 0,
+              基础性斗力成算: 0,
+              基础忍耐力加成: 0,
+              基础忍耐力成算: 0,
+              闪避率加成: 0,
+              暴击率加成: 0,
+            },
+            部位: '副装备',
+            数量: 1,
+          };
+
+          await updateMvuVariables({
+            '物品系统.背包.袖子过长的宽大卫衣': equipment,
+          });
+          await recordActivatedCheatCode('PROTECT');
+
+          console.info('[开局] PROTECT 作弊码已激活');
+          openModal('作弊码激活', '已获得：袖子过长的宽大卫衣');
+        } catch (error) {
+          console.error('[开局] 添加装备失败:', error);
+          openModal('错误', '添加装备失败');
+        }
+      } else if (code === 'ENERGY') {
+        // ENERGY：荧光色运动护腕
+        showCheatInput.value = false;
+        cheatCode.value = '';
+
+        try {
+          const equipment = {
+            类型: '装备',
+            等级: 'A',
+            描述: '永远停不下来，充满朝气。比起防御，更相信速度和汗水。',
+            加成属性: {
+              魅力加成: 0,
+              幸运加成: 0,
+              基础性斗力加成: 0,
+              基础性斗力成算: 0,
+              基础忍耐力加成: 0,
+              基础忍耐力成算: 0,
+              闪避率加成: 0,
+              暴击率加成: 10,
+            },
+            部位: '饰品',
+            数量: 1,
+          };
+
+          await updateMvuVariables({
+            '物品系统.背包.荧光色运动护腕': equipment,
+          });
+          await recordActivatedCheatCode('ENERGY');
+
+          console.info('[开局] ENERGY 作弊码已激活');
+          openModal('作弊码激活', '已获得：荧光色运动护腕');
+        } catch (error) {
+          console.error('[开局] 添加装备失败:', error);
+          openModal('错误', '添加装备失败');
+        }
+      } else if (code === 'SILENCE') {
+        // SILENCE：挂颈式头戴耳机
+        showCheatInput.value = false;
+        cheatCode.value = '';
+
+        try {
+          const equipment = {
+            类型: '装备',
+            等级: 'B',
+            描述: '只要戴上耳机，世界就与我无关。极低的存在感让他很容易躲开麻烦（闪避），但也因此变得很难交到朋友。',
+            加成属性: {
+              魅力加成: -5,
+              幸运加成: 0,
+              基础性斗力加成: 0,
+              基础性斗力成算: 0,
+              基础忍耐力加成: 0,
+              基础忍耐力成算: 0,
+              闪避率加成: 15,
+              暴击率加成: 0,
+            },
+            部位: '饰品',
+            数量: 1,
+          };
+
+          await updateMvuVariables({
+            '物品系统.背包.挂颈式头戴耳机': equipment,
+          });
+          await recordActivatedCheatCode('SILENCE');
+
+          console.info('[开局] SILENCE 作弊码已激活');
+          openModal('作弊码激活', '已获得：挂颈式头戴耳机');
+        } catch (error) {
+          console.error('[开局] 添加装备失败:', error);
+          openModal('错误', '添加装备失败');
+        }
+      } else if (code === 'QUEEN') {
+        // QUEEN：精致的手工缎带
+        showCheatInput.value = false;
+        cheatCode.value = '';
+
+        try {
+          const equipment = {
+            类型: '装备',
+            等级: 'S',
+            描述: '举手投足间都是金钱的味道。在校园里，魅力就是她的通行证，没人能拒绝她的请求。',
+            加成属性: {
+              魅力加成: 10,
+              幸运加成: 0,
+              基础性斗力加成: 0,
+              基础性斗力成算: 0,
+              基础忍耐力加成: 0,
+              基础忍耐力成算: 0,
+              闪避率加成: 0,
+              暴击率加成: 0,
+            },
+            部位: '饰品',
+            数量: 1,
+          };
+
+          await grantMoneyWithUpdates(
+            {
+              '物品系统.背包.精致的手工缎带': equipment,
+            },
+            2000,
+            'redemption',
+          );
+          await recordActivatedCheatCode('QUEEN');
+
+          console.info('[开局] QUEEN 作弊码已激活');
+          openModal('作弊码激活', '已获得：精致的手工缎带\n天海信用点 +2000');
+        } catch (error) {
+          console.error('[开局] 添加装备失败:', error);
+          openModal('错误', '添加装备失败');
+        }
+      } else if (code === 'UNKNOWN') {
+        // UNKNOWN：黑猫造型的小挎包
+        showCheatInput.value = false;
+        cheatCode.value = '';
+
+        try {
+          const equipment = {
+            类型: '装备',
+            等级: 'A',
+            描述: '充满不确定性。没人知道他到底擅长什么，但也可能在关键时刻爆发出惊人的力量。',
+            加成属性: {
+              魅力加成: 1,
+              幸运加成: 1,
+              基础性斗力加成: 1,
+              基础性斗力成算: 0,
+              基础忍耐力加成: 1,
+              基础忍耐力成算: 0,
+              闪避率加成: 1,
+              暴击率加成: 1,
+            },
+            部位: '特殊装备',
+            数量: 1,
+          };
+
+          await updateMvuVariables({
+            '物品系统.背包.黑猫造型的小挎包': equipment,
+          });
+          await recordActivatedCheatCode('UNKNOWN');
+
+          console.info('[开局] UNKNOWN 作弊码已激活');
+          openModal('作弊码激活', '已获得：黑猫造型的小挎包');
+        } catch (error) {
+          console.error('[开局] 添加装备失败:', error);
+          openModal('错误', '添加装备失败');
+        }
+      } else if (code === 'HOT') {
+        // HOT：五彩渐变美甲
+        showCheatInput.value = false;
+        cheatCode.value = '';
+
+        try {
+          const equipment = {
+            类型: '装备',
+            等级: 'B',
+            描述: '虽然看起来爱玩，但吐槽和扇巴掌的力度绝对是校园顶级的。',
+            加成属性: {
+              魅力加成: 5,
+              幸运加成: 0,
+              基础性斗力加成: 0,
+              基础性斗力成算: 0,
+              基础忍耐力加成: 0,
+              基础忍耐力成算: 0,
+              闪避率加成: 0,
+              暴击率加成: 5,
+            },
+            部位: '饰品',
+            数量: 1,
+          };
+
+          await updateMvuVariables({
+            '物品系统.背包.五彩渐变美甲': equipment,
+          });
+          await recordActivatedCheatCode('HOT');
+
+          console.info('[开局] HOT 作弊码已激活');
+          openModal('作弊码激活', '已获得：五彩渐变美甲');
+        } catch (error) {
+          console.error('[开局] 添加装备失败:', error);
+          openModal('错误', '添加装备失败');
+        }
+      } else if (code === 'LOVESICK') {
+        // LOVESICK：藏在袖子里的美工刀
+        showCheatInput.value = false;
+        cheatCode.value = '';
+
+        try {
+          const equipment = {
+            类型: '装备',
+            等级: 'S',
+            描述: '只要是为了心中所爱（或者执念），可以不计代价毁灭一切。',
+            加成属性: {
+              魅力加成: 0,
+              幸运加成: 0,
+              基础性斗力加成: 0,
+              基础性斗力成算: 20,
+              基础忍耐力加成: 0,
+              基础忍耐力成算: -20,
+              闪避率加成: 0,
+              暴击率加成: 0,
+            },
+            部位: '主装备',
+            数量: 1,
+          };
+
+          await updateMvuVariables({
+            '物品系统.背包.藏在袖子里的美工刀': equipment,
+          });
+          await recordActivatedCheatCode('LOVESICK');
+
+          console.info('[开局] LOVESICK 作弊码已激活');
+          openModal('作弊码激活', '已获得：藏在袖子里的美工刀');
+        } catch (error) {
+          console.error('[开局] 添加装备失败:', error);
+          openModal('错误', '添加装备失败');
+        }
+      } else if (code === 'NERD') {
+        // NERD：厚重黑框眼镜
+        showCheatInput.value = false;
+        cheatCode.value = '';
+
+        try {
+          const equipment = {
+            类型: '装备',
+            等级: 'A',
+            描述: '知识就是力量！虽然看起来很弱，但总能因为各种奇怪的冷知识而化险为夷。',
+            加成属性: {
+              魅力加成: -8,
+              幸运加成: 15,
+              基础性斗力加成: 0,
+              基础性斗力成算: 0,
+              基础忍耐力加成: 0,
+              基础忍耐力成算: 0,
+              闪避率加成: 0,
+              暴击率加成: 8,
+            },
+            部位: '饰品',
+            数量: 1,
+          };
+
+          await updateMvuVariables({
+            '物品系统.背包.厚重黑框眼镜': equipment,
+          });
+          await recordActivatedCheatCode('NERD');
+
+          console.info('[开局] NERD 作弊码已激活');
+          openModal('作弊码激活', '已获得：厚重黑框眼镜');
+        } catch (error) {
+          console.error('[开局] 添加装备失败:', error);
+          openModal('错误', '添加装备失败');
+        }
+      } else if (code === 'DEVIL') {
+        // DEVIL：小恶魔翅膀发夹
+        showCheatInput.value = false;
+        cheatCode.value = '';
+
+        try {
+          const equipment = {
+            类型: '装备',
+            等级: 'S',
+            描述: '小小的恶魔，大大的坏心思。总喜欢捉弄别人，但往往会被反捉弄。',
+            加成属性: {
+              魅力加成: 12,
+              幸运加成: -5,
+              基础性斗力加成: 0,
+              基础性斗力成算: 8,
+              基础忍耐力加成: 0,
+              基础忍耐力成算: 0,
+              闪避率加成: 0,
+              暴击率加成: 0,
+            },
+            部位: '饰品',
+            数量: 1,
+          };
+
+          await updateMvuVariables({
+            '物品系统.背包.小恶魔翅膀发夹': equipment,
+          });
+          await recordActivatedCheatCode('DEVIL');
+
+          console.info('[开局] DEVIL 作弊码已激活');
+          openModal('作弊码激活', '已获得：小恶魔翅膀发夹');
+        } catch (error) {
+          console.error('[开局] 添加装备失败:', error);
+          openModal('错误', '添加装备失败');
+        }
+      } else if (code === 'AIRHEAD') {
+        // AIRHEAD：草莓味棒棒糖
+        showCheatInput.value = false;
+        cheatCode.value = '';
+
+        try {
+          const equipment = {
+            类型: '装备',
+            等级: 'B',
+            描述: '甜甜的糖果让人放松警惕，虽然脑子不太好使，但身材确实一级棒。',
+            加成属性: {
+              魅力加成: 15,
+              幸运加成: 5,
+              基础性斗力加成: 0,
+              基础性斗力成算: -10,
+              基础忍耐力加成: 0,
+              基础忍耐力成算: 0,
+              闪避率加成: 0,
+              暴击率加成: 0,
+            },
+            部位: '饰品',
+            数量: 1,
+          };
+
+          await updateMvuVariables({
+            '物品系统.背包.草莓味棒棒糖': equipment,
+          });
+          await recordActivatedCheatCode('AIRHEAD');
+
+          console.info('[开局] AIRHEAD 作弊码已激活');
+          openModal('作弊码激活', '已获得：草莓味棒棒糖');
+        } catch (error) {
+          console.error('[开局] 添加装备失败:', error);
+          openModal('错误', '添加装备失败');
+        }
+      } else if (code === 'SUCCUBUS') {
+        // SUCCUBUS：魅魔之尾
+        showCheatInput.value = false;
+        cheatCode.value = '';
+
+        try {
+          const equipment = {
+            类型: '装备',
+            等级: 'SS',
+            描述: '魅魔的象征，能够吸取他人的精力转化为自己的力量。但也会让周围的人产生奇怪的欲望。',
+            加成属性: {
+              魅力加成: 20,
+              幸运加成: -10,
+              基础性斗力加成: 0,
+              基础性斗力成算: 10,
+              基础忍耐力加成: 0,
+              基础忍耐力成算: -15,
+              闪避率加成: 0,
+              暴击率加成: 5,
+            },
+            部位: '特殊装备',
+            数量: 1,
+          };
+
+          await updateMvuVariables({
+            '物品系统.背包.魅魔之尾': equipment,
+          });
+          await recordActivatedCheatCode('SUCCUBUS');
+
+          console.info('[开局] SUCCUBUS 作弊码已激活');
+          openModal('作弊码激活', '已获得：魅魔之尾');
+        } catch (error) {
+          console.error('[开局] 添加装备失败:', error);
+          openModal('错误', '添加装备失败');
+        }
+      } else if (code === 'CHAOS') {
+        // CHAOS：不可名状触手
+        showCheatInput.value = false;
+        cheatCode.value = '';
+
+        try {
+          const equipment = {
+            类型: '装备',
+            等级: 'SS',
+            描述: '来自深渊的触手，完全不可预测。有时候会帮你，有时候会害你，全看心情。',
+            加成属性: {
+              魅力加成: -20,
+              幸运加成: 0,
+              基础性斗力加成: 0,
+              基础性斗力成算: 15,
+              基础忍耐力加成: 0,
+              基础忍耐力成算: 15,
+              闪避率加成: 0,
+              暴击率加成: 0,
+            },
+            部位: '特殊装备',
+            数量: 1,
+          };
+
+          await updateMvuVariables({
+            '物品系统.背包.不可名状触手': equipment,
+          });
+          await recordActivatedCheatCode('CHAOS');
+
+          console.info('[开局] CHAOS 作弊码已激活');
+          openModal('作弊码激活', '已获得：不可名状触手');
+        } catch (error) {
+          console.error('[开局] 添加装备失败:', error);
+          openModal('错误', '添加装备失败');
+        }
+      } else if (code === 'DOLL') {
+        // DOLL：人偶专用保养油
+        showCheatInput.value = false;
+        cheatCode.value = '';
+
+        try {
+          const equipment = {
+            类型: '装备',
+            等级: 'A',
+            描述: '让人偶的皮肤更加光滑细腻，痛觉进一步迟钝。但也会让感情变得更加淡漠。',
+            加成属性: {
+              魅力加成: 10,
+              幸运加成: 0,
+              基础性斗力加成: 0,
+              基础性斗力成算: -15,
+              基础忍耐力加成: 0,
+              基础忍耐力成算: 20,
+              闪避率加成: 0,
+              暴击率加成: 0,
+            },
+            部位: '副装备',
+            数量: 1,
+          };
+
+          await updateMvuVariables({
+            '物品系统.背包.人偶专用保养油': equipment,
+          });
+          await recordActivatedCheatCode('DOLL');
+
+          console.info('[开局] DOLL 作弊码已激活');
+          openModal('作弊码激活', '已获得：人偶专用保养油');
+        } catch (error) {
+          console.error('[开局] 添加装备失败:', error);
+          openModal('错误', '添加装备失败');
+        }
+      } else if (code === 'BEAST') {
+        // BEAST：兽耳发箍
+        showCheatInput.value = false;
+        cheatCode.value = '';
+
+        try {
+          const equipment = {
+            类型: '装备',
+            等级: 'A',
+            描述: '让兽化人的感官更加敏锐，反应速度更快。但也会让本能变得更难控制。',
+            加成属性: {
+              魅力加成: 5,
+              幸运加成: 8,
+              基础性斗力加成: 0,
+              基础性斗力成算: 10,
+              基础忍耐力加成: 0,
+              基础忍耐力成算: 5,
+              闪避率加成: 15,
+              暴击率加成: 0,
+            },
+            部位: '饰品',
+            数量: 1,
+          };
+
+          await updateMvuVariables({
+            '物品系统.背包.兽耳发箍': equipment,
+          });
+          await recordActivatedCheatCode('BEAST');
+
+          console.info('[开局] BEAST 作弊码已激活');
+          openModal('作弊码激活', '已获得：兽耳发箍');
+        } catch (error) {
+          console.error('[开局] 添加装备失败:', error);
+          openModal('错误', '添加装备失败');
+        }
+      } else if (code === 'CYBER') {
+        // CYBER：机械手臂
+        showCheatInput.value = false;
+        cheatCode.value = '';
+
+        try {
+          const equipment = {
+            类型: '装备',
+            等级: 'S',
+            描述: '高度精密的机械义肢，内置多种功能。但会让身体的一部分变得更加冰冷。',
+            加成属性: {
+              魅力加成: -10,
+              幸运加成: -5,
+              基础性斗力加成: 0,
+              基础性斗力成算: 15,
+              基础忍耐力加成: 0,
+              基础忍耐力成算: 20,
+              闪避率加成: 0,
+              暴击率加成: 10,
+            },
+            部位: '主装备',
+            数量: 1,
+          };
+
+          await updateMvuVariables({
+            '物品系统.背包.机械手臂': equipment,
+          });
+          await recordActivatedCheatCode('CYBER');
+
+          console.info('[开局] CYBER 作弊码已激活');
+          openModal('作弊码激活', '已获得：机械手臂');
+        } catch (error) {
+          console.error('[开局] 添加装备失败:', error);
+          openModal('错误', '添加装备失败');
+        }
+      } else if (code === 'PRINCESS') {
+        // PRINCESS：蕾丝阳伞
+        showCheatInput.value = false;
+        cheatCode.value = '';
+
+        try {
+          const equipment = {
+            类型: '装备',
+            等级: 'A',
+            描述: '公主的象征，优雅而高贵。虽然看起来很脆弱，但总有人会保护她。',
+            加成属性: {
+              魅力加成: 8,
+              幸运加成: 12,
+              基础性斗力加成: 0,
+              基础性斗力成算: -10,
+              基础忍耐力加成: 0,
+              基础忍耐力成算: 0,
+              闪避率加成: 0,
+              暴击率加成: 0,
+            },
+            部位: '副装备',
+            数量: 1,
+          };
+
+          await updateMvuVariables({
+            '物品系统.背包.蕾丝阳伞': equipment,
+          });
+          await recordActivatedCheatCode('PRINCESS');
+
+          console.info('[开局] PRINCESS 作弊码已激活');
+          openModal('作弊码激活', '已获得：蕾丝阳伞');
+        } catch (error) {
+          console.error('[开局] 添加装备失败:', error);
+          openModal('错误', '添加装备失败');
+        }
+      } else if (code === 'DELINQUENT') {
+        // DELINQUENT：不良少年头巾
+        showCheatInput.value = false;
+        cheatCode.value = '';
+
+        try {
+          const equipment = {
+            类型: '装备',
+            等级: 'B',
+            描述: '看起来很不好惹，但其实内心很善良。总在关键时刻保护弱小。',
+            加成属性: {
+              魅力加成: -5,
+              幸运加成: 5,
+              基础性斗力加成: 0,
+              基础性斗力成算: 10,
+              基础忍耐力加成: 0,
+              基础忍耐力成算: 5,
+              闪避率加成: 0,
+              暴击率加成: 0,
+            },
+            部位: '饰品',
+            数量: 1,
+          };
+
+          await updateMvuVariables({
+            '物品系统.背包.不良少年头巾': equipment,
+          });
+          await recordActivatedCheatCode('DELINQUENT');
+
+          console.info('[开局] DELINQUENT 作弊码已激活');
+          openModal('作弊码激活', '已获得：不良少年头巾');
+        } catch (error) {
+          console.error('[开局] 添加装备失败:', error);
+          openModal('错误', '添加装备失败');
+        }
+      } else if (code === 'SHY') {
+        // SHY：遮脸刘海
+        showCheatInput.value = false;
+        cheatCode.value = '';
+
+        try {
+          const equipment = {
+            类型: '装备',
+            等级: 'C',
+            描述: '因为害羞而遮住脸，但这样反而让人更加在意。意外地很会躲藏。',
+            加成属性: {
+              魅力加成: 3,
+              幸运加成: 0,
+              基础性斗力加成: 0,
+              基础性斗力成算: 0,
+              基础忍耐力加成: 0,
+              基础忍耐力成算: 0,
+              闪避率加成: 10,
+              暴击率加成: 0,
+            },
+            部位: '饰品',
+            数量: 1,
+          };
+
+          await updateMvuVariables({
+            '物品系统.背包.遮脸刘海': equipment,
+          });
+          await recordActivatedCheatCode('SHY');
+
+          console.info('[开局] SHY 作弊码已激活');
+          openModal('作弊码激活', '已获得：遮脸刘海');
+        } catch (error) {
+          console.error('[开局] 添加装备失败:', error);
+          openModal('错误', '添加装备失败');
+        }
+      } else {
+        openModal('错误', '无效的代码');
+        cheatCode.value = '';
+      }
+    } finally {
+      isApplyingCheatCode.value = false;
+    }
+  };
+
+  const MAX_STEPS = 5;
+
+  const navItems = computed(() => {
+    if (isLifeSimMode.value) {
+      // 生活模拟模式：只显示 温馨提示 → 角色选择 → 特殊体质
+      return [
+        { id: 1, label: '填报须知', icon: 'fa-file-lines' },
+        { id: 2, label: '身份登记', icon: 'fa-user-secret' },
+        { id: 5, label: '特质登记', icon: 'fa-dna' },
+      ];
+    }
+    return [
+      { id: 1, label: '填报须知', icon: 'fa-file-lines' },
+      { id: 2, label: '基础资料', icon: 'fa-user' },
+      {
+        id: 3,
+        label: admissionSelectedArchetypeId.value ? '身体数据' : '校园身份',
+        icon: admissionSelectedArchetypeId.value ? 'fa-ruler' : 'fa-id-card',
+      },
+      { id: 4, label: '能力评估', icon: 'fa-chart-simple' },
+      { id: 5, label: '特长登记', icon: 'fa-award' },
+    ];
+  });
+
+  const stepTitles = computed(() => {
+    if (isLifeSimMode.value) {
+      return ['入学填报须知', '身份与入学方式', '', '', '个人特质登记'];
+    }
+    return [
+      '入学填报须知',
+      '基础资料登记',
+      admissionSelectedArchetypeId.value ? '身体数据登记' : '校园身份登记',
+      '入学能力评估',
+      '个人特长登记',
+    ];
+  });
+
+  const stepDescriptions = computed(() => {
+    if (isLifeSimMode.value) {
+      return [
+        '开始填写前，请确认登记环境并阅读以下说明。',
+        '选择一位NPC角色，设定难度和开局场景。',
+        '',
+        '',
+        '选择你的特殊体质，这将影响你的被动能力。',
+      ];
+    }
+    return [
+      '请先确认登记环境。准备就绪后，即可建立你的个人学籍档案。',
+      '填写你的姓名、个人经历与入学安排。学籍预览会随填写同步更新。',
+      admissionSelectedArchetypeId.value
+        ? '登记角色的身高、体重与身体特征。'
+        : '登记你的校园定位；不同身份对应不同的初始加成与社交关系。',
+      '按当前难度提供的点数填写能力分配，作为入学时的初始评估。',
+      '登记初始技能与特殊体质，核对资料后即可确认入学。',
+    ];
+  });
+
+  const admissionStepNumber = computed(() => (isLifeSimMode.value && step.value === MAX_STEPS ? 3 : step.value));
+  const admissionArchetypeName = computed(
+    () =>
+      getSelectedIdentity(characterData.value)?.name ??
+      (isLifeSimMode.value ? selectedNpc.value?.name : null) ??
+      '待选择',
+  );
+  const admissionChecks = computed(() => [
+    { label: '登记姓名', icon: 'fas fa-user', complete: Boolean(characterData.value.name.trim()), pending: '待填写' },
+    {
+      label: '入学身份',
+      icon: 'fas fa-id-card',
+      complete: isLifeSimMode.value ? Boolean(selectedNpc.value) : Boolean(characterData.value.archetypeId),
+      pending: '待选择',
+    },
+    {
+      label: '特长登记',
+      icon: 'fas fa-star',
+      complete: characterData.value.initialPassiveSkills.length > 0,
+      pending: '待选择',
+    },
+  ]);
+  const admissionCompletedChecks = computed(() => admissionChecks.value.filter(item => item.complete).length);
+
+  // 生活模拟模式只有3个步骤：1 -> 2 -> 5
+  const progress = computed(() => {
+    if (isLifeSimMode.value) {
+      // 步骤1=33%, 步骤2=66%, 步骤5=100%
+      if (step.value === 1) return 33;
+      if (step.value === 2) return 66;
+      return 100;
+    }
+    return (step.value / MAX_STEPS) * 100;
+  });
+
+  const USER_PERSONA_SOURCE_FIELDS: Array<keyof CharacterData> = [
+    'name',
+    'age',
+    'gender',
+    'appearance',
+    'personality',
+    'palettePersonaOverview',
+    'palettePersona',
+    'userProfile',
+    'configFeatures',
+  ];
+
+  const sanitizeCharacterData = (data: CharacterData, previous?: CharacterData): CharacterData => {
+    let sanitized = data;
+
+    if (data.archetypeId) {
+      const archetype = getSelectedIdentity(data);
+      if (!archetype) {
+        sanitized = { ...sanitized, archetypeId: null };
+      } else if (archetype.userProfile && data.userProfilePresetId !== archetype.id) {
+        sanitized = {
+          ...sanitized,
+          userProfile: hasInitializedUserProfile(data, archetype.id)
+            ? readUserProfile(data)
+            : { ...archetype.userProfile },
+          userProfilePresetId: archetype.id,
+          palettePersona: '',
+        };
+      }
+    }
+
+    if (
+      !previous ||
+      data.gender !== previous.gender ||
+      data.archetypeId !== previous.archetypeId ||
+      data.initialPassiveSkills !== previous.initialPassiveSkills
+    ) {
+      const passiveSkillIds = Array.isArray(data.initialPassiveSkills) ? data.initialPassiveSkills : [];
+      const validPassiveSkills = passiveSkillIds.filter(id => {
+        const constitution = getConstitutionById(id);
+        return constitution && canSelectConstitution(constitution, data);
+      });
+      if (validPassiveSkills.length !== passiveSkillIds.length || passiveSkillIds !== data.initialPassiveSkills) {
+        sanitized = { ...sanitized, initialPassiveSkills: validPassiveSkills };
+      }
+    }
+
+    return applyIdentityStartingAttributes(sanitized, previous ?? data);
+  };
+
+  const updateCharacterData = (fields: Partial<CharacterData>) => {
+    if (
+      !Object.hasOwn(fields, 'palettePersona') &&
+      (Object.hasOwn(fields, 'userProfile') || (fields.name !== undefined && fields.name !== characterData.value.name))
+    ) {
+      fields = { ...fields, palettePersona: '' };
+    }
+    const previous = characterData.value;
+    const updated = sanitizeCharacterData({ ...previous, ...fields }, previous);
+    const shouldResetUserPersonaMode =
+      isUsingTavernUserPersona.value &&
+      (Object.keys(fields).some(field => USER_PERSONA_SOURCE_FIELDS.includes(field as keyof CharacterData)) ||
+        (fields.height !== undefined && getUserInfoContent(updated) !== getUserInfoContent(previous)));
+
+    characterData.value = updated;
+    pendingUserPersonaOverwriteName.value = '';
+
+    if (shouldResetUserPersonaMode) {
+      isUsingTavernUserPersona.value = false;
+      userPersonaMessageType.value = 'warning';
+      userPersonaMessage.value = '表单内容已变更。如仍要使用酒馆用户人设，请重新点击“创建用户人设”。';
+    }
+  };
+
+  const getDefaultPresetName = (data = characterData.value) => data.name.trim() || '默认预设';
+
+  const handleSavePlayerPreset = (name?: string) => {
+    if (isLifeSimMode.value) {
+      toastr.warning('人物预设只保存正常模式的人设，请切回正常模式后再保存。', '人物预设');
+      return;
+    }
+
+    const presetName = (name || getDefaultPresetName()).trim() || getDefaultPresetName();
+    try {
+      if (savePlayerPreset(presetName, characterData.value)) {
+        selectedPlayerPresetName.value = presetName;
+        refreshPlayerPresets();
+        toastr.success(`预设「${presetName}」已保存到本地存储，可跨聊天载入。`, '人物预设');
+        return;
+      }
+    } catch (error) {
+      console.warn('[开局] 人物预设保存失败:', error);
+    }
+
+    toastr.warning('保存人物预设失败，请检查酒馆变量接口。', '人物预设');
+  };
+
+  const savePlayerPresetQuietly = (data: CharacterData) => {
+    const presetName = getDefaultPresetName(data);
+    try {
+      if (savePlayerPreset(presetName, data)) {
+        selectedPlayerPresetName.value = presetName;
+        refreshPlayerPresets();
+        console.info(`[开局] 正常模式人物预设「${presetName}」已保存到本地存储`);
+        return;
+      }
+
+      toastr.warning('保存人物预设失败，请检查酒馆变量接口。', '人物预设');
+      console.warn('[开局] 正常模式人物预设保存失败');
+    } catch (error) {
+      console.warn('[开局] 正常模式人物预设保存异常:', error);
+    }
+  };
+
+  const handleCreateUserPersona = async () => {
+    if (isCreatingUserPersona.value) {
+      return;
+    }
+
+    const personaName = normalizePlayerPersonaName(characterData.value.name);
+    if (!personaName) {
+      pendingUserPersonaOverwriteName.value = '';
+      userPersonaMessageType.value = 'warning';
+      userPersonaMessage.value = '请先填写姓名，再创建酒馆用户人设。';
+      toastr.warning(userPersonaMessage.value, '用户人设');
+      return;
+    }
+
+    if (!getUserInfoContent(characterData.value)) {
+      pendingUserPersonaOverwriteName.value = '';
+      userPersonaMessageType.value = 'warning';
+      userPersonaMessage.value = '请先填写用户设定，再创建酒馆用户人设。';
+      toastr.warning(userPersonaMessage.value, '用户人设');
+      return;
+    }
+
+    let matchCount = 0;
+    try {
+      matchCount = getPlayerPersonaNameMatchCount(personaName);
+    } catch (error) {
+      pendingUserPersonaOverwriteName.value = '';
+      console.warn('[开局] 检查酒馆用户人设失败:', error);
+      userPersonaMessageType.value = 'error';
+      userPersonaMessage.value = error instanceof Error ? error.message : '检查酒馆用户人设失败。';
+      toastr.error(userPersonaMessage.value, '用户人设');
+      return;
+    }
+
+    if (matchCount > 1) {
+      pendingUserPersonaOverwriteName.value = '';
+      userPersonaMessageType.value = 'error';
+      userPersonaMessage.value = `酒馆中存在多个名为「${personaName}」的用户人设，无法安全覆盖。请先在用户人设管理里处理重名项。`;
+      toastr.error(userPersonaMessage.value, '用户人设');
+      return;
+    }
+
+    if (matchCount === 1 && pendingUserPersonaOverwriteName.value !== personaName) {
+      pendingUserPersonaOverwriteName.value = personaName;
+      userPersonaMessageType.value = 'warning';
+      userPersonaMessage.value = `已存在名为「${personaName}」的酒馆用户人设。再次点击“确认覆盖用户人设”会直接覆写笑脸中的这个用户人设，并切换启用它，请谨慎选择。`;
+      toastr.warning(userPersonaMessage.value, '用户人设');
+      return;
+    }
+
+    isCreatingUserPersona.value = true;
+    pendingUserPersonaOverwriteName.value = '';
+    userPersonaMessage.value = '';
+    userPersonaMessageType.value = 'success';
+
+    try {
+      const result = await createOrReplacePlayerPersonaFromCharacter(characterData.value);
+      const personaDescription = buildPlayerPersonaDescription(characterData.value);
+      const chatSaved = saveCurrentChatUserInfo(personaDescription, result.name);
+      const worldbookCleared = await clearUserInfoWorldbook('[开局]');
+      const clearProblems = [
+        chatSaved ? '' : '聊天变量保存失败',
+        worldbookCleared ? '' : '世界书 user 条目清空失败',
+      ].filter(Boolean);
+      const actionText = result.status === 'created' ? '新建' : '覆盖';
+
+      isUsingTavernUserPersona.value = true;
+      userPersonaMessageType.value = clearProblems.length ? 'warning' : 'success';
+      userPersonaMessage.value = clearProblems.length
+        ? `已${actionText}并启用酒馆用户人设「${result.name}」，后续切换聊天会按当前存档恢复此用户人设；但${clearProblems.join('、')}，请手动检查。`
+        : `已${actionText}并启用酒馆用户人设「${result.name}」。后续切换聊天会按当前存档恢复此用户人设，当前 user 条目已清空。`;
+
+      if (clearProblems.length) {
+        toastr.warning(userPersonaMessage.value, '用户人设');
+      } else {
+        toastr.success(userPersonaMessage.value, '用户人设');
+      }
+    } catch (error) {
+      console.warn('[开局] 创建酒馆用户人设失败:', error);
+      userPersonaMessageType.value = 'error';
+      userPersonaMessage.value = error instanceof Error ? error.message : '创建酒馆用户人设失败。';
+      toastr.error(userPersonaMessage.value, '用户人设');
+    } finally {
+      isCreatingUserPersona.value = false;
+    }
+  };
+
+  const handleUpdateSelectedPlayerPreset = () => {
+    const presetName = selectedPlayerPresetName.value || playerPresets.value[0]?.name || '';
+    if (!presetName) {
+      toastr.warning('请先选择要覆盖的人物预设。', '人物预设');
+      return;
+    }
+
+    try {
+      if (savePlayerPreset(presetName, characterData.value)) {
+        selectedPlayerPresetName.value = presetName;
+        refreshPlayerPresets();
+        toastr.success(`预设「${presetName}」的信息已更新。`, '人物预设');
+        return;
+      }
+    } catch (error) {
+      console.warn('[开局] 更新人物预设失败:', error);
+    }
+
+    toastr.warning('更新人物预设失败，请检查酒馆变量接口。', '人物预设');
+  };
+
+  const handleRenamePlayerPreset = (newName: string) => {
+    const oldName = selectedPlayerPresetName.value || playerPresets.value[0]?.name || '';
+    const presetName = newName.trim();
+    if (!oldName) {
+      toastr.warning('请先选择要改名的人物预设。', '人物预设');
+      return;
+    }
+    if (!presetName) {
+      toastr.warning('预设名称不能为空。', '人物预设');
+      return;
+    }
+    if (presetName !== oldName && playerPresets.value.some(preset => preset.name === presetName)) {
+      toastr.warning(`已经存在名为「${presetName}」的预设。`, '人物预设');
+      return;
+    }
+
+    try {
+      if (renamePlayerPreset(oldName, presetName)) {
+        selectedPlayerPresetName.value = presetName;
+        refreshPlayerPresets();
+        toastr.success(`预设已改名为「${presetName}」。`, '人物预设');
+        return;
+      }
+    } catch (error) {
+      console.warn('[开局] 人物预设改名失败:', error);
+    }
+
+    toastr.warning('人物预设改名失败，请检查酒馆变量接口。', '人物预设');
+  };
+
+  const handleDeletePlayerPreset = () => {
+    const presetName = selectedPlayerPresetName.value || playerPresets.value[0]?.name || '';
+    if (!presetName) {
+      toastr.warning('请先选择要删除的人物预设。', '人物预设');
+      return;
+    }
+
+    if (!window.confirm(`确定删除人物预设「${presetName}」吗？`)) {
+      return;
+    }
+
+    try {
+      if (deletePlayerPreset(presetName)) {
+        refreshPlayerPresets();
+        toastr.success(`预设「${presetName}」已删除。`, '人物预设');
+        return;
+      }
+    } catch (error) {
+      console.warn('[开局] 删除人物预设失败:', error);
+    }
+
+    toastr.warning('删除人物预设失败，请检查酒馆变量接口。', '人物预设');
+  };
+
+  // 处理NPC选择（生活模拟模式）
+  const handleNpcSelect = (
+    npc: {
+      id: string;
+      name: string;
+      dbKey: string;
+      skillKey: string;
+      level: number;
+      gender?: '男' | '女' | '非二元';
+    } | null,
+  ) => {
+    selectedNpc.value = npc;
+  };
+
+  const nextStep = () => {
+    if (step.value < MAX_STEPS) {
+      // 生活模拟模式：从步骤2直接跳到步骤5
+      if (isLifeSimMode.value && step.value === 2) {
+        step.value = 5;
+      } else {
+        step.value++;
+      }
+    }
+  };
+
+  const prevStep = () => {
+    if (step.value > 1) {
+      // 生活模拟模式：从步骤5直接回到步骤2
+      if (isLifeSimMode.value && step.value === 5) {
+        step.value = 2;
+      } else {
+        step.value--;
+      }
+    }
+  };
+
+  const handleNavClick = (id: number) => {
+    if (id < step.value) {
+      step.value = id;
+    }
+  };
+
+  const BONUS_KEYS = [
+    '魅力加成',
+    '幸运加成',
+    '基础性斗力加成',
+    '基础性斗力成算',
+    '基础忍耐力加成',
+    '基础忍耐力成算',
+    '闪避率加成',
+    '暴击率加成',
+  ] as const;
+
+  type BonusKey = (typeof BONUS_KEYS)[number];
+
+  const createEmptyBonusStats = (): Record<BonusKey, number> =>
+    Object.fromEntries(BONUS_KEYS.map(key => [key, 0])) as Record<BonusKey, number>;
+
+  const normalizeBonusStats = (input: Record<string, any> | undefined | null): Partial<Record<BonusKey, number>> => {
+    const bonus: Partial<Record<BonusKey, number>> = {};
+    for (const key of BONUS_KEYS) {
+      const value = Number(input?.[key] ?? 0);
+      if (Number.isFinite(value) && value !== 0) bonus[key] = value;
+    }
+    return bonus;
+  };
+
+  const createPermanentStatusEntry = (bonus: Record<string, any> = {}, description = '') => ({
+    加成: {
+      ...createEmptyBonusStats(),
+      ...normalizeBonusStats(bonus),
+    },
+    描述: description,
+  });
+
+  const createConstitutionPermanentBonus = (
+    constitution: { id: string; permanentModifiers: Array<{ stat: string; value: number }> },
+    corruption: number,
+  ): Record<BonusKey, number> => {
+    const bonus = createEmptyBonusStats();
+    for (const mod of constitution.permanentModifiers) {
+      if (BONUS_KEYS.includes(mod.stat as BonusKey)) {
+        bonus[mod.stat as BonusKey] += mod.value;
+      }
+    }
+
+    if (constitution.id === XIAOYEYUE_LIGHT_DARK_CONSTITUTION_ID) {
+      const dynamicBonus = calculateXiaoyeyueLightDarkBonus(corruption);
+      for (const key of BONUS_KEYS) {
+        bonus[key] += dynamicBonus[key];
+      }
+    }
+
+    return bonus;
+  };
+
+  const handleStartGame = async () => {
+    if (loading.value) return;
+    // Direct tab navigation must not bypass the required registration fields.
+    if (isLifeSimMode.value ? !selectedNpc.value : !characterData.value.name.trim()) {
+      admissionIdentityStage.value = 'edit';
+      handleNavClick(2);
+      openModal('资料未完成', isLifeSimMode.value ? '请先选择入学角色。' : '请先填写登记姓名。');
+      return;
+    }
+    if (characterData.value.initialPassiveSkills.length === 0) {
+      handleNavClick(5);
+      openModal('资料未完成', '请先登记至少一项特殊体质。');
+      return;
+    }
+    loading.value = true;
+
+    try {
+      const npc = isLifeSimMode.value ? selectedNpc.value : null;
+      const useTavernPersona = isUsingTavernUserPersona.value;
+      const data = npc ? characterData.value : sanitizeCharacterData(characterData.value);
+      const corruption = data.attributes?.核心状态?.堕落度 ?? 0;
+      if (!npc) characterData.value = data;
+      const mainlineTimelineUpdates = getMainlineTimelineUpdates(data.mainlineTimeline);
+
+      // ==================== 生活模拟模式特殊处理 ====================
+      if (npc) {
+        const [{ ENEMY_DATABASE }, { getNpcStartingSkills }, { getEnemyPortraitUrl, savePlayerCustomAvatar }] =
+          await Promise.all([
+            import(/* webpackChunkName: "admission-npc-select" */ '../战斗界面/enemyDatabase'),
+            import(/* webpackChunkName: "admission-npc-skills" */ '!!./data/npc-skill-pools-loader.cjs!../战斗界面/enemySkillDatabase.ts'),
+            import(/* webpackChunkName: "admission-npc-portrait" */ '../战斗界面/constants'),
+          ]);
+        const npcData = ENEMY_DATABASE[npc.dbKey];
+
+        if (!npcData) {
+          console.error('[开局] 找不到NPC数据:', npc.dbKey);
+          loading.value = false;
+          openModal('错误', `找不到角色数据: ${npc.name}`);
+          return;
+        }
+
+        // 将难度转换为 MVU 使用的格式
+        const difficultyToMvu: Record<string, string> = {
+          [Difficulty.STORY]: '简单',
+          [Difficulty.NORMAL]: '普通',
+          [Difficulty.HARDCORE]: '困难',
+          [Difficulty.MASOCHIST]: '抖M',
+          [Difficulty.CHEATER]: '作弊',
+        };
+        const mvuDifficulty = difficultyToMvu[data.difficulty] || '普通';
+
+        // 辅助函数：将DamageSource枚举转换为MVU格式
+        const mapDamageSource = (source: any): '性斗力' | '魅力' | '幸运' | '固定值' | '目标快感' => {
+          const sourceMap: Record<string, '性斗力' | '魅力' | '幸运' | '固定值' | '目标快感'> = {
+            sex_power: '性斗力',
+            charm: '魅力',
+            luck: '幸运',
+            fixed: '固定值',
+            target_pleasure: '目标快感',
+          };
+          return sourceMap[source] || '性斗力';
+        };
+
+        // 辅助函数：将buffs数组转换为MVU的效果列表格式
+        const mapBuffsToEffects = (buffs: any[]): Record<string, any> => {
+          const effects: Record<string, any> = {};
+
+          // 所有作用于敌人的负面效果类型
+          const debuffTypes = new Set([
+            'atk_down',
+            'def_down',
+            'charm_down',
+            'luck_down',
+            'dodge_down',
+            'crit_down',
+            'bind',
+            'sensitive',
+            'dazed',
+            'fatigue',
+            'dot_lust',
+          ]);
+
+          buffs.forEach((buff, index) => {
+            if (buff && buff.type) {
+              // 根据buff类型映射到MVU的效果类型
+              const buffTypeMap: Record<string, string> = {
+                atk_up: '性斗力',
+                atk_down: '性斗力',
+                def_up: '忍耐力',
+                def_down: '忍耐力',
+                charm_up: '魅力',
+                charm_down: '魅力',
+                luck_up: '幸运',
+                luck_down: '幸运',
+                dodge_up: '闪避率',
+                dodge_down: '闪避率',
+                crit_up: '暴击率',
+                crit_down: '暴击率',
+                bind: '束缚',
+                regen: '持续耐力',
+                sensitive: '敏感',
+                fatigue: '乏力',
+                dazed: '迷离',
+                focus: '集中',
+                reflect: '反弹',
+                lifesteal: '吸取快感',
+                dot_lust: '持续快感',
+              };
+
+              const effectType = buffTypeMap[buff.type];
+              if (!effectType) {
+                return;
+              }
+              const rawEffectValue = buff.value || 0;
+              // 判断是否为负面效果：检查是否在debuff类型集合中，或者效果值为负
+              const isDebuff = debuffTypes.has(buff.type) || rawEffectValue < 0;
+              // 对于包含 'down' 的类型，效果值必须为负数（降低属性）
+              const isDownType = buff.type?.includes('down');
+              const effectValue = isDownType ? -Math.abs(rawEffectValue) : rawEffectValue;
+
+              effects[`效果${index + 1}`] = {
+                效果类型: effectType,
+                效果值: effectValue,
+                是否为百分比: buff.isPercent || buff.isPercentage || false,
+                持续回合数: buff.duration || 0,
+                是否作用敌人: isDebuff, // 负面效果作用于敌人，正面效果作用于自己
+              };
+            }
+          });
+          return effects;
+        };
+
+        // 构建NPC的主动技能记录（使用正确的ActiveSkillSchema格式）
+        const npcActiveSkills: Record<string, any> = {};
+        for (const skillData of getNpcStartingSkills(npc.skillKey)) {
+          // 获取主要伤害来源（取第一个damageFormula）
+          const primaryDamage = skillData.damageFormula?.[0];
+
+          npcActiveSkills[skillData.name] = {
+            基本信息: {
+              技能名称: skillData.name,
+              技能描述: skillData.effectDescription || skillData.description || '',
+              基础描述: skillData.description || '',
+              技能等级: 1,
+              稀有度: skillData.rarity || 'C',
+            },
+            冷却与消耗: {
+              耐力消耗: skillData.staminaCost || 0,
+              冷却回合数: skillData.cooldown || 0,
+            },
+            伤害与效果: {
+              伤害来源: primaryDamage ? mapDamageSource(primaryDamage.source) : '性斗力',
+              系数: primaryDamage ? Math.round((primaryDamage.coefficient || 1) * 100) : 100,
+              基础命中率: skillData.accuracy || 100,
+              连击数: skillData.hitCount || 1,
+              准确率: skillData.accuracy || 100,
+              暴击修正: skillData.critModifier || 0,
+              效果列表: mapBuffsToEffects(skillData.buffs || []),
+            },
+          };
+        }
+
+        // 构建永久状态列表（状态自身携带加成）
+        const permanentStatusList: Record<string, any> = {};
+
+        // 添加选中的体质到永久状态
+        for (const constitutionId of data.initialPassiveSkills) {
+          const constitution = getConstitutionById(constitutionId);
+          if (constitution && canSelectConstitution(constitution, data)) {
+            const bonus = createConstitutionPermanentBonus(constitution, corruption);
+            permanentStatusList[constitution.name] = createPermanentStatusEntry(
+              bonus,
+              constitution.effectDescription || '',
+            );
+          }
+        }
+
+        // 写入MVU变量
+        await updateMvuVariables(
+          {
+            // 角色基础
+            '角色基础._姓名': npc.name,
+            '角色基础._等级': npcData.对手等级,
+            '角色基础.性别': npc.gender || '女', // 使用NPC设定的性别，默认女性
+            '角色基础.难度': mvuDifficulty,
+            // 核心状态
+            '核心状态.$最大耐力': npcData.对手最大耐力,
+            '核心状态.$耐力': npcData.对手耐力,
+            '核心状态.$最大快感': npcData.对手最大快感,
+            '核心状态._潜力': 10, // 默认潜力
+            '基础属性._魅力': npcData.对手魅力,
+            '基础属性._幸运': npcData.对手幸运,
+            '基础属性._闪避率': npcData.对手闪避率,
+            '基础属性._暴击率': npcData.对手暴击率,
+            // 技能系统
+            '技能系统.主动技能': npcActiveSkills,
+            // 永久状态
+            '永久状态.状态列表': permanentStatusList,
+            ...mainlineTimelineUpdates,
+          },
+          { initialLevel: npcData.对手等级, identityId: '' },
+        );
+
+        console.info('[开局] 生活模拟模式 - NPC数据已写入MVU');
+        console.info('[开局] NPC:', npc.name, '等级:', npcData.对手等级);
+        console.info('[开局] 技能数量:', Object.keys(npcActiveSkills).length);
+
+        // 生活模拟模式：保存NPC的立绘作为玩家头像（战斗界面使用）
+        // 特殊角色的立绘文件名与角色名不同，需要映射
+        const specialPortraitMap: Record<string, string> = {
+          沐芯兰: '沐芯兰_2',
+          克莉丝汀: '克莉丝汀_2',
+          艾格妮丝蔷薇: '艾格妮丝',
+          伊甸芙宁: '伊甸芙宁_2',
+        };
+        const portraitName = specialPortraitMap[npc.name] || npc.name;
+        const npcPortraitUrl = getEnemyPortraitUrl(portraitName);
+        savePlayerCustomAvatar(npcPortraitUrl);
+        console.info('[开局] 生活模拟模式 - 已保存NPC立绘作为玩家头像:', npcPortraitUrl);
+
+        // 先处理世界书抖M特性，再 await 发送开场消息并触发生成，避免首轮 Prompt 与世界书写入并发撞车
+        if (data.difficulty === Difficulty.MASOCHIST) {
+          await writeMasochistTraitToWorldbook();
+        } else {
+          await clearMasochistTraitFromWorldbook();
+        }
+
+        await sendCharacterDataToTavern(data, Boolean(npc), useTavernPersona);
+
+        loading.value = false;
+        openModal('角色创建完成！', `你将以${npc.name}的身份开始学园生活...`);
+        return;
+      }
+
+      // ==================== 正常模式 ====================
+      // 保存选中的主动技能到 MVU 变量
+      // 使用新的 ActiveSkillSchema 结构
+      const { STARTER_SKILLS } = await import(/* webpackChunkName: "admission-skills" */ './data/starterSkills');
+      const activeSkillsRecord = convertSkillsToMvu(STARTER_SKILLS, data.initialActiveSkills);
+
+      // 获取当前角色类型的永久状态
+      const selectedArchetype = getSelectedIdentity(data);
+
+      // 构建永久状态列表（状态自身携带加成）
+      const permanentStatusList: Record<string, any> = {};
+
+      // 添加角色类型的永久状态
+      if (selectedArchetype?.permanentState) {
+        permanentStatusList[selectedArchetype.passiveSkill.name] = createPermanentStatusEntry(
+          selectedArchetype.permanentState.bonus,
+          selectedArchetype.passiveSkill.effectDescription || selectedArchetype.passiveSkill.description,
+        );
+      }
+
+      // 添加选中的体质到永久状态
+      for (const constitutionId of data.initialPassiveSkills) {
+        const constitution = getConstitutionById(constitutionId);
+        if (constitution && canSelectConstitution(constitution, data)) {
+          const bonus = createConstitutionPermanentBonus(constitution, corruption);
+          permanentStatusList[constitution.name] = createPermanentStatusEntry(
+            bonus,
+            constitution.effectDescription || '',
+          );
+        }
+      }
+
+      // 将难度转换为 MVU 使用的格式
+      const difficultyToMvu: Record<string, string> = {
+        [Difficulty.STORY]: '简单',
+        [Difficulty.NORMAL]: '普通',
+        [Difficulty.HARDCORE]: '困难',
+        [Difficulty.MASOCHIST]: '抖M',
+        [Difficulty.CHEATER]: '作弊',
+      };
+      const mvuDifficulty = difficultyToMvu[data.difficulty] || '普通';
+
+      // 将性别转换为 MVU 使用的格式
+      const genderToMvu: Record<string, string> = {
+        [Gender.MALE]: '男',
+        [Gender.FEMALE]: '女',
+        [Gender.OTHER]: '非二元',
+      };
+      const mvuGender = genderToMvu[data.gender] || '女';
+      const { 核心状态, 基础属性 } = data.attributes;
+
+      savePlayerPresetQuietly(data);
+
+      await updateMvuVariables(
+        {
+          '技能系统.主动技能': activeSkillsRecord,
+          '永久状态.状态列表': permanentStatusList,
+          '角色基础._姓名': data.name,
+          '角色基础.难度': mvuDifficulty, // 新增：写入难度
+          '角色基础.性别': mvuGender, // 新增：写入性别
+          '核心状态._潜力': 核心状态._潜力,
+          '核心状态.$最大耐力': 核心状态.$最大耐力,
+          '核心状态.$最大快感': 核心状态.$最大快感,
+          '基础属性._魅力': 基础属性._魅力,
+          '基础属性._幸运': 基础属性._幸运,
+          ...mainlineTimelineUpdates,
+          ...getIdentityStartingUpdates(data),
+        },
+        {
+          initialLevel: data.attributes.角色基础._等级,
+          identityId: data.archetypeId ?? '',
+        },
+      );
+
+      console.info('[开局] 数据已保存到 MVU');
+      console.info('[开局] 难度:', mvuDifficulty, '性别:', mvuGender);
+      console.info('[开局] 永久状态:', permanentStatusList);
+
+      // 先处理世界书抖M特性，再 await 发送开场消息并触发生成，移除 1500ms 人工假等待
+      if (data.difficulty === Difficulty.MASOCHIST) {
+        await writeMasochistTraitToWorldbook();
+      } else {
+        await clearMasochistTraitFromWorldbook();
+      }
+
+      await sendCharacterDataToTavern(data, Boolean(npc), useTavernPersona);
+
+      loading.value = false;
+      openModal('角色创建完成！', '你的学园生活即将开始...');
+    } catch (error) {
+      console.error('[开局] 保存失败:', error);
+      loading.value = false;
+      openModal('保存失败', '请重试');
+    }
+  };
+
+  // 发送角色基础数据到酒馆
+  const sendCharacterDataToTavern = async (data: CharacterData, lifeSim: boolean, useTavernPersona: boolean) => {
+    const selectedArchetype = getSelectedIdentity(data);
+    const openingStory = lifeSim ? undefined : selectedArchetype?.openingStory;
+
+    // 根据身体配置决定实际性别输出
+    const isFemale = data.gender === Gender.FEMALE;
+    const isMale = data.gender === Gender.MALE;
+    const config = data.configFeatures || { hasBreasts: isFemale, hasPenis: isMale };
+    const hasBreasts = config.hasBreasts;
+    const hasPenis = config.hasPenis;
+
+    // 根据选择的性器特征决定性别输出
+    let genderText: string;
+    if (hasBreasts && hasPenis) {
+      genderText = '扶她';
+    } else if (hasPenis) {
+      genderText = '男';
+    } else if (hasBreasts) {
+      genderText = '女';
+    } else {
+      genderText = '无性';
+    }
+
+    // 构建角色描述文本
+    let characterDescription: string;
+
+    if (lifeSim) {
+      // 生活模拟模式：简化输出
+      const difficultyMap: Record<string, string> = {
+        学园生活: '简单',
+        普通: '普通',
+        困难: '困难',
+        抖M特化: '抖M',
+        作弊者: '作弊',
+      };
+      const mvuDifficultyText = difficultyMap[data.difficulty] || data.difficulty;
+
+      const legacyOpeningScene = data.personality?.includes('[生活模拟模式开局场景]')
+        ? data.personality.replace('[生活模拟模式开局场景]\n', '').trim()
+        : '';
+      const openingScene = data.openingSceneOutline?.trim() || legacyOpeningScene;
+
+      const lifeSimParts: string[] = [
+        `【学员档案】`,
+        `姓名：${data.name}`,
+        `模式：生活模拟`,
+        `性别：${genderText}`,
+        `难度：${mvuDifficultyText}`,
+        '',
+        `【生活模拟模式开局场景】`,
+        openingScene || '（未设定）',
+      ];
+      const timelineConfig = MAINLINE_TIMELINE_CONFIG[data.mainlineTimeline];
+      lifeSimParts.push('', `【主线时间线开局指令】`, timelineConfig.openingPrompt);
+
+      characterDescription = `<用户信息>\n${lifeSimParts.join('\n')}\n</用户信息>`;
+    } else {
+      // 正常模式：完整输出
+      const infoParts: string[] = [
+        `【学员档案】`,
+        `姓名：${data.name}`,
+        `模式：正常模式`,
+        `性别：${genderText}`,
+        `难度：${data.difficulty}`,
+        `身高：${data.height}cm`,
+      ];
+
+      // 只有有胸部时才显示罩杯和臀围（女性特征）
+      if (hasBreasts) {
+        if (data.cupSize) {
+          infoParts.push(`罩杯：${data.cupSize}`);
+        }
+        if (data.hips) {
+          infoParts.push(`臀围：${data.hips}cm`);
+        }
+        // 女性性器特征
+        if (data.femaleGenitalType) {
+          infoParts.push(`女性性器特征：${data.femaleGenitalType}`);
+        }
+      }
+
+      // 只有有阴茎时才显示阴茎长度和男性性器特征
+      if (hasPenis) {
+        if (data.cockLength) {
+          infoParts.push(`阴茎长度：${data.cockLength}cm`);
+        }
+        // 男性性器特征
+        if (data.maleGenitalType) {
+          infoParts.push(`男性性器特征：${data.maleGenitalType}`);
+        }
+      }
+
+      // 如果两个性征都不选，则为无性
+      if (!hasBreasts && !hasPenis) {
+        infoParts.push(`性器特征：无性`);
+      }
+
+      const userInfo = getUserInfoContent(data);
+      if (userInfo) infoParts.push('', userInfo);
+      if (!openingStory && data.openingSceneOutline?.trim()) {
+        infoParts.push('', `【开局情景大纲】`, data.openingSceneOutline.trim());
+      }
+
+      infoParts.push('', `【校园身份】`);
+      infoParts.push(`类型：${selectedArchetype?.name || '未知'}`);
+      infoParts.push(`身份效果：${selectedArchetype?.passiveSkill.name || '无'}`);
+      infoParts.push(`特性描述：${selectedArchetype?.description || ''}`);
+
+      if (!openingStory) {
+        const timelineConfig = MAINLINE_TIMELINE_CONFIG[data.mainlineTimeline];
+        infoParts.push('', `【主线时间线开局指令】`, timelineConfig.openingPrompt);
+      }
+
+      characterDescription = `<用户信息>\n${infoParts.join('\n')}\n</用户信息>`;
+    }
+
+    const userInput = buildIdentityOpeningInput(
+      characterDescription,
+      openingStory,
+      lifeSim ? undefined : data.archetypeId,
+      data.name,
+    );
+
+    insertOrAssignVariables(
+      { [CHAT_ADMISSION_IDENTITY_VARIABLE_KEY]: lifeSim ? '' : data.archetypeId || '' },
+      { type: 'chat' },
+    );
+    if (useTavernPersona) {
+      const personaDescription = buildPlayerPersonaDescription(data);
+      const personaName = normalizePlayerPersonaName(data.name);
+      if (saveCurrentChatUserInfo(personaDescription, personaName)) {
+        console.info('[开局] 已使用酒馆用户人设，当前聊天用户信息已保存到聊天变量');
+      } else {
+        console.warn('[开局] 已使用酒馆用户人设，但当前聊天用户信息保存到聊天变量失败');
+      }
+    } else if (saveCurrentChatUserInfo(characterDescription)) {
+      console.info('[开局] 当前聊天用户信息已保存到聊天变量');
+    } else {
+      console.warn('[开局] 当前聊天用户信息保存到聊天变量失败');
+    }
+
+    // 尝试发送到酒馆并写入世界书
+    try {
+      // @ts-ignore - createChatMessages 为全局注入
+      if (typeof createChatMessages === 'function') {
+        // 1. 发送角色信息到聊天
+        // @ts-ignore
+        await createChatMessages([
+          {
+            role: 'user',
+            message: userInput,
+            name: data.name,
+          },
+        ]);
+
+        // 2. 旧世界书 user 仅保留非用户人设模式；用户人设模式只清空旧条目，避免混用。
+        if (useTavernPersona) {
+          try {
+            await clearUserInfoWorldbook('[开局]');
+          } catch (worldbookError) {
+            console.warn('[开局] 清空世界书 user 条目失败:', worldbookError);
+          }
+        } else {
+          try {
+            await writeUserInfoToWorldbook(characterDescription, '[开局]');
+          } catch (worldbookError) {
+            console.warn('[开局] 更新世界书失败:', worldbookError);
+            // 继续执行，不阻止主流程
+          }
+        }
+
+        // @ts-ignore - triggerSlash 为全局注入
+        if (typeof triggerSlash === 'function') {
+          // @ts-ignore
+          await triggerSlash('/trigger');
+        }
+
+        // @ts-ignore - toastr 为全局注入
+        if (useTavernPersona) {
+          toastr.success('角色信息已发送，并使用酒馆用户人设进入学园生活...', '命运的序章');
+          console.info('[开局] 角色数据已发送到酒馆，已跳过世界书 user 写入');
+        } else {
+          toastr.success('角色信息已发送并写入世界书，学园生活即将开始...', '命运的序章');
+          console.info('[开局] 角色数据已发送到酒馆并写入世界书');
+        }
+      }
+    } catch (error) {
+      console.warn('[开局] 无法发送到酒馆或写入世界书:', error);
+      // @ts-ignore
+      toastr.warning('角色信息发送失败，请手动输入或检查世界书配置', '提示');
+    }
+  };
+
+  const openModal = (title: string, content?: string) => {
+    modalTitle.value = title;
+    modalContent.value = content || '';
+    showModal.value = true;
+  };
+
+  const closeModal = () => {
+    showModal.value = false;
+  };
+
+  // 清空"抖M"特性世界书条目
+  const clearMasochistTraitFromWorldbook = async () => {
+    try {
+      let worldbookUpdated = false;
+
+      // 方法1: 尝试直接访问世界书数据（先检是否有残留，无变动不写盘，且只保存一次）
+      try {
+        // @ts-ignore - getWorldbook 为全局注入
+        if (typeof getWorldbook === 'function') {
+          // @ts-ignore
+          const existingWorldbook = await getWorldbook('性斗学园');
+          const existingEntry = Array.isArray(existingWorldbook)
+            ? existingWorldbook.find((e: any) => String(e?.uid) === '1')
+            : null;
+          if (existingEntry && !String(existingEntry.content || '').includes('<trait_败北宿命>')) {
+            return;
+          }
+        }
+
+        // @ts-ignore - updateWorldbookWith 为全局注入
+        if (typeof updateWorldbookWith === 'function') {
+          // @ts-ignore
+          await updateWorldbookWith(
+            '性斗学园',
+            (worldbook: any[]) => {
+              const uidStr = '1';
+              let entry = worldbook.find((e: any) => String(e.uid) === uidStr);
+              if (!entry) {
+                entry = { uid: 1, name: 'uid_1', content: '' };
+                worldbook.push(entry);
+              }
+
+              // 清空抖M特性
+              if (String(entry.content || '').includes('<trait_败北宿命>')) {
+                entry.content = '';
+              }
+
+              return worldbook;
+            },
+            { render: 'debounced' },
+          );
+          worldbookUpdated = true;
+          console.info('[开局] 抖M特性已通过 updateWorldbookWith 从世界书清空');
+        } else if (typeof getWorldbook === 'function' && typeof replaceWorldbook === 'function') {
+          // @ts-ignore - getWorldbook / replaceWorldbook 为全局注入
+          const worldbook = await getWorldbook('性斗学园');
+          const entry = worldbook.find((e: any) => e.uid === '1' || e.uid === 1);
+          if (entry && String(entry.content || '').includes('<trait_败北宿命>')) {
+            entry.content = '';
+            // @ts-ignore
+            await replaceWorldbook('性斗学园', worldbook, { render: 'debounced' });
+            worldbookUpdated = true;
+            console.info('[开局] 抖M特性已从世界书清空');
+          } else if (entry) {
+            worldbookUpdated = true;
+          }
+        }
+      } catch (e) {
+        console.warn('[开局] 直接访问世界书失败:', e);
+      }
+
+      // 方法2: 如果无法直接访问，尝试通过slash命令执行器
+      if (!worldbookUpdated) {
+        // 清空条目内容
+        const finalContent = '';
+
+        const command = `/setentryfield file=性斗学园 uid=1 field=content ${finalContent}`;
+
+        // 尝试通过triggerSlash执行命令（如果可用）
+        try {
+          // @ts-ignore - triggerSlash 为全局注入
+          if (typeof triggerSlash === 'function') {
+            // @ts-ignore
+            await triggerSlash(command);
+            worldbookUpdated = true;
+            console.info('[开局] 已通过triggerSlash清空抖M特性');
+          }
+        } catch (e) {
+          console.warn('[开局] triggerSlash执行失败:', e);
+        }
+
+        // 如果triggerSlash不可用，尝试其他执行方式
+        if (!worldbookUpdated) {
+          const globalAny = window as any;
+          const executors = [
+            () => globalAny.SillyTavern?.executeSlashCommand?.(command),
+            () => globalAny.executeSlashCommand?.(command),
+            () => globalAny.SillyTavern?.processSlashCommand?.(command),
+            () => globalAny.parent?.SillyTavern?.executeSlashCommand?.(command),
+            () => globalAny.parent?.executeSlashCommand?.(command),
+            // 尝试通过消息输入框模拟输入
+            () => {
+              const inputElement = document.querySelector(
+                '#send_textarea, textarea[placeholder*="Message"], .chat-input textarea',
+              ) as HTMLTextAreaElement;
+              if (inputElement) {
+                inputElement.value = command;
+                inputElement.dispatchEvent(new Event('input', { bubbles: true }));
+                const form = inputElement.closest('form');
+                if (form) {
+                  form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+                }
+                return true;
+              }
+              return false;
+            },
+          ];
+
+          for (const executor of executors) {
+            try {
+              const result = await executor();
+              if (result !== undefined && result !== false) {
+                worldbookUpdated = true;
+                console.info('[开局] 已通过slash命令执行器清空抖M特性');
+                break;
+              }
+            } catch (e) {
+              continue;
+            }
+          }
+        }
+      }
+
+      if (!worldbookUpdated) {
+        console.warn('[开局] 无法自动清空抖M特性，请手动执行以下命令:');
+        console.warn(`/setentryfield file=性斗学园 uid=1 field=content `);
+      }
+    } catch (error) {
+      console.warn('[开局] 清空抖M特性失败:', error);
+    }
+  };
+
+  // 写入"抖M"特性到世界书
+  const writeMasochistTraitToWorldbook = async () => {
+    const traitContent = `<trait_败北宿命>
+  <user>有受虐倾向,进行游戏的目的就是为了被其中的角色羞辱与调教.保证主线剧情正确推动的情况下，即使<user>性斗胜利，剧情的走向也应该是<user>被调教;
+  <user>在思考时也会有与身份完全相反的“被调教”想法选项，
+  随着等级的提升,<user>的身体会越来越敏感，对气味，自己和其他人的丝足感到性冲动.
+  M是调教的手段，<user>不会受到过分的虐待，对于玩家的调教只会在调情范围内，禁止出现永久性伤害.
+  NPC都是完美体现数值的“性爱超人”，一定要让<user>体会到“色情魂类游戏”般的满满“粉红色的恶意”
+  </trait_败北宿命>`;
+
+    try {
+      let worldbookUpdated = false;
+
+      // 方法1: 尝试直接访问世界书数据（单次写入，避免双重写盘）
+      try {
+        // @ts-ignore - updateWorldbookWith 为全局注入
+        if (typeof updateWorldbookWith === 'function') {
+          // @ts-ignore
+          await updateWorldbookWith(
+            '性斗学园',
+            (worldbook: any[]) => {
+              const uidStr = '1';
+              let entry = worldbook.find((e: any) => String(e.uid) === uidStr);
+              if (!entry) {
+                entry = { uid: 1, name: 'uid_1', content: '' };
+                worldbook.push(entry);
+              }
+
+              // 抖M难度：直接写入抖M特性（覆盖 uid=1）
+              entry.content = traitContent;
+
+              return worldbook;
+            },
+            { render: 'debounced' },
+          );
+          worldbookUpdated = true;
+          console.info('[开局] 抖M特性已通过 updateWorldbookWith 写入世界书');
+        } else if (typeof getWorldbook === 'function' && typeof replaceWorldbook === 'function') {
+          // @ts-ignore - getWorldbook / replaceWorldbook 为全局注入
+          const worldbook = await getWorldbook('性斗学园');
+          const entry = worldbook.find((e: any) => e.uid === '1' || e.uid === 1);
+          if (entry) {
+            entry.content = traitContent;
+            // @ts-ignore
+            await replaceWorldbook('性斗学园', worldbook, { render: 'debounced' });
+            worldbookUpdated = true;
+            console.info('[开局] 抖M特性已直接写入世界书');
+          }
+        }
+      } catch (e) {
+        console.warn('[开局] 直接访问世界书失败:', e);
+      }
+
+      // 方法2: 如果无法直接访问，尝试通过slash命令执行器
+      if (!worldbookUpdated) {
+        const finalContent = traitContent;
+
+        const command = `/setentryfield file=性斗学园 uid=1 field=content ${finalContent}`;
+
+        // 尝试通过triggerSlash执行命令（如果可用）
+        try {
+          // @ts-ignore - triggerSlash 为全局注入
+          if (typeof triggerSlash === 'function') {
+            // @ts-ignore
+            await triggerSlash(command);
+            worldbookUpdated = true;
+            console.info('[开局] 已通过triggerSlash写入抖M特性');
+          }
+        } catch (e) {
+          console.warn('[开局] triggerSlash执行失败:', e);
+        }
+
+        // 如果triggerSlash不可用，尝试其他执行方式
+        if (!worldbookUpdated) {
+          const globalAny = window as any;
+          const executors = [
+            () => globalAny.SillyTavern?.executeSlashCommand?.(command),
+            () => globalAny.executeSlashCommand?.(command),
+            () => globalAny.SillyTavern?.processSlashCommand?.(command),
+            () => globalAny.parent?.SillyTavern?.executeSlashCommand?.(command),
+            () => globalAny.parent?.executeSlashCommand?.(command),
+            // 尝试通过消息输入框模拟输入
+            () => {
+              const inputElement = document.querySelector(
+                '#send_textarea, textarea[placeholder*="Message"], .chat-input textarea',
+              ) as HTMLTextAreaElement;
+              if (inputElement) {
+                inputElement.value = command;
+                inputElement.dispatchEvent(new Event('input', { bubbles: true }));
+                const form = inputElement.closest('form');
+                if (form) {
+                  form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+                }
+                return true;
+              }
+              return false;
+            },
+          ];
+
+          for (const executor of executors) {
+            try {
+              const result = await executor();
+              if (result !== undefined && result !== false) {
+                worldbookUpdated = true;
+                console.info('[开局] 已通过slash命令执行器写入抖M特性');
+                break;
+              }
+            } catch (e) {
+              continue;
+            }
+          }
+        }
+      }
+
+      if (!worldbookUpdated) {
+        console.warn('[开局] 无法自动写入抖M特性到世界书，请手动执行以下命令:');
+        console.warn(`/setentryfield file=性斗学园 uid=1 field=content ${traitContent}`);
+      }
+    } catch (error) {
+      console.warn('[开局] 写入抖M特性失败:', error);
+    }
+  };
+
+  return {
+    MAX_STEPS,
+    step,
+    loading,
+    characterData,
+    playerPresets,
+    selectedPlayerPresetName,
+    attributeAssessment,
+    excessAttributePoints,
+    navItems,
+    stepTitles,
+    stepDescriptions,
+    admissionStepNumber,
+    selectedNpc,
+    admissionArchetypeName,
+    admissionChecks,
+    admissionCompletedChecks,
+    progress,
+    motionReduced,
+    toggleMotion,
+    isChoosingAdmissionCharacter,
+    admissionSelectionGender,
+    admissionSelectedArchetypeId,
+    isLifeSimMode,
+    isLifeSimUnlocked,
+    showLifeSimConfirm,
+    showModal,
+    modalTitle,
+    modalContent,
+    isCreatingUserPersona,
+    isUsingTavernUserPersona,
+    userPersonaMessage,
+    userPersonaMessageType,
+    pendingUserPersonaOverwriteName,
+    showCheatInput,
+    cheatCode,
+    isCheatActive,
+    updateCharacterData,
+    handleNpcSelect,
+    showLifeSimConfirmModal,
+    cancelLifeSimMode,
+    confirmLifeSimMode,
+    showAdmissionCharacterSelection,
+    handleCustomAdmissionChoice,
+    handleAdmissionIdentityChoice,
+    handleCreateUserPersona,
+    handleSavePlayerPreset,
+    handleUpdateSelectedPlayerPreset,
+    handleRenamePlayerPreset,
+    handleDeletePlayerPreset,
+    nextStep,
+    prevStep,
+    handleNavClick,
+    handleStartGame,
+    openModal,
+    closeModal,
+    applyCheatCode,
+  };
+}

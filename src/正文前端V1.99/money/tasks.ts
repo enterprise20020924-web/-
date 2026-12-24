@@ -127,13 +127,14 @@ export function isFixedMoneyTask(name: string, task: Record<string, any>) {
 }
 export function collectMoneyTasks(statData: Record<string, any>): MoneyTask[] {
   const system = statData.任务系统 ?? {};
-  const result: MoneyTask[] = [];
+  let result: Map<string, MoneyTask> | undefined;
   const append = (name: string, value: unknown, group: MoneyTask['group']) => {
     if (!name || !value || typeof value !== 'object' || Array.isArray(value)) return;
     const task = value as Record<string, any>;
     const actualName = String(task.名称 || name);
-    result.push({
-      key: task.任务ID ? 'id:' + String(task.任务ID) : 'name:' + taskNameKey(actualName),
+    const key = task.任务ID ? 'id:' + String(task.任务ID) : 'name:' + taskNameKey(actualName);
+    (result ??= new Map()).set(key, {
+      key,
       name: actualName,
       value: task,
       group,
@@ -143,15 +144,18 @@ export function collectMoneyTasks(statData: Record<string, any>): MoneyTask[] {
   append(system.主线任务?.名称 ?? '', system.主线任务, 'main');
   for (const [name, task] of Object.entries(system.支线任务 ?? {})) append(name, task, 'side');
   for (const [name, task] of Object.entries(system.自由任务 ?? {})) append(name, task, 'free');
-  return [...new Map(result.map(task => [task.key, task])).values()];
+  return result ? [...result.values()] : [];
 }
 export function taskIsComplete(task: Record<string, any>) {
   return ['已完成', '完成', '已领取', '已结算'].includes(String(task.状态 ?? ''));
 }
+export function completedTaskName(record: string | { 名称?: unknown }) {
+  return typeof record === 'string' ? record : String(record?.名称 ?? '');
+}
 export function completedTaskNames(statData: Record<string, any>): string[] {
   const records = statData.任务系统?.已完成记录;
   return Array.isArray(records)
-    ? records.map(record => taskNameKey(typeof record === 'string' ? record : record?.名称)).filter(Boolean)
+    ? records.map(record => taskNameKey(completedTaskName(record))).filter(Boolean)
     : [];
 }
 export function completionIncludes(names: string[], name: string) {

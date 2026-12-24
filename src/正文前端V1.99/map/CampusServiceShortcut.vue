@@ -1,7 +1,7 @@
 <template>
   <button
     type="button"
-    class="amami-map-quick-tab amami-map-bank-tab"
+    class="amami-map-bank-tab"
     :class="{
       'amami-map-shop-tab': kind === 'shop',
       'amami-map-jobs-tab': kind === 'jobs',
@@ -19,12 +19,9 @@
       <path d="M1 1h236l10 10v43l-9 9H1Z" fill="none" stroke="#fff" stroke-width="2" />
       <path d="M8 59h75m6 0h11" stroke="#b9d9e9" />
     </svg>
-    <span class="amami-map-bank-copy">
-      <span class="amami-map-bank-title"
-        ><MapIcon :name="shortcutIcons[kind]" /><strong>{{ label }}</strong></span
-      >
-      <small>{{ caption }}</small>
-    </span>
+    <span class="amami-map-bank-title"
+      ><MapIcon :name="shortcutIcons[kind]" /><strong>{{ label }}</strong></span
+    >
     <MapIcon class="amami-map-bank-arrow" name="chevron" />
   </button>
 </template>
@@ -32,6 +29,6 @@
 <script setup lang="ts">
 import MapIcon from './MapIcon.vue';
 const shortcutIcons = { bank: 'bank', shop: 'shop', jobs: 'work', training: 'battle' } as const;
-defineProps<{ kind: 'bank' | 'shop' | 'jobs' | 'training'; label: string; caption: string; artwork: string }>();
+defineProps<{ kind: 'bank' | 'shop' | 'jobs' | 'training'; label: string; artwork: string }>();
 defineEmits<{ open: [] }>();
 </script>

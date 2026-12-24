@@ -21,6 +21,7 @@ export function areDialogueMapsEqual(left: DialogueMapEntry[], right: DialogueMa
       entry.anchor === nextEntry.anchor &&
       entry.speaker === nextEntry.speaker &&
       entry.focus === nextEntry.focus &&
+      entry.mood === nextEntry.mood &&
       entry.kind === nextEntry.kind
     );
   });

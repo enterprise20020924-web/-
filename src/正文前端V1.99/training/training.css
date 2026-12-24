@@ -1,796 +1,913 @@
 .amami-training {
-  --training-white: #fff5e9;
-  --training-faint: #e7aaa9;
+  --tr-alloy: #9cc8fe;
+  --tr-alloy-hi: #fffffa;
+  --tr-alloy-shade: #416db0;
+  --tr-glass: #081630;
+  --tr-void: #040d34;
+  --tr-cut: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
   position: absolute;
   inset: 0;
-  container: amami-training / size;
   overflow: hidden;
   isolation: isolate;
-  background: #4c020f;
-  color: var(--training-white);
+  container: amami-training / size;
+  background: var(--tr-deep);
+  color: white;
   color-scheme: dark;
   font:
-    15px/1.5 'MiSans',
+    650 15px/1.4 'MiSans',
     'Noto Sans SC',
     'Microsoft YaHei',
     sans-serif;
-  animation: amami-training-enter 260ms ease-out;
+  animation: tr-in 0.25s ease-out backwards;
+  user-select: none;
 }
 .amami-training *,
-.amami-training *::before,
-.amami-training *::after {
+.amami-training *::after,
+.amami-training *::before {
   box-sizing: border-box;
 }
 .amami-training button {
-  font: inherit;
   color: inherit;
+  font: inherit;
   cursor: pointer;
+  background: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
   -webkit-tap-highlight-color: transparent;
+  transition:
+    background 0.16s,
+    filter 0.18s,
+    opacity 0.2s;
 }
-.amami-training button:focus-visible {
-  outline: 2px solid #fff2d5;
-  outline-offset: 4px;
+.amami-training button:focus-visible,
+.amami-training input:focus-visible {
+  outline: 2px solid #ffe874;
+  outline-offset: -3px;
+}
+.amami-training button:disabled {
+  cursor: default;
+  opacity: 0.48;
 }
 .amami-training .amami-map-icon {
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
+  flex: none;
+  width: 1.26em;
+  height: 1.26em;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
 }
-.amami-training-backdrop {
+.amami-training-backdrop,
+.amami-training-gl,
+.amami-training-slash-fx,
+.tr-spine {
   position: absolute;
   inset: 0;
-  z-index: -2;
   width: 100%;
   height: 100%;
   pointer-events: none;
 }
-.amami-training::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  border: 1px solid #ffb39240;
-  pointer-events: none;
-  background: linear-gradient(180deg, #11000740, transparent 20% 70%, #1a000950);
+.amami-training-backdrop,
+.amami-training-gl {
+  z-index: 0;
 }
-.amami-training-sigil-orbit {
-  animation: amami-training-orbit 180s linear infinite;
+.amami-training-slash-fx {
+  z-index: 3;
+}
+.amami-training [data-kind='luna'],
+.amami-training[data-emblem='luna'] {
+  --tr-body-light: #fffefc;
+  --tr-body-mid: #b4c5d9;
+  --tr-body-shadow: #233356;
+  --tr-body-rim: #e0e8ff;
+}
+.amami-training [data-kind='terra'],
+.amami-training[data-emblem='terra'] {
+  --tr-body-light: #a0f2ff;
+  --tr-body-mid: #0875cf;
+  --tr-body-shadow: #07266a;
+  --tr-body-rim: #72d6ff;
+}
+.amami-training [data-kind='sol'],
+.amami-training[data-emblem='sol'] {
+  --tr-body-light: #fffee9;
+  --tr-body-mid: #ffb126;
+  --tr-body-shadow: #8a1803;
+  --tr-body-rim: #ffc74d;
+}
+.training-border {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  transition: opacity 0.32s;
+  overflow: clip;
+}
+.is-observing .training-border,
+.is-observing .amami-training-slash-fx {
+  opacity: 0;
+  pointer-events: none;
+}
+.tr-spine {
+  z-index: 1;
 }
 .amami-training-header {
-  height: 66px;
   display: flex;
-  align-items: center;
-  gap: 18px;
   position: relative;
   z-index: 3;
-  padding: 0 28px 0 20px;
-  border-bottom: 1px solid #e8928530;
-  background: linear-gradient(90deg, #200009e6, #4a030c80 45%, #5a031350);
-}
-.amami-training-back {
-  display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 38px;
-  padding: 6px 14px 6px 10px;
-  border: 1px solid #d9867e70;
-  border-radius: 2px;
-  background: #1a020840;
-  font-size: 12px !important;
+  height: calc(clamp(54px, 8.9cqh, 120px) + var(--bp-safe-top, 0px));
+  gap: 1.35cqw;
+  padding: calc(1cqh + var(--bp-safe-top, 0px)) max(2cqw, var(--bp-safe-right, 0px)) 0.8cqh
+    max(1.6cqw, var(--bp-safe-left, 0px));
+}
+.amami-training-header .amami-training-back {
+  display: grid;
+  place-items: center;
+  background: var(--tr-void);
+  clip-path: var(--tr-cut);
+  width: clamp(48px, 5cqw, 88px);
+  height: clamp(36px, 5.35cqh, 64px);
+  font-size: clamp(18px, 1.75cqw, 30px);
+  box-shadow: inset 0 -3px var(--tr-cold);
 }
 .amami-training-back:hover {
-  background: #8b192a80;
-  border-color: #efb0a8;
+  color: var(--tr-cold);
 }
-.amami-training-heading {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-.amami-training-heading > span {
-  width: 5px;
-  height: 22px;
-  background: #ecada2;
-  transform: skew(-16deg);
-}
-.amami-training-heading h1 {
-  font-size: clamp(17px, 1.7cqw, 23px);
-  letter-spacing: 0.13em;
+.amami-training-header h1 {
   margin: 0;
-  font-weight: 800;
+  white-space: nowrap;
+  font-size: clamp(24px, min(3.1cqw, 5.6cqh), 70px);
+  line-height: 1.1;
+  font-weight: 1000;
+  letter-spacing: 0.03em;
+  text-shadow:
+    2px 4px #04103b,
+    1px 2px var(--tr-energy);
+  transform: rotate(-4deg) skew(-9deg);
 }
 .amami-training-modes {
-  display: flex;
-  gap: 12px;
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  font-size: clamp(15px, 1.36cqw, 26px);
 }
 .amami-training-modes button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-width: 126px;
-  min-height: 38px;
-  padding: 5px 18px;
-  border: 1px solid #dc8c8770;
-  border-radius: 2px 10px 2px 10px;
-  background: #32010b99;
-  color: #d19c9c;
-  font-size: 14px;
+  gap: 0.54em;
+  min-width: 7em;
+  padding: 0.62em 1.1em;
+  line-height: 1.13;
+  font-weight: 900;
+  color: #d6e2ff;
+  background: #06103dd9;
+  clip-path: var(--tr-cut);
+  box-shadow: inset 0 -2px var(--tr-cold);
 }
 .amami-training-modes button[aria-pressed='true'] {
-  color: #fff4e8;
-  border-color: #ffe1cc;
-  background: linear-gradient(110deg, #99091c, #e21b29);
-  box-shadow:
-    0 0 16px #ff322e40,
-    inset 0 0 10px #ffb17d26;
+  background: var(--tr-cold);
+  color: #070c37;
+  box-shadow: inset 0 -3px #fff;
+}
+.amami-training-modes button:hover {
+  filter: brightness(1.28);
 }
 .amami-training-scene {
-  position: relative;
-  height: calc(100% - 94px);
+  position: absolute;
+  inset: 0;
 }
 .amami-training-character {
   position: absolute;
-  z-index: 1;
+  width: 100%;
+  height: 100%;
   inset: 0;
   pointer-events: none;
 }
 .amami-training-character img {
   position: absolute;
-  height: 174%;
+  height: 160%;
+  top: 6%;
   width: auto;
   max-width: none;
-  top: 0;
-  left: 64%;
-  transform: translateX(-50%);
-  filter: drop-shadow(0 0 20px #21000880);
-  user-select: none;
+  left: 60.5%;
+  transform: translate3d(calc(-50% + var(--tr-char-x, 0px)), var(--tr-char-y, 0px), 0);
+  filter: drop-shadow(2px 4px 7px #02092992);
+}
+.amami-training-character::after {
+  position: absolute;
+  content: '';
+  inset: auto 18% -6% 25%;
+  height: 25%;
+  background: radial-gradient(ellipse at 50% 119%, var(--tr-deep), transparent 68%);
 }
 .amami-training-stages {
   position: absolute;
-  z-index: 2;
-  top: 17px;
-  bottom: 24px;
-  left: 25px;
-  width: clamp(260px, 32cqw, 440px);
+  z-index: 3;
+  top: 16%;
+  bottom: 8%;
   display: flex;
   flex-direction: column;
-}
-.amami-training-stages-heading {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-  padding: 0 7px;
-  margin-bottom: 8px;
-  flex-shrink: 0;
-}
-.amami-training-stages-heading > span {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.2em;
-}
-.amami-training-stages-heading > small {
-  font-size: 10px;
-  color: #dfa49b;
-  letter-spacing: 0.15em;
-}
-.amami-training-stages-heading i {
-  height: 1px;
-  background: linear-gradient(90deg, #e9aa9a80, transparent);
-  flex: 1;
+  justify-content: center;
+  left: max(1.6cqw, var(--bp-safe-left, 0px));
+  width: clamp(260px, 32.6cqw, 690px);
 }
 .amami-training-step {
+  flex: none;
+  width: 64px;
+  height: clamp(32px, 5.6cqh, 54px);
   align-self: center;
   display: grid;
   place-items: center;
-  border: 0;
-  background: transparent;
-  height: 36px;
-  width: 78px;
-  padding: 2px 15px;
-  filter: drop-shadow(0 0 7px #ff9e8b);
-  flex-shrink: 0;
+  color: white;
 }
-.amami-training-step svg {
-  width: 40px;
-  height: 25px;
-  fill: none;
-  stroke: #fff4e4;
-  stroke-width: 3;
-  stroke-linejoin: miter;
+.amami-training-step .amami-map-icon {
+  width: 30px;
+  height: 30px;
+  stroke-width: 2.8;
+  transform: rotate(-90deg);
+  filter: drop-shadow(0 2px 1px #02052199);
 }
-.amami-training-step:hover {
-  filter: drop-shadow(0 0 12px #ffe4cb);
+.amami-training-step.is-next .amami-map-icon {
+  transform: rotate(90deg);
 }
-.amami-training-step:disabled {
-  opacity: 0.24;
-  cursor: default;
-  filter: none;
+.amami-training-step:hover:not(:disabled) {
+  color: var(--tr-cold);
 }
 .amami-training-stage-list {
-  flex: 1;
   min-height: 0;
+  flex: 1;
+  max-height: min(51cqh, 44cqw);
   display: grid;
   grid-template-rows: repeat(3, minmax(0, 1fr));
-  gap: clamp(12px, 2.5cqh, 26px);
-  padding: 8px 0;
+  gap: clamp(9px, 2cqh, 28px);
 }
 .amami-training-stage {
+  --orb-size: min(clamp(70px, 8.8cqw, 186px), 14.8cqh);
   position: relative;
-  min-height: 0;
-  width: 100%;
   display: flex;
+  min-height: 0;
   align-items: center;
-  gap: 10px;
-  background: none;
-  border: 0;
+  gap: 2%;
+  width: 100%;
+  isolation: isolate;
   text-align: left;
-  padding: 14px 22px 14px 16px;
-  opacity: 0.6;
-  transition:
-    opacity 160ms,
-    transform 160ms,
-    filter 160ms;
+  transform: translateX(var(--tr-slide, 0px));
 }
-.amami-training-stage:hover {
-  opacity: 0.88;
-}
-.amami-training-stage.is-selected {
-  opacity: 1;
-  transform: translateX(8px);
-  filter: drop-shadow(0 0 9px #ff635a80);
+.amami-training-stage:focus-visible {
+  outline-offset: 2px !important;
 }
 .amami-training-stage-frame {
   position: absolute;
   inset: 0;
+  mask-image: radial-gradient(
+    circle calc(var(--orb-size) * 0.419) at calc(var(--orb-size) * 0.5) center,
+    transparent 97%,
+    black 100%
+  );
   width: 100%;
   height: 100%;
   z-index: -1;
   overflow: visible;
+  filter: drop-shadow(2px 4px 3px #02071e59);
 }
-.amami-training-stage-fill {
-  fill: #44020fe6;
+.amami-training-stage:hover .amami-training-stage-frame {
+  filter: drop-shadow(0 0 8px var(--tr-energy));
 }
-.amami-training-stage-edge {
-  fill: none;
-  stroke: #c36b64;
-  stroke-width: 1.6;
+.amami-training-stage.is-selected {
+  color: var(--tr-void);
 }
-.amami-training-stage-rim {
-  fill: none;
-  stroke: #d4886b;
-  stroke-width: 0.8;
-  opacity: 0.4;
+.amami-training-stage-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(2px, 0.7cqh, 12px);
+  text-shadow: 1px 2px #05091e68;
+  transform: rotate(-3deg) skewX(-9deg);
+  margin-top: -1%;
 }
-.is-selected .amami-training-stage-fill {
-  fill: #ad091ce8;
+.is-selected .amami-training-stage-copy {
+  text-shadow: none;
 }
-.is-selected .amami-training-stage-edge {
-  stroke: #fff2dc;
-  stroke-width: 2.2;
+.amami-training-stage-copy small {
+  font-size: clamp(12px, min(1.16cqw, 2.2cqh), 26px);
+  line-height: 1;
+  letter-spacing: 0.23em;
+  color: var(--tr-cold);
+  font-weight: 950;
 }
-.is-selected .amami-training-stage-rim {
-  stroke: #ffb68e;
-  opacity: 0.75;
+.is-selected .amami-training-stage-copy small {
+  color: var(--tr-enamel);
+}
+.amami-training-stage-copy strong {
+  font-size: clamp(23px, min(2.55cqw, 4.5cqh), 56px);
+  font-weight: 1000;
+  line-height: 1.12;
+  white-space: nowrap;
+  letter-spacing: 0.012em;
+}
+.amami-training-emblem-slot {
+  display: block;
+  position: relative;
+  flex: none;
+  width: var(--orb-size);
+  max-height: 97%;
+  aspect-ratio: 1;
+  margin-left: 0;
+  overflow: visible;
 }
 .amami-training-emblem {
   display: block;
-  width: 78px;
-  height: 78px;
-  flex-shrink: 0;
+  width: 100%;
+  height: 100%;
   overflow: visible;
 }
-.amami-training-emblem-star {
-  fill: #60020b;
-  stroke: #e72729;
-  stroke-width: 2;
-}
-.amami-training-emblem-core {
-  fill: #b9101c;
-  stroke: #f94a3d;
-  stroke-width: 0.6;
-}
-.amami-training-emblem-mark {
-  fill: #fff2d8;
-  stroke: #ffb6a1;
-  stroke-width: 1;
-  filter: drop-shadow(0 0 4px #ffb9b5);
-}
-.amami-training-emblem-mark.is-shield {
-  fill: #fff0dc;
-  stroke: #a70e1e;
-  stroke-width: 2;
-}
-.amami-training-stage-copy {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.amami-training-stage-copy > small {
-  color: #e5ab9d;
-  font-size: clamp(9px, 0.85cqw, 12px);
-  letter-spacing: 0.18em;
-}
-.amami-training-stage-copy > strong {
-  display: block;
-  margin: 4px 0;
-  font-size: clamp(20px, 2.3cqw, 32px);
-  line-height: 1.35;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
-  text-shadow: 0 1px 3px #300005;
-}
-.amami-training-stage-copy > span {
-  font-size: 10px;
-  letter-spacing: 0.25em;
-  color: #dfa799;
-}
-.amami-training-stage-number {
-  position: absolute;
-  right: 18px;
-  bottom: 5px;
-  font:
-    italic 500 clamp(30px, 4.6cqw, 62px)/1 'Bahnschrift',
-    sans-serif;
-  color: #f18b761c;
-  pointer-events: none;
-}
-.amami-training-stage-selected {
-  position: absolute;
-  left: 13%;
-  right: 13%;
-  bottom: -1px;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, #fff5d5, transparent);
-  box-shadow: 0 0 10px #ffb78b;
-}
-.amami-training-pagination {
+.amami-training-closed {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding-top: 8px;
-  flex-shrink: 0;
+  gap: 7px;
+  margin-top: 1.1cqh;
+  align-self: center;
+  padding: 0.45em 1.7em;
+  font-size: clamp(12px, 1cqw, 20px);
+  letter-spacing: 0.13em;
+  clip-path: var(--tr-cut);
+  color: #e2efff;
+  background: #040b31bf;
 }
-.amami-training-pagination > span {
-  width: 5px;
-  height: 5px;
-  border: 1px solid #c87c75;
-  transform: rotate(45deg);
-}
-.amami-training-pagination > span.active {
-  background: #fff2d5;
-  border-color: #fff2d5;
-  box-shadow: 0 0 6px #ffe0bc;
-}
-.amami-training-pagination > small {
-  margin-left: 12px;
-  font:
-    11px 'Bahnschrift',
-    sans-serif;
-  letter-spacing: 0.1em;
-  color: #e3b2a6;
-}
-.amami-training-feature-mark {
-  position: absolute;
-  z-index: 0;
-  width: clamp(120px, 19cqw, 290px);
-  top: 30%;
-  right: 2%;
-  opacity: 0.9;
-  filter: drop-shadow(0 0 24px #ff412b50);
-}
-.amami-training-feature-mark .amami-training-emblem {
-  width: 100%;
-  height: auto;
+.amami-training-closed svg {
+  width: 1.1em;
+  height: 1.1em;
 }
 .amami-training-character-caption {
+  display: block;
   position: absolute;
   z-index: 2;
-  top: 29px;
-  right: 28px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  border-bottom: 1px solid #eebbb35c;
-  padding-bottom: 7px;
-  text-shadow: 0 2px 6px #27000a;
-}
-.amami-training-character-caption > span {
-  color: #e0a69b;
-  font-size: 10px;
-}
-.amami-training-character-caption > strong {
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: 0.15em;
+  right: max(2.3cqw, var(--bp-safe-right, 0px));
+  top: clamp(67px, 11cqh, 145px);
+  padding: 0.3em 1.2em;
+  font-size: clamp(12px, 1.04cqw, 21px);
+  font-weight: 900;
+  background: #020829b8;
+  border-right: 4px solid var(--tr-cold);
+  letter-spacing: 0.1em;
 }
 .amami-training-feature {
   position: absolute;
-  z-index: 3;
-  right: 0;
-  bottom: 22px;
-  width: 51%;
+  z-index: 2;
+  display: grid;
+  justify-items: end;
+  right: max(2.5cqw, var(--bp-safe-right, 0px));
+  bottom: max(7cqh, var(--bp-safe-bottom, 0px));
+  width: 29cqw;
 }
-.amami-training-feature-name {
-  position: relative;
-  padding: 14px 28px 14px 38px;
-  text-align: right;
-  background: linear-gradient(90deg, #a0051900, #9c0a1fa6 25%, #bd0a1da6);
-  border-block: 1px solid #f69e8c73;
-  animation: amami-training-title 200ms ease-out;
-}
-.amami-training-feature-name::after {
+.amami-training-feature::before {
   content: '';
-  height: 1px;
   position: absolute;
-  left: 12%;
-  right: 0;
-  top: -1px;
-  background: linear-gradient(90deg, transparent, #ffdfb7);
-}
-.amami-training-feature-name > span {
-  font-size: 11px;
-  letter-spacing: 0.25em;
-  color: #f7c3af;
-}
-.amami-training-feature-name h2 {
-  margin: 1px 0 7px;
-  font-size: clamp(30px, 4.8cqw, 66px);
-  font-weight: 700;
-  font-style: italic;
-  line-height: 1.3;
-  letter-spacing: 0.08em;
-  text-shadow:
-    0 0 5px #ffe3d3a6,
-    0 0 20px #ff4c4573;
-}
-.amami-training-feature-rule {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 14px;
-}
-.amami-training-feature-rule small {
-  font-size: 10px;
-  letter-spacing: 0.4em;
-  color: #edb5a8;
-}
-.amami-training-feature-rule i {
-  height: 1px;
-  width: 38px;
-  background: #e59e8f;
-}
-.amami-training-launch {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 18px;
-  padding: 18px 28px 0 20px;
-}
-.amami-training-launch > span {
-  display: flex;
-  gap: 7px;
-  align-items: center;
-  color: #d8a49a;
-  font-size: 10px;
-  letter-spacing: 0.1em;
-}
-.amami-training-launch > span i {
-  width: 4px;
-  height: 4px;
-  border: 1px solid #dba39b;
-  transform: rotate(45deg);
-}
-.amami-training-launch button {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  justify-content: center;
-  min-height: 56px;
-  min-width: 250px;
-  padding: 10px 26px;
-  border: 1px solid #e3a49b;
-  border-radius: 2px 16px 2px 16px;
-  background: linear-gradient(110deg, #820819, #c21b2a);
-  color: #f8d4bf;
-  box-shadow:
-    inset 0 0 0 4px #39000a80,
-    0 0 14px #d70b1a26;
-  cursor: default;
-}
-.amami-training-launch button strong {
-  font-size: clamp(19px, 2.2cqw, 30px);
-  letter-spacing: 0.14em;
-  font-weight: 700;
-}
-.amami-training-footer {
-  position: absolute;
-  left: 25px;
-  right: 28px;
-  bottom: 8px;
-  display: flex;
-  justify-content: space-between;
-  font-size: 9px;
-  letter-spacing: 0.18em;
-  color: #d49b91a6;
+  inset: -43% -15% -55% -31%;
+  z-index: -1;
+  background: radial-gradient(ellipse at 65% 65%, #030a2edf 10%, transparent 66%);
   pointer-events: none;
 }
+.amami-training-feature-name {
+  display: flex;
+  align-items: center;
+  gap: 0.3cqw;
+  padding: 0 1.2cqw 1.4cqh 0;
+  transform: rotate(-6deg);
+  animation: tr-engrave 0.36s cubic-bezier(0.14, 0.8, 0.32, 1.12) backwards;
+}
+.tr-astral-mark {
+  flex: none;
+  width: clamp(70px, min(8cqw, 13cqh), 170px);
+  color: var(--tr-cold);
+  filter: drop-shadow(0 0 5px var(--tr-energy));
+}
+.amami-training-feature h2 {
+  margin: 0;
+  font-size: clamp(54px, min(6.25cqw, 11cqh), 124px);
+  font-weight: 1000;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+  transform: skewX(-8deg);
+  text-shadow:
+    0.055em 0.04em var(--tr-enamel),
+    0 0.04em 0.19em #06062e;
+}
+.amami-training-feature .amami-training-launch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1em;
+  padding: 0.65em 1.18em 0.78em;
+  background: var(--tr-cold);
+  clip-path: polygon(12% 0, 100% 0, 92% 100%, 0 100%);
+  color: var(--tr-void);
+  font-size: clamp(19px, min(1.96cqw, 3.4cqh), 40px);
+  font-weight: 950;
+  box-shadow: inset 0 -5px white;
+  white-space: nowrap;
+}
+.amami-training-launch:hover {
+  background: white;
+}
+.amami-training-launch strong {
+  font-weight: 1000;
+  transform: skewX(-9deg);
+}
+.amami-training-launch .amami-map-icon {
+  width: 1.32em;
+  height: 1.32em;
+}
+.amami-training-launch .amami-map-icon:last-child {
+  stroke-width: 3;
+  width: 1em;
+}
+@keyframes tr-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes tr-engrave {
+  from {
+    opacity: 0;
+    transform: translateX(32px) rotate(-12deg) scale(1.09);
+  }
+}
+.training-scope {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  outline: none;
+  overflow: hidden;
+  animation: tr-in 0.42s ease-out both;
+  --scope-rail: clamp(42px, 5.9cqh, 62px);
+  --scope-padding: clamp(14px, 2.3cqw, 58px);
+  --scope-bottom: max(3.4cqh, var(--bp-safe-bottom, 0px));
+  --scope-top: calc(2.8cqh + var(--bp-safe-top, 0px));
+}
+.scope-drag {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+}
+.scope-drag.is-grabbing {
+  cursor: grabbing;
+}
+.scope-header,
+.scope-instruments,
+.scope-phase,
+.scope-bodies,
+.scope-help,
+.scope-quiet,
+.scope-reticle {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  transition:
+    opacity 0.2s,
+    visibility 0.2s;
+}
+.training-scope.is-clear > :not(.scope-quiet, .scope-drag) {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+.scope-reticle {
+  width: min(89cqh, 99cqw);
+  aspect-ratio: 1;
+  left: 50%;
+  top: 49%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  color: #cfebff;
+  opacity: 0.58;
+}
+.scope-reticle svg {
+  width: 100%;
+  height: 100%;
+}
+.scope-header {
+  left: max(var(--scope-padding), var(--bp-safe-left, 0px));
+  top: var(--scope-top);
+  gap: 2cqw;
+}
+.scope-header h2 {
+  font-size: clamp(30px, 5.5cqh, 78px);
+  font-weight: 1000;
+  line-height: 1.1;
+  margin: 0;
+  transform: skewX(-10deg);
+  text-shadow: 3px 3px 0 var(--tr-enamel);
+}
+.training-scope button {
+  padding: 0;
+  min-width: var(--scope-rail);
+  height: var(--scope-rail);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55em;
+  font-size: clamp(14px, 1.4cqw, 23px);
+  background: rgba(6, 20, 61, 0.8);
+  border: 1px solid #a2dcff61;
+}
+.training-scope .scope-close {
+  clip-path: var(--tr-cut);
+  padding-inline: 1.27em;
+  background: var(--tr-enamel);
+  border: 0;
+  box-shadow: inset 0 -3px var(--tr-cold);
+  font-weight: 880;
+}
+.training-scope button:hover:enabled {
+  background: var(--tr-enamel);
+  color: white;
+}
+.scope-quiet {
+  right: max(var(--scope-padding), var(--bp-safe-right, 0px));
+  top: var(--scope-top);
+}
+.training-scope.is-clear .scope-quiet {
+  opacity: 0.33;
+}
+.training-scope.is-clear .scope-quiet:is(:hover, :focus-visible) {
+  opacity: 1;
+}
+.training-scope button svg:not(.amami-training-emblem) {
+  width: 1.38em;
+  height: 1.38em;
+}
+.scope-instruments {
+  flex-direction: column;
+  right: max(var(--scope-padding), var(--bp-safe-right, 0px));
+  top: 50%;
+  transform: translateY(-50%);
+}
+.scope-instruments .scope-reset {
+  margin-bottom: 1.5cqh;
+}
+.scope-instruments output {
+  font:
+    750 clamp(12px, 1cqw, 16px)/1.2 'Bahnschrift',
+    sans-serif;
+  padding-block: 0.76em;
+  background: #010e2e9c;
+  width: var(--scope-rail);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.scope-bodies {
+  bottom: var(--scope-bottom);
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 4px;
+}
+.scope-bodies button {
+  width: clamp(105px, 10.3cqw, 225px);
+  height: clamp(54px, 7.4cqh, 91px);
+  font-weight: 950;
+  clip-path: var(--tr-cut);
+  padding-right: 0.6em;
+  white-space: nowrap;
+}
+.scope-bodies button[aria-pressed='true'] {
+  color: var(--tr-void);
+  border-color: transparent;
+  background: var(--tr-cold);
+  box-shadow: inset 0 -3px white;
+}
+.scope-bodies .amami-training-emblem {
+  width: auto;
+  height: 77%;
+  aspect-ratio: 1;
+  background: #0c153f;
+  border-radius: 50%;
+}
+.scope-help {
+  gap: 0.42em;
+  font-size: clamp(12px, 1.12cqw, 19px);
+  font-weight: 800;
+  color: #d7ecff;
+  height: var(--scope-rail);
+  bottom: var(--scope-bottom);
+  right: max(var(--scope-padding), var(--bp-safe-right, 0px));
+  pointer-events: none;
+}
+.scope-phase {
+  bottom: var(--scope-bottom);
+  left: max(var(--scope-padding), var(--bp-safe-left, 0px));
+  height: var(--scope-rail);
+  padding-inline: 1em;
+  gap: 0.8em;
+  background: #07103296;
+}
+.scope-phase svg {
+  width: 18px;
+  height: 18px;
+  color: #eaf6ff;
+}
+.scope-phase input {
+  width: clamp(96px, 12cqw, 222px);
+  height: 100%;
+  touch-action: none;
+  cursor: ew-resize;
+  accent-color: var(--tr-cold);
+}
 @container amami-training (width < 1050px) {
-  .amami-training-header {
-    padding-inline: 16px;
-    gap: 12px;
-  }
-  .amami-training-modes {
-    gap: 8px;
-  }
-  .amami-training-modes button {
-    min-width: 100px;
-    padding-inline: 12px;
-  }
-  .amami-training-stages {
-    left: 16px;
-    width: 35%;
-  }
-  .amami-training-stage {
-    padding-left: 8px;
-    gap: 5px;
-  }
-  .amami-training-stage .amami-training-emblem {
-    width: 58px;
-    height: 58px;
-  }
-  .amami-training-launch > span {
-    display: none;
-  }
-  .amami-training-launch button {
-    min-width: 220px;
-  }
-}
-@container amami-training (height < 560px) and (width >= 760px) {
-  .amami-training-header {
-    height: 54px;
-  }
-  .amami-training-scene {
-    height: calc(100% - 76px);
-  }
-  .amami-training-stages {
-    top: 10px;
-    bottom: 14px;
-  }
-  .amami-training-stages-heading {
-    display: none;
-  }
-  .amami-training-step {
-    height: 24px;
-  }
-  .amami-training-stage-list {
-    gap: 10px;
-    padding-block: 4px;
-  }
-  .amami-training-stage {
-    padding-block: 8px;
-  }
-  .amami-training-stage-copy > strong {
-    font-size: 21px;
-  }
-  .amami-training-stage-copy > span {
-    display: none;
-  }
-  .amami-training-feature {
-    bottom: 10px;
-  }
-  .amami-training-feature-name {
-    padding-block: 8px;
-  }
-  .amami-training-launch {
-    padding-top: 10px;
-  }
-  .amami-training-launch button {
-    min-height: 46px;
-  }
-}
-@container amami-training (width < 760px) {
-  .amami-training-header {
-    height: 104px;
-    align-items: flex-start;
-    padding: 10px 12px;
-    gap: 12px;
-  }
-  .amami-training-heading {
-    padding-top: 7px;
-  }
-  .amami-training-heading h1 {
-    font-size: 17px;
-    letter-spacing: 0.08em;
-  }
-  .amami-training-back {
-    min-height: 44px;
-    min-width: 44px;
-    padding-inline: 8px;
-  }
-  .amami-training-back > span {
-    display: none;
-  }
-  .amami-training-modes {
-    position: absolute;
-    bottom: 10px;
-    left: 12px;
-    right: 12px;
-    justify-content: flex-end;
-  }
-  .amami-training-modes button {
-    min-width: 100px;
-    min-height: 40px;
-    font-size: 12px;
-  }
-  .amami-training-modes .amami-map-icon {
-    width: 16px;
-    height: 16px;
-  }
-  .amami-training-scene {
-    height: calc(100% - 128px);
-  }
   .amami-training-character img {
-    height: 145%;
-    left: 70%;
-    top: 0;
+    height: 144%;
+    left: 60%;
+    top: 9%;
   }
-  .amami-training-stages {
-    top: 12%;
-    bottom: 150px;
-    left: 10px;
-    width: 44%;
-  }
-  .amami-training-stages-heading {
-    margin-bottom: 3px;
-    gap: 7px;
-  }
-  .amami-training-stages-heading > small,
-  .amami-training-stages-heading i {
-    display: none;
-  }
-  .amami-training-stages-heading > span {
-    font-size: 9px;
-  }
-  .amami-training-step {
-    height: 44px;
-    width: 55px;
-  }
-  .amami-training-step svg {
-    width: 30px;
-    height: 19px;
+  .amami-training-stage-copy strong {
+    font-size: min(3cqw, 4.3cqh);
   }
   .amami-training-stage-list {
-    gap: 10px;
-    padding-block: 4px;
+    max-height: min(49cqh, 46cqw);
   }
-  .amami-training-stage {
-    gap: 4px;
-    padding: 6px;
+  .amami-training-feature .amami-training-launch {
+    gap: 0.6em;
   }
-  .amami-training-stage.is-selected {
-    transform: translateX(4px);
+  .amami-training-modes button {
+    min-width: 6.2em;
   }
-  .amami-training-stage .amami-training-emblem {
-    width: 37px;
-    height: 37px;
+}
+@container amami-training (width<760px) and ((width<560px) or (height>=560px)) {
+  .tr-spine {
+    width: 164%;
+    height: 100%;
   }
-  .amami-training-stage-copy > small {
-    font-size: 7px;
-    letter-spacing: 0.04em;
-  }
-  .amami-training-stage-copy > strong {
-    margin-block: 2px;
-    font-size: 15px;
-    letter-spacing: 0.02em;
-  }
-  .amami-training-stage-copy > span {
-    display: none;
-  }
-  .amami-training-stage-number {
-    font-size: 29px;
-    right: 10px;
-  }
-  .amami-training-pagination {
-    gap: 4px;
-    padding-top: 5px;
-  }
-  .amami-training-pagination > small {
-    font-size: 9px;
-    margin-left: 6px;
-  }
-  .amami-training-feature-mark {
-    right: -8%;
-    top: 36%;
-    width: 45%;
-  }
-  .amami-training-character-caption {
-    top: 10px;
-    right: 12px;
-    gap: 6px;
-  }
-  .amami-training-character-caption > strong {
-    font-size: 12px;
-  }
-  .amami-training-character-caption > span {
-    font-size: 8px;
-  }
-  .amami-training-feature {
-    width: 100%;
-    bottom: 4px;
-  }
-  .amami-training-feature-name {
-    padding: 8px 18px;
-  }
-  .amami-training-feature-name > span {
-    font-size: 9px;
-  }
-  .amami-training-feature-name h2 {
-    font-size: 30px;
-    margin-bottom: 2px;
-  }
-  .amami-training-feature-rule {
+  .amami-training-header {
+    height: calc(56px + var(--bp-safe-top, 0px));
+    padding: calc(7px + var(--bp-safe-top, 0px)) 10px 6px;
     gap: 9px;
   }
-  .amami-training-feature-rule small {
-    font-size: 8px;
+  .amami-training-header h1 {
+    font-size: clamp(16px, 4.96cqw, 27px);
   }
-  .amami-training-feature-rule i {
-    width: 24px;
+  .amami-training-header .amami-training-back {
+    width: 40px;
+    height: 36px;
+    font-size: 16px;
   }
-  .amami-training-launch {
-    padding: 10px 16px 0;
+  .amami-training-modes {
+    font-size: clamp(12px, 3.45cqw, 16px);
+    gap: 0;
   }
-  .amami-training-launch button {
-    min-height: 44px;
-    min-width: 192px;
-    gap: 10px;
-    padding: 7px 18px;
+  .amami-training-modes button {
+    min-width: 0;
+    padding: 0.56em 0.92em;
+    min-height: 36px;
+    white-space: nowrap;
   }
-  .amami-training-launch button strong {
-    font-size: 19px;
+  .amami-training-modes .amami-map-icon {
+    display: none;
   }
-  .amami-training-footer {
-    left: 12px;
-    right: 16px;
-    font-size: 8px;
+  .amami-training-character img {
+    height: min(124cqh, 213cqw);
+    left: 66%;
+    top: 12%;
+  }
+  .amami-training-character-caption {
+    right: 13px;
+    top: calc(56px + var(--bp-safe-top, 0px));
+    font-size: 11px;
+  }
+  .amami-training-stages {
+    top: 18%;
+    bottom: 20%;
+    left: 1.2cqw;
+    width: 46cqw;
+  }
+  .amami-training-stage-list {
+    max-height: min(40cqh, 53cqw);
+    gap: min(1.25cqh, 9px);
+  }
+  .amami-training-stage-copy {
+    gap: 3px;
+  }
+  .amami-training-stage-copy small {
+    font-size: clamp(9px, 2.57cqw, 13px);
+  }
+  .amami-training-stage-copy strong {
+    font-size: clamp(14px, 4.3cqw, 21px);
+  }
+  .amami-training-stage {
+    --orb-size: min(12.4cqw, 11.8cqh);
+  }
+  .amami-training-step {
+    width: 64px;
+    height: 34px;
+  }
+  .amami-training-step .amami-map-icon {
+    width: 23px;
+    height: 23px;
+  }
+  .amami-training-closed {
+    margin-top: 0.7em;
+    font-size: 11px;
+    padding: 0.48em 1.37em;
+  }
+  .amami-training-feature {
+    right: 4cqw;
+    bottom: max(6cqh, var(--bp-safe-bottom, 0px));
+    width: 70cqw;
+  }
+  .amami-training-feature h2 {
+    font-size: min(13.2cqw, 9cqh);
+  }
+  .amami-training-feature .amami-training-launch {
+    font-size: clamp(16px, 4.55cqw, 22px);
+    min-height: 47px;
+  }
+  .tr-astral-mark {
+    width: min(18cqw, 12cqh);
+  }
+  .amami-training-feature-name {
+    padding-bottom: 1cqh;
+  }
+  .scope-reticle {
+    top: 48%;
+    width: 99cqw;
+  }
+  .scope-help {
+    display: none;
+  }
+  .scope-header {
+    gap: 16px;
+  }
+  .scope-header h2 {
+    font-size: 32px;
+  }
+  .scope-instruments {
+    top: calc(var(--scope-top) + var(--scope-rail) + 8px);
+    right: var(--scope-padding);
+    transform: none;
+    flex-direction: row;
+  }
+  .scope-instruments .scope-reset {
+    margin: 0 6px 0 0;
+  }
+  .scope-instruments output {
+    height: var(--scope-rail);
+    display: grid;
+    place-items: center;
+  }
+  .scope-bodies {
+    width: 94%;
+    gap: 1px;
+  }
+  .scope-bodies button {
+    width: 33.33%;
+    height: 47px;
+    font-size: 14px;
+  }
+  .scope-phase {
+    bottom: calc(var(--scope-bottom) + 55px);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .scope-phase input {
+    width: 42cqw;
+  }
+}
+@container amami-training (width<344px) {
+  .amami-training-header {
+    padding-inline: 7px;
+    gap: 4px;
+  }
+  .amami-training-header .amami-training-back {
+    width: 36px;
+  }
+  .amami-training-header h1 {
+    font-size: 15px;
+  }
+  .amami-training-modes button {
+    padding-inline: 0.65em;
+  }
+  .scope-bodies button {
+    gap: 4px;
+  }
+}
+@container amami-training (height<560px) and (width>=560px) {
+  .amami-training-header {
+    height: calc(46px + var(--bp-safe-top, 0px));
+    padding: calc(4px + var(--bp-safe-top, 0px)) max(10px, var(--bp-safe-right, 0px)) 4px
+      max(10px, var(--bp-safe-left, 0px));
+  }
+  .amami-training-header h1 {
+    font-size: clamp(20px, 3.4cqw, 30px);
+  }
+  .amami-training-header .amami-training-back {
+    width: 43px;
+    height: 33px;
+    font-size: 16px;
+  }
+  .amami-training-modes {
+    font-size: 14px;
+  }
+  .amami-training-modes button {
+    min-width: 5.4em;
+    padding: 0.55em 0.86em;
+  }
+  .amami-training-character img {
+    height: 152%;
+    left: 59%;
+    top: 8%;
+  }
+  .amami-training-character-caption {
+    top: calc(51px + var(--bp-safe-top, 0px));
+    font-size: 10px;
+  }
+  .amami-training-stages {
+    width: 31cqw;
+    top: calc(13cqh + var(--bp-safe-top, 0px));
+    bottom: max(2cqh, var(--bp-safe-bottom, 0px));
+  }
+  .amami-training-stage-list {
+    max-height: 58cqh;
+    gap: 1.6cqh;
+  }
+  .amami-training-stage {
+    --orb-size: min(8.36cqw, 16.9cqh);
+  }
+  .amami-training-stage-copy {
+    gap: 2px;
+  }
+  .amami-training-stage-copy strong {
+    font-size: min(3.01cqw, 5.5cqh);
+  }
+  .amami-training-stage-copy small {
+    font-size: clamp(9px, 2.74cqh, 13px);
+  }
+  .amami-training-step {
+    height: 7cqh;
+  }
+  .amami-training-step .amami-map-icon {
+    width: 21px;
+    height: 21px;
+  }
+  .amami-training-closed {
+    font-size: 11px;
+    padding: 0.36em 1em;
+  }
+  .amami-training-feature h2 {
+    font-size: 11.7cqh;
+  }
+  .tr-astral-mark {
+    width: 15cqh;
+  }
+  .amami-training-feature .amami-training-launch {
+    font-size: clamp(15px, 4cqh, 21px);
+    gap: 0.54em;
+    min-height: 38px;
+  }
+  .training-scope {
+    --scope-rail: 36px;
+    --scope-top: calc(10px + var(--bp-safe-top, 0px));
+    --scope-bottom: max(12px, var(--bp-safe-bottom, 0px));
+  }
+  .scope-bodies button {
+    height: 41px;
+    width: 95px;
+    font-size: 13px;
+    gap: 7px;
+  }
+  .scope-phase {
+    padding-inline: 7px;
+    gap: 3px;
+  }
+  .scope-phase input {
+    width: 13cqw;
+    min-width: 66px;
+  }
+  .scope-phase svg {
+    width: 14px;
+    height: 14px;
+  }
+  .scope-help {
+    font-size: 11px;
+  }
+  .scope-instruments .scope-reset {
+    margin-bottom: 6px;
+  }
+  .scope-header h2 {
+    font-size: 26px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .amami-training,
-  .amami-training-sigil-orbit,
-  .amami-training-feature-name {
-    animation: none;
-  }
-  .amami-training-stage {
-    transition: none;
-  }
-}
-@keyframes amami-training-enter {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-@keyframes amami-training-title {
-  from {
-    opacity: 0.3;
-    transform: translateX(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-@keyframes amami-training-orbit {
-  to {
-    transform: rotate(360deg);
+  .amami-training * {
+    animation: none !important;
+    transition: none !important;
   }
 }

@@ -1,14 +1,11 @@
 <template>
   <div class="inventory-page">
-    <SkylinkModuleHeader
-      code="04"
-      label="EQUIPMENT BAY"
-      title="物资整备库"
-      description="装备就位，准备下一次行动。"
-      icon="fas fa-cubes"
-    />
+    <SkylinkModuleHeader title="装备与道具">
+      已装备 {{ equipmentSlots.filter(slot => slot.value?.名称).length }} / {{ equipmentSlots.length }}
+    </SkylinkModuleHeader>
     <!-- 天海信用点显示 -->
-    <div class="coins-card">
+    <ShittimCreditBanner v-if="isDocked" :amount="characterData.物品系统?._天海信用点 || 0" />
+    <div v-else class="coins-card">
       <div class="coins-icon">
         <i class="fas fa-coins"></i>
       </div>
@@ -32,6 +29,9 @@
           @touchstart="showEquipmentTooltipMobile(slot.value, $event)"
           @touchend="hideTooltip"
         >
+          <svg v-if="isDocked && slot.value?.名称" class="shittim-slot-ticks" viewBox="0 0 34 14" fill="none" aria-hidden="true">
+            <path d="m2 12 8-10m-2 10 8-10m-2 10 8-10m-2 10 8-10" stroke="currentColor" vector-effect="non-scaling-stroke" />
+          </svg>
           <div class="slot-icon">
             <i :class="slot.icon"></i>
           </div>
@@ -119,10 +119,19 @@
           @touchstart="showTooltipMobile(itemKey, item, $event)"
           @touchend="hideTooltip"
         >
-          <button class="discard-btn" @click.stop="discardItem(itemKey)" title="售卖">
+          <button
+            v-if="!isProtectedInventoryItem(String(itemKey))"
+            class="discard-btn"
+            title="售卖"
+            @click.stop="discardItem(String(itemKey))"
+          >
             <i class="fas fa-times"></i>
           </button>
           <div class="item-header">
+            <ProductGlyph
+              v-if="item.类型 === '装备' || productIds.has(String(itemKey))"
+              :item="{name:String(itemKey),id:productIds.get(String(itemKey)),grade:item.等级,slot:item.部位}"
+            />
             <div class="item-name">
               <span class="item-name-text">{{ itemKey }}</span>
             </div>
@@ -136,6 +145,13 @@
           <div class="item-meta">
             <span class="item-type">{{ item.类型 }}</span>
             <span v-if="item.部位" class="item-slot">{{ item.部位 }}</span>
+            <span v-if="isProtectedInventoryItem(String(itemKey))" class="item-protected-tag">
+              <svg class="item-protected-icon" viewBox="0 0 20 14" fill="none" aria-hidden="true">
+                <rect x="1" y="1" width="18" height="12" rx="2" stroke="currentColor" stroke-width="1.5" />
+                <path d="M1 5h18M4.5 9.2h4.5M12.5 9.2h3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+              </svg>
+              永久特权 · 不可售出
+            </span>
           </div>
           <div class="item-desc" v-if="item.描述">
             {{ item.描述 }}
@@ -200,18 +216,31 @@
   </div>
 </template>
 
+<script lang="ts">
+import {consumableSubCategories} from '../../shop/storefrontCatalog';
+const productIds = new Map<string,string>([['honor_medal_muxinlan','con_s_medal_muxinlan']]);
+for(const group of consumableSubCategories){
+  for(const item of group.items) productIds.set(item.name,item.id);
+}
+</script>
+
 <script setup lang="ts">
+import ProductGlyph from '../../../../../shop/ProductGlyph.vue';
+import { useShittimDockedContext } from '../shittim-ui/shittimContext';
+import ShittimCreditBanner from '../shittim-ui/ShittimCreditBanner.vue';
+import { isProtectedInventoryItem } from '../../../../../money/allowance';
 import { creditMoney } from '../../../../../money/ledger';
 import SkylinkModuleHeader from '../../../shared/SkylinkModuleHeader.vue';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { getLatestMvuData, replaceLatestMvuData, runLatestMvuTransaction } from '../../../shared/mvuStore';
 import {
   applyPermanentConsumableEffect,
   describePermanentConsumableEffect,
   hasPermanentConsumableEffect,
 } from '../../../shared/permanentConsumables';
-import { calculateEquipmentBonus } from '../../../shared/statSelectors';
+import { calculateEquipmentBonus } from '../../../shared/playerStatSelectors';
 
+const { isDocked, triggerPulse } = useShittimDockedContext();
 const props = defineProps<{
   characterData: any;
 }>();
@@ -228,6 +257,7 @@ const debugBackpack = computed(() => {
 // 筛选状态
 const selectedType = ref<string>('全部');
 const selectedLevel = ref<string>('全部');
+watch([selectedType, selectedLevel], () => triggerPulse('cyan'));
 const ITEM_RARITY_ORDER = ['C', 'B', 'A', 'S', 'SS', 'SSS', 'EX'];
 
 // 工具提示
@@ -397,7 +427,8 @@ const filteredItems = computed(() => {
 
 const SELL_PRICE_PER_ITEM = 50;
 const bulkSellItemCount = computed(() => {
-  return Object.values(filteredItems.value).reduce((sum, item: any) => {
+  return Object.entries(filteredItems.value).reduce((sum, [itemKey, item]: [string, any]) => {
+    if (isProtectedInventoryItem(itemKey)) return sum;
     const quantity = Number(item?.数量 ?? 1) || 1;
     return sum + Math.max(1, quantity);
   }, 0);
@@ -452,6 +483,8 @@ function getItemRarityClass(level: string): string {
     S: 'rarity-s',
     SS: 'rarity-ss',
     EX: 'rarity-ex',
+    SIN: 'rarity-sin',
+    SSS: 'rarity-ex',
   };
   return rarityMap[level] || 'rarity-c';
 }
@@ -636,7 +669,6 @@ async function usePermanentConsumable(itemKey: string, item: any) {
       if (typeof toastr !== 'undefined') {
         toastr.success(`${itemKey} 已使用，永久效果：${result.summary}`, '永久属性提升');
       }
-      window.dispatchEvent(new CustomEvent('mvu-data-updated'));
     });
   } catch (error) {
     console.error('[背包界面] 使用永久消耗品失败:', error);
@@ -730,9 +762,6 @@ async function equipItem(itemKey: string, item: any) {
       if (typeof toastr !== 'undefined') {
         toastr.success(`已装备 ${itemKey}`);
       }
-
-      // 触发页面更新（通过父组件）
-      window.dispatchEvent(new CustomEvent('mvu-data-updated'));
     });
   } catch (error) {
     console.error('[背包界面] 装备失败:', error);
@@ -743,6 +772,12 @@ async function equipItem(itemKey: string, item: any) {
 }
 
 async function discardItem(itemKey: string) {
+  if (isProtectedInventoryItem(itemKey)) {
+    if (typeof toastr !== 'undefined') {
+      toastr.info(`「${itemKey}」为永久特权道具，不可售出`);
+    }
+    return;
+  }
   const ok = confirm(`确认售卖「${itemKey}」吗？每件固定 50 天海信用点`);
   if (!ok) return;
 
@@ -773,12 +808,11 @@ async function discardItem(itemKey: string) {
       creditMoney(mvuData, 50, 'sales');
 
       await replaceLatestMvuData(mvuData);
+      triggerPulse('gold');
 
       if (typeof toastr !== 'undefined') {
         toastr.success(`已售卖 ${itemKey}，获得 50 天海信用点`);
       }
-
-      window.dispatchEvent(new CustomEvent('mvu-data-updated'));
     });
   } catch (error) {
     console.error('[背包界面] 丢弃失败:', error);
@@ -791,7 +825,7 @@ async function discardItem(itemKey: string) {
 async function bulkSellFilteredItems() {
   if (bulkSellItemCount.value <= 0) return;
 
-  const filteredKeys = Object.keys(filteredItems.value);
+  const filteredKeys = Object.keys(filteredItems.value).filter(itemKey => !isProtectedInventoryItem(itemKey));
   if (filteredKeys.length <= 0) return;
 
   const ok = confirm(
@@ -833,12 +867,11 @@ async function bulkSellFilteredItems() {
       creditMoney(mvuData, gainedCoins, 'sales');
 
       await replaceLatestMvuData(mvuData);
+      triggerPulse('gold');
 
       if (typeof toastr !== 'undefined') {
         toastr.success(`已批量售卖 ${soldTypes} 种共 ${soldCount} 件，获得 ${gainedCoins} 天海信用点`);
       }
-
-      window.dispatchEvent(new CustomEvent('mvu-data-updated'));
     });
   } catch (error) {
     console.error('[背包界面] 批量售卖失败:', error);
@@ -922,9 +955,6 @@ async function unequipItem(slotKey: string) {
       if (typeof toastr !== 'undefined') {
         toastr.success(`已卸下 ${equippedItem.名称}`);
       }
-
-      // 触发页面更新
-      window.dispatchEvent(new CustomEvent('mvu-data-updated'));
     });
   } catch (error) {
     console.error('[背包界面] 卸下失败:', error);
@@ -1280,7 +1310,7 @@ async function unequipItem(slotKey: string) {
   padding: 14px;
   background: var(--sk-soft);
   border-radius: 12px;
-  border-left: 3px solid;
+  border: 1px solid;
   transition: all 0.2s ease;
   position: relative;
 
@@ -1290,26 +1320,27 @@ async function unequipItem(slotKey: string) {
   }
 
   &.rarity-c {
-    border-left-color: #9ca3af;
+    border-color: #9ca3af;
   }
 
   &.rarity-b {
-    border-left-color: #60a5fa;
+    border-color: #60a5fa;
   }
 
   &.rarity-a {
-    border-left-color: #a78bfa;
+    border-color: #a78bfa;
   }
 
   &.rarity-s {
-    border-left-color: #fbbf24;
+    border-color: #fbbf24;
   }
 
   &.rarity-ss {
-    border-left-color: #f87171;
+    border-color: #f87171;
   }
 
   .item-header {
+    .gyaru24-product-glyph {flex:none;width:34px;height:34px;margin-right:6px;pointer-events:none;}
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -1416,6 +1447,21 @@ async function unequipItem(slotKey: string) {
   .item-type {
     font-size: 11px;
     color: var(--sk-muted);
+  }
+
+  .item-protected-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #38bdf8;
+  }
+
+  .item-protected-icon {
+    width: 16px;
+    height: 11px;
+    flex-shrink: 0;
   }
 
   .item-slot {

@@ -4,7 +4,9 @@
       <circle class="badge-aura" r="24" :fill="auraFill"/>
       <circle r="22" stroke="var(--branch)" stroke-width=".8" opacity=".58"/>
       <path v-for="i in 12" :key="i" :transform="`rotate(${i*30})`" d="M0-23v4" stroke="#c5b594" stroke-width="1.2"/>
-      <path v-if="status==='learned'" v-for="a in [0,90,180,270]" :key="a" :transform="`rotate(${a})`" d="M0-29l1.4 6L0-20l-1.4-3Z" fill="#e1faff"/>
+      <template v-if="status==='learned'">
+        <path v-for="a in [0,90,180,270]" :key="a" :transform="`rotate(${a})`" d="M0-29l1.4 6L0-20l-1.4-3Z" fill="#e1faff"/>
+      </template>
       <circle class="badge-frame" r="17.9" stroke-width="1.7"/>
       <circle class="badge-face" r="15.2" stroke-width=".9"/>
       <circle r="14.8" :fill="`url(#enamel-${node.branch})`"/>
@@ -26,10 +28,11 @@
   </g>
 </template>
 <script setup lang="ts">
-import {computed} from 'vue';
+import {computed,inject} from 'vue';
 import {STAT_META} from './reference-data.mjs';
 const props=defineProps<{node:any;status:string;hovered:boolean;flash:boolean}>();
-const nodeTransform = computed(() => `translate(${props.node.x} ${props.node.y})`);
+const pelagic=inject('amami-pelagic',false);
+const nodeTransform = computed(() => `translate(${props.node.x} ${props.node.y})`+(pelagic?(props.node.kind==='stat'?' scale(1.26)':' scale(1.23)'):''));
 const auraFill = computed(() => `url(#aura-${props.node.branch})`);
 const glyph = computed(() => '#badge-glyph-' + props.node.icon);
 const isPercent=computed(()=>Object.keys(props.node.bonuses??{}).some(key=>STAT_META[key]?.unit==='%'));

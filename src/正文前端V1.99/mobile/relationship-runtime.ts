@@ -4,7 +4,10 @@ import { normalizeCharacterDataName, resolveCharacterDataName } from '../charact
 import { resolveFullbodyPortraitProfile } from '../portrait-registry';
 import type { FullbodyPortraitProfile } from '../portrait-registry';
 import { resolveRelationshipAvatarUrl } from '../assets/relationship-avatar';
+import { findHostInput } from '../fullscreen/host-input';
+import { readDisplayVariables, readPath, unwrapMvuValue } from '../engine/tavern-variable-runtime';
 export { resolveRelationshipAvatarUrl } from '../assets/relationship-avatar';
+export { writeTextToTavernInput } from '../fullscreen/host-input';
 
 export interface RelationshipContact {
   name: string;
@@ -35,36 +38,45 @@ interface TavernToastApi {
   error?: (message: string, title?: string) => void;
 }
 
-interface TavernQueryResult {
-  length: number;
-  [index: number]: { focus?: () => void } | undefined;
-  val?: (value: string) => unknown;
-  trigger?: (eventName: string) => unknown;
-}
-
-type TavernQuery = (selector: string) => TavernQueryResult;
-
 type TavernVariableGlobal = typeof globalThis & {
   toastr?: TavernToastApi;
-  $?: TavernQuery;
-  jQuery?: TavernQuery;
 };
 
-const TAVERN_INPUT_SELECTORS = [
-  '#send_textarea',
-  'textarea[name="send_textarea"]',
-  '.send_textarea',
-  'textarea[placeholder*="Message"]',
-  'textarea[placeholder*="消息"]',
-  '.chat-input textarea',
-  '#chat-input textarea',
-];
+function readRelationships(messageId: number, revision: number) {
+  return asRecord(readPath(readDisplayVariables(messageId, revision), ['stat_data', '关系系统']));
+}
+
+export function readPresentRelationshipNames(messageId: number, revision: number) {
+  return normalizeRelationshipNameList(readRelationships(messageId, revision)?.在场人物);
+}
+
+function contactKey(name: string) {
+  return normalizeCharacterDataName(resolveCharacterDataName(name) ?? name);
+}
+
+export function readPresentRelationshipContacts(messageId: number, revision: number): RelationshipContact[] {
+  const system = readRelationships(messageId, revision);
+  if (!system) return [];
+  const names = normalizeRelationshipNameList(system.在场人物);
+  if (!names.length) return [];
+  const keys = names.map(contactKey);
+  const missing = new Set(keys);
+  const found = new Map<string, RelationshipContact>();
+  for (const name of Object.keys(system)) {
+    if (name === '在场人物') continue;
+    const key = contactKey(name);
+    if (!missing.has(key)) continue;
+    const source = asRecord(unwrapMvuValue(system[name]));
+    if (!source) continue;
+    found.set(key, createRelationshipContact(name, source));
+    missing.delete(key);
+    if (!missing.size) break;
+  }
+  return names.map((name, index) => found.get(keys[index]) ?? createRelationshipContact(name, null));
+}
 
 export function readRelationshipSystemView(messageId: number, variableRevision = 0): RelationshipSystemView {
-  void variableRevision;
-
-  const snapshot = getVariables({ type: 'message', message_id: messageId });
-  const relationshipSystem = asRecord(readPath(snapshot, ['stat_data', '关系系统']));
+  const relationshipSystem = readRelationships(messageId, variableRevision);
   if (relationshipSystem === null) {
     return { presentNames: [], contacts: [] };
   }
@@ -102,20 +114,24 @@ export function findRelationshipContact(name: string, contacts: RelationshipCont
   return contacts.find(contact => isSameRelationshipName(contact.name, name)) ?? null;
 }
 
+let nameOrder: Intl.Collator | undefined;
 export function groupContactsByFaction(contacts: RelationshipContact[]): ContactFaction[] {
+  const { compare } = nameOrder ??= new Intl.Collator('zh-Hans-CN');
   const groups = new Map<string, RelationshipContact[]>();
 
   for (const contact of contacts) {
     const faction = contact.faction || '未分组';
-    groups.set(faction, [...(groups.get(faction) ?? []), contact]);
+    const group = groups.get(faction);
+    if (group) group.push(contact);
+    else groups.set(faction, [contact]);
   }
 
   return Array.from(groups.entries())
     .map(([name, factionContacts]) => ({
       name,
-      contacts: [...factionContacts].sort((left, right) => left.name.localeCompare(right.name, 'zh-Hans-CN')),
+      contacts: factionContacts.sort((left, right) => compare(left.name, right.name)),
     }))
-    .sort((left, right) => left.name.localeCompare(right.name, 'zh-Hans-CN'));
+    .sort((left, right) => compare(left.name, right.name));
 }
 
 export function resolveRelationshipProfile(name: string): FullbodyPortraitProfile | null {
@@ -145,23 +161,12 @@ export function showTavernNotice(message: string, title: string, kind: TavernToa
   }
 }
 
-export function writeTextToTavernInput(text: string) {
-  const normalizedText = text.trim();
-  if (normalizedText.length === 0) {
-    return false;
-  }
-
-  return getTavernRuntimeCandidates().some(runtime => writeTextToTavernRuntimeInput(runtime, normalizedText));
-}
-
 /** Restore focus only after the map's modal and its inert background have been removed. */
 export function focusTavernInput() {
   for (const runtime of getTavernRuntimeCandidates()) {
     const documentRef = runtime.document;
     if (!documentRef) continue;
-    const input = TAVERN_INPUT_SELECTORS.map(selector => documentRef.querySelector(selector)).find(
-      element => element?.tagName === 'TEXTAREA' || element?.tagName === 'INPUT',
-    ) as HTMLTextAreaElement | HTMLInputElement | undefined;
+    const input = findHostInput(documentRef);
     if (!input) continue;
     input.focus();
     input.setSelectionRange?.(input.value.length, input.value.length);
@@ -207,10 +212,7 @@ function normalizeRelationshipNumber(value: unknown) {
 }
 
 export function isSameRelationshipName(left: string, right: string) {
-  return (
-    normalizeCharacterDataName(resolveCharacterDataName(left) ?? left) ===
-    normalizeCharacterDataName(resolveCharacterDataName(right) ?? right)
-  );
+  return contactKey(left) === contactKey(right);
 }
 
 function getTavernRuntimeCandidates() {
@@ -226,68 +228,12 @@ function getTavernRuntimeCandidates() {
   return candidates.filter((candidate, index) => candidates.indexOf(candidate) === index);
 }
 
-function writeTextToTavernRuntimeInput(runtime: TavernVariableGlobal, text: string) {
-  const query =
-    typeof runtime.$ === 'function' ? runtime.$ : typeof runtime.jQuery === 'function' ? runtime.jQuery : null;
-  if (query !== null) {
-    for (const selector of TAVERN_INPUT_SELECTORS) {
-      const input = query(selector);
-      if (input.length > 0) {
-        input.val?.(text);
-        input.trigger?.('input');
-        input.trigger?.('change');
-        input.trigger?.('focus');
-        input[0]?.focus?.();
-        return true;
-      }
-    }
-  }
-
-  const documentRef = runtime.document ?? (typeof document === 'undefined' ? null : document);
-  if (documentRef === null) {
-    return false;
-  }
-
-  const input = TAVERN_INPUT_SELECTORS.map(selector => documentRef.querySelector(selector)).find(
-    element => element !== null && (element.tagName === 'TEXTAREA' || element.tagName === 'INPUT'),
-  ) as HTMLTextAreaElement | HTMLInputElement | undefined;
-  if (input === undefined) {
-    return false;
-  }
-
-  input.value = text;
-  input.dispatchEvent(new Event('input', { bubbles: true }));
-  input.dispatchEvent(new Event('change', { bubbles: true }));
-  input.focus();
-  input.setSelectionRange?.(input.value.length, input.value.length);
-  return true;
-}
-
-function readPath(source: unknown, path: string[]) {
-  let current = source;
-
-  for (const key of path) {
-    const record = asRecord(unwrapMvuValue(current));
-    if (record === null || !(key in record)) {
-      return undefined;
-    }
-
-    current = record[key];
-  }
-
-  return unwrapMvuValue(current);
-}
-
 function asRecord(value: unknown): Record<string, unknown> | null {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     return null;
   }
 
   return value as Record<string, unknown>;
-}
-
-function unwrapMvuValue(value: unknown) {
-  return Array.isArray(value) ? value[0] : value;
 }
 
 function uniqueNonEmpty(values: Array<string | null | undefined>) {

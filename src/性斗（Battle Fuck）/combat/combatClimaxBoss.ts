@@ -1,3 +1,4 @@
+import {EDEN} from './encounterRules';
 import * as BossSystem from './bossSystem';
 import type { BossState } from './bossSystem';
 import type { TimedStatusEffect } from '../shared/statusEngine';
@@ -154,7 +155,7 @@ export function createEdenAwakeningActions(params: {
       statusName: '苏醒激怒',
       effect: {
         加成: {
-          基础忍耐力成算: 100,
+          基础忍耐力成算: EDEN.awakeningDefense,
         },
         剩余回合: 999,
       },
@@ -173,7 +174,7 @@ export function createEdenAwakeningActions(params: {
     },
     {
       kind: 'log',
-      message: '【苏醒·激怒】忍耐力成算+100%（每回合衰减15%）',
+      message: `【苏醒·激怒】忍耐力成算 +${EDEN.awakeningDefense}%（每回合衰减 ${EDEN.defenseDecay}%）`,
       source: 'system',
       type: 'buff',
     },

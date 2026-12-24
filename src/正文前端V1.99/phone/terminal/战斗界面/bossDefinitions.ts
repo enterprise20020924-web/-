@@ -1,4 +1,5 @@
 import { getBossPhase } from './bossMechanicEngine';
+import { resolveFullbodyPortraitProfile } from '../../../portrait-registry';
 import type { BossMechanicDefinition, BossPhaseDefinition, DeclarativeBossDefinition } from './bossMechanicEngine';
 
 export type CurrentBossId =
@@ -328,7 +329,7 @@ export const CURRENT_BOSS_DEFINITIONS: CurrentBossDefinition[] = [
         skillPoolKey: '伊甸芙宁',
         level: 99,
         climaxLimit: 1,
-        avatarUrl: 'https://img.vinsimage.org/性斗学园/立绘/伊甸芙宁_2.png',
+        avatarUrl: resolveFullbodyPortraitProfile('伊甸芙宁')?.portraitUrl,
       },
     ],
     mechanics: EDEN_MECHANICS,

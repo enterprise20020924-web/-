@@ -39,7 +39,15 @@ export function selectCGEvent(
   characterName: string,
   playerGender: '男' | '女',
   isVictory: boolean,
-): { event: CGEvent; imageUrl: string; description: string; imageIndex: number } | null {
+): {
+  event: CGEvent;
+  imageUrl: string;
+  description: string;
+  imageIndex: number;
+  characterName: string;
+  genderKey: 'male' | 'female';
+  resultKey: 'defeat' | 'victory';
+} | null {
   console.log('[CG选择] ========== 开始选择CG事件 ==========');
   console.log('[CG选择] 参数 - 角色:', characterName, '性别:', playerGender, '胜利:', isVictory);
 
@@ -114,5 +122,8 @@ export function selectCGEvent(
     imageUrl,
     description: selectedEvent.description,
     imageIndex: randomImageIndex,
+    characterName: config.characterName,
+    genderKey,
+    resultKey,
   };
 }

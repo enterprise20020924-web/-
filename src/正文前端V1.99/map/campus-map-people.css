@@ -185,7 +185,7 @@
   border-radius: 3px;
   color: var(--person-accent);
   background: #fffffff2;
-  font-size: calc(9px * var(--map-text-scale, 1));
+  font-size: calc(10px * var(--map-text-scale, 1));
   font-weight: 750;
   line-height: 1.3;
   letter-spacing: 0.06em;
@@ -267,11 +267,6 @@
   width: 14px;
   height: 14px;
 }
-.amami-map-person-avatar-note {
-  margin: 0 0 10px;
-  color: #8195a6;
-  font-size: calc(10px * var(--map-text-scale, 1));
-}
 .amami-map-person-visit + .amami-map-person-visit {
   margin-top: 10px;
   padding-top: 10px;
@@ -308,7 +303,7 @@
   padding: 1px 5px;
   color: #8b7857;
   background: #f7f3e9;
-  font-size: calc(9px * var(--map-text-scale, 1));
+  font-size: calc(10px * var(--map-text-scale, 1));
   line-height: 1.6;
 }
 .amami-map-person-places {
@@ -390,6 +385,31 @@
   min-width: 0;
   animation: amami-map-person-enter 240ms calc(var(--place-index, 0) * 24ms) backwards;
 }
+.amami-map-place-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px;
+}
+.amami-map-place-row .amami-map-place-go,
+.amami-map-quick-list .amami-map-quick-go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 36px;
+  padding-inline: 6px;
+  border: 1px solid #c9e2ef;
+  border-radius: 3px;
+  color: var(--map-navy);
+  background: #eff9ff;
+  font-size: calc(10px * var(--map-text-scale, 1));
+  white-space: nowrap;
+}
+.amami-map-place-go .amami-map-icon,
+.amami-map-quick-go .amami-map-icon {
+  width: 14px;
+  height: 14px;
+}
 .amami-map-place-card {
   display: block;
   width: 100%;
@@ -450,7 +470,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 9px 0 0 33px;
+  margin: 9px 0 0;
+  flex-wrap: wrap;
   padding-top: 9px;
   border-top: 1px solid #e6eff5;
 }
@@ -485,7 +506,7 @@
 }
 .amami-map-place-roster {
   display: flex;
-  flex: 1;
+  flex: 1 1 90px;
   flex-direction: column;
   gap: 3px;
   min-width: 0;

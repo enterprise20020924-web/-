@@ -8,23 +8,23 @@
     aria-hidden="true"
     focusable="false"
   >
-    <defs>
-      <linearGradient :id="`${uid}-metal`" x1="0" y1="0" x2="1" y2="1">
+    <defs v-if="kind !== 'trace'">
+      <linearGradient v-if="kind === 'panel'" :id="`${uid}-metal`" x1="0" y1="0" x2="1" y2="1">
         <stop stop-color="#ffffff" />
         <stop offset=".5" stop-color="#fcfeff" />
         <stop offset=".9" stop-color="#eef9ff" />
         <stop offset="1" stop-color="#ffffff" />
       </linearGradient>
-      <linearGradient :id="`${uid}-blue`" x1="0" y1="0" x2="0.4" y2="1">
+      <linearGradient v-if="kind === 'dock' || kind === 'frame'" :id="`${uid}-blue`" x1="0" y1="0" x2="0.4" y2="1">
         <stop stop-color="#1a54ef" />
         <stop offset=".52" stop-color="#0d2994" />
         <stop offset="1" stop-color="#061458" />
       </linearGradient>
-      <linearGradient :id="`${uid}-glass`" x1="0" y1="0" x2="0" y2="1">
+      <linearGradient v-if="kind === 'dialogue' || kind === 'frame'" :id="`${uid}-glass`" x1="0" y1="0" x2="0" y2="1">
         <stop stop-color="#ffffff" stop-opacity=".99" />
         <stop offset="1" stop-color="#eaf6ff" stop-opacity=".95" />
       </linearGradient>
-      <pattern :id="`${uid}-grid`" width="24" height="24" patternUnits="userSpaceOnUse">
+      <pattern v-if="kind === 'panel'" :id="`${uid}-grid`" width="24" height="24" patternUnits="userSpaceOnUse">
         <path d="M24 0H0v24" stroke="#6abcf0" stroke-opacity=".14" />
       </pattern>
     </defs>

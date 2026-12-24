@@ -71,7 +71,7 @@ const SPECIAL_EFFECT_TYPES = new Set(['敏感', '乏力', '迷离', '集中', '�
 const EFFECT_TYPE_PREFIXES = Object.keys(EFFECT_TYPE_LABELS).sort((left, right) => right.length - left.length);
 
 function extractEffectType(value: string): string | null {
-  const normalized = String(value || '').replace(/^协同_/, '');
+  const normalized = String(value || '');
   return EFFECT_TYPE_PREFIXES.find(type => normalized === type || normalized.startsWith(`${type}_`)) ?? null;
 }
 

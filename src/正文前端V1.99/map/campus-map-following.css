@@ -1,34 +1,62 @@
-.amami-map-shortcuts {
-  --map-shortcut-top: 14px;
-  --map-shortcut-height: 64px;
-  --map-shortcut-width: clamp(180px, 19cqw, 248px);
+.amami-map-facilities {
   position: absolute;
-  z-index: 6;
-  inset: 0;
+  z-index: 5;
+  top: 14px;
+  left: 14px;
+  width: var(--map-facilities-width);
   pointer-events: none;
 }
-.amami-map-shortcuts .amami-map-quick {
-  --map-quick-top: var(--map-shortcut-top);
+.amami-map-facilities-toggle,
+.amami-map-facilities-list {
+  pointer-events: auto;
 }
-.amami-map-shortcuts .amami-map-quick-tab {
-  height: var(--map-shortcut-height);
-  min-height: 0;
-}
-.amami-map-shortcuts .amami-map-quick-tab > span {
-  flex: 1;
-  min-width: 0;
+.amami-map-facilities-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 11px;
+  border: 1px solid #bee9fa;
+  border-radius: 2px;
+  color: #225b80;
+  background: #fffffff7;
+  box-shadow:
+    0 4px 14px #06437221,
+    0 1px 0 #fff inset;
+  font-size: calc(11px * var(--map-text-scale, 1));
+  font-weight: 750;
   white-space: nowrap;
 }
-.amami-map-followed {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
+.amami-map-facilities-toggle:hover {
+  color: #0081b1;
+  background: #fff;
+  box-shadow: 0 6px 18px #075d8a30;
 }
-.amami-map-shortcuts .amami-map-follow-tab {
-  top: calc(var(--map-shortcut-top) + var(--map-shortcut-height) + 10px);
+.amami-map-facilities-toggle .amami-map-icon:first-child {
+  width: 16px;
+  height: 16px;
+  color: #049ac5;
 }
-.amami-map-shortcuts .amami-map-bank-tab {
-  top: calc(var(--map-shortcut-top) + (var(--map-shortcut-height) + 10px) * 2);
+.amami-map-facilities-toggle .amami-map-icon:last-child {
+  width: 13px;
+  height: 13px;
+  color: #57a9c4;
+  transition: transform 200ms var(--map-ease);
+}
+.amami-map-facilities-toggle[aria-expanded='true'] .amami-map-icon:last-child {
+  transform: rotate(90deg);
+}
+.amami-map-facilities-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.amami-map-bank-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 54px;
+  width: 100%;
   isolation: isolate;
   overflow: hidden;
   padding: 0;
@@ -45,24 +73,17 @@
   height: 100%;
   pointer-events: none;
 }
-.amami-map-shortcuts .amami-map-shop-tab {
-  top: calc(var(--map-shortcut-top) + (var(--map-shortcut-height) + 10px) * 3);
-}
 .amami-map-shop-tab .amami-map-bank-portrait img {
   width: 340%;
   left: -194%;
   top: -60%;
-}
-.amami-map-shortcuts .amami-map-jobs-tab {
-  top: calc(var(--map-shortcut-top) + (var(--map-shortcut-height) + 10px) * 4);
 }
 .amami-map-jobs-tab .amami-map-bank-portrait img {
   width: 330%;
   left: -194%;
   top: -30%;
 }
-.amami-map-shortcuts .amami-map-training-tab {
-  top: calc(var(--map-shortcut-top) + (var(--map-shortcut-height) + 10px) * 5);
+.amami-map-training-tab {
   background: #fcebf0;
 }
 .amami-map-training-tab .amami-map-bank-portrait img {
@@ -83,8 +104,8 @@
   background: #bd2b45;
 }
 @container amami-map (height < 560px) and (width > 700px) {
-  .amami-map-shortcuts {
-    --map-shortcut-height: 44px;
+  .amami-map-bank-tab {
+    height: 44px;
   }
 }
 .amami-map-bank-portrait {
@@ -103,15 +124,11 @@
   top: -18%;
   user-select: none;
 }
-.amami-map-shortcuts .amami-map-bank-tab > .amami-map-bank-copy {
+.amami-map-bank-title {
   position: relative;
   z-index: 2;
-  flex: 0 0 61%;
-  padding: 0 0 0 15px;
-  letter-spacing: 0;
-  text-align: left;
-}
-.amami-map-bank-title {
+  padding-left: 8px;
+  white-space: nowrap;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -126,15 +143,6 @@
   font-weight: 900;
   letter-spacing: 0.04em;
   transform: skew(-5deg);
-}
-.amami-map-bank-copy small {
-  display: block;
-  margin: 3px 0 0 22px;
-  color: #719eb8;
-  font:
-    750 8px/1.3 'Segoe UI',
-    sans-serif;
-  letter-spacing: 0.1em;
 }
 .amami-map-bank-tab > .amami-map-bank-arrow {
   position: absolute;
@@ -153,9 +161,6 @@
   .amami-map-training-tab .amami-map-bank-title strong {
     font-size: 12px;
   }
-  .amami-map-shortcuts .amami-map-bank-tab > .amami-map-bank-copy {
-    padding-left: 12px;
-  }
   .amami-map-bank-title {
     gap: 4px;
   }
@@ -165,11 +170,6 @@
   }
   .amami-map-bank-title strong {
     font-size: 14px;
-  }
-  .amami-map-bank-copy small {
-    margin-left: 17px;
-    font-size: 6px;
-    letter-spacing: 0.07em;
   }
   .amami-map-bank-tab > .amami-map-bank-arrow {
     right: 4px;
@@ -181,18 +181,6 @@
 }
 .amami-map-follow-tab > .amami-map-icon:first-child {
   color: #009dc5;
-}
-.amami-map-followed.is-open .amami-map-follow-tab,
-.amami-map-shortcuts.is-places-open .amami-map-followed,
-.amami-map-shortcuts.is-following-open .amami-map-quick,
-.amami-map-shortcuts.is-places-open .amami-map-bank-tab,
-.amami-map-shortcuts.is-following-open .amami-map-bank-tab {
-  visibility: hidden;
-  pointer-events: none;
-}
-.amami-map-follow-panel {
-  top: var(--map-shortcut-top);
-  max-height: min(500px, calc(100% - var(--map-shortcut-top) - 18px));
 }
 .amami-map-follow-panel .amami-map-quick-header {
   padding-block: 12px;
@@ -512,60 +500,23 @@
   }
 }
 @container amami-map (max-width: 700px) {
-  .amami-map-shortcuts {
+  .amami-map-facilities {
     position: static;
-    display: grid;
+    width: auto;
+    padding: 8px 10px;
+    background: #edf6fc;
+  }
+  .amami-map-facilities-toggle,
+  .has-directory > .amami-map-facilities {
+    display: none;
+  }
+  .amami-map-facilities-list {
+    display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 7px;
-    padding: 9px 10px 12px;
-    border-top: 2px solid #a9dfef;
-    background: linear-gradient(145deg, #f8fcff, #d9edf7);
+    margin: 0;
   }
   .amami-map-body:not(.has-directory) {
     grid-template-rows: minmax(0, 1fr) auto;
-  }
-  .has-directory > .amami-map-shortcuts {
-    display: none;
-  }
-  .amami-map-shortcuts .amami-map-quick,
-  .amami-map-shortcuts .amami-map-followed {
-    position: static;
-    min-width: 0;
-  }
-  .amami-map-shortcuts .amami-map-quick-tab {
-    position: relative;
-    inset: auto;
-    width: 100%;
-    height: 44px;
-    box-shadow:
-      inset 3px 0 #29c5ea,
-      0 2px 5px #15446612;
-  }
-  .amami-map-shortcuts .amami-map-bank-tab {
-    height: clamp(54px, 16cqw, 72px);
-    border: 1px solid #c1dfe9;
-    box-shadow: 0 2px 5px #15446618;
-  }
-  .amami-map-shortcuts .amami-map-bank-tab > .amami-map-bank-copy {
-    padding-left: 7px;
-  }
-  .amami-map-shortcuts .amami-map-bank-title {
-    gap: 3px;
-  }
-  .amami-map-shortcuts .amami-map-quick-panel {
-    z-index: 8;
-    inset: auto 8px 8px;
-    width: auto;
-    max-height: calc(100% - 16px);
-    border-radius: 4px 14px 4px 12px;
-    box-shadow:
-      0 0 0 100vmax #10375636,
-      0 6px 20px #12466930;
-  }
-  .amami-map-follow-panel {
-    left: 10px;
-    width: min(320px, calc(100% - 20px));
-    max-height: min(440px, calc(100% - var(--map-shortcut-top) - 14px));
   }
   .amami-map-follow-filter > button {
     min-height: 36px;
@@ -582,16 +533,6 @@
   .amami-map-follow-pin-body {
     --follow-face-size: 48px;
     border-radius: 18px 18px 6px 18px;
-  }
-}
-@container amami-map (max-width: 360px) {
-  .amami-map-training-tab .amami-map-bank-title strong {
-    max-width: 3.4em;
-    white-space: normal;
-    line-height: 1.2;
-  }
-  .amami-map-training-tab .amami-map-bank-copy small {
-    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

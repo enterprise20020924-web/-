@@ -1,13 +1,23 @@
 import { backstreetService } from './backstreetService';
+import { MOMOTALK_STORE_UPDATED_EVENT, momoChatStore } from '../momotalk/store/momoStorage';
+import { getHostChatId } from '../../../../state/host-context';
+import {
+  MOMOTALK_INVITATIONS_UPDATED_EVENT,
+  momoInvitationStore,
+} from '../momotalk/store/invitationStore';
+import {
+  MOMOTALK_INVITATION_INJECTION_HEADER,
+  settleActiveInvitationAfterFloorRender,
+} from '../momotalk/services/invitationBridge';
 
-const INJECTION_MESSAGE_NAME = 'SYSTEM (后街记忆)';
+const INJECTION_MESSAGE_NAME = 'SYSTEM (MomoTalk记忆与邀约)';
 const MAIN_EXTENSION_PROMPT_KEY = 'fatria_backstreet_main_bridge';
 const MAIN_EXTENSION_PROMPT_POSITION = 1;
 const MAIN_EXTENSION_PROMPT_DEPTH = 1;
 const MAIN_EXTENSION_PROMPT_ROLE = 0;
 const EJS_BRIDGE_FUNCTION_NAME = '__fatriaBackstreetMainInjection';
-const INTERNAL_PROMPT_MARKERS = ['后街单聊生成协议', '后街手机记忆检索规划器', '<backstreet>', '<phone_memory_query>'];
-const MAIN_INJECTION_MARKERS = ['【本轮固定后街聊天记录】', '【本轮相关后街桥接记忆】'];
+const INTERNAL_PROMPT_MARKERS = ['后街单聊生成协议', '后街群聊生成协议', '<backstreet>', '<phone_memory_query>'];
+const MAIN_INJECTION_MARKERS = ['【本轮固定后街聊天记录】', MOMOTALK_INVITATION_INJECTION_HEADER];
 const BLOCKED_WORLD_INFO_PATTERNS = [
   /\[?mvu_(?:plot|update)\]?/i,
   /正文格式|变量输出格式|变量更新格式|输出格式要求/i,
@@ -15,14 +25,12 @@ const BLOCKED_WORLD_INFO_PATTERNS = [
   /COT/i,
 ];
 
-let ejsPromptArtifactsReady = false;
-
 function getHostWindow(): any {
   const current = window as any;
   try {
     if (current.parent && current.parent !== current && current.parent.document) return current.parent;
   } catch {
-    // Cross-frame access can fail in stricter contexts; stay in the current frame.
+    // ignore cross-frame boundary
   }
   return current;
 }
@@ -30,7 +38,7 @@ function getHostWindow(): any {
 function exposeEjsInjectionBridge(): () => void {
   const bridge = async (promptMessages?: unknown[]): Promise<string> => {
     if (isInternalGeneration()) return '';
-    return backstreetService.buildMainChatInjection(Array.isArray(promptMessages) ? promptMessages : []);
+    return currentInjection(promptMessages);
   };
   const localAny = window as any;
   const hostAny = getHostWindow();
@@ -43,32 +51,6 @@ function exposeEjsInjectionBridge(): () => void {
     if (localAny[EJS_BRIDGE_FUNCTION_NAME] === bridge) localAny[EJS_BRIDGE_FUNCTION_NAME] = previousLocal;
     if (hostAny[EJS_BRIDGE_FUNCTION_NAME] === bridge) hostAny[EJS_BRIDGE_FUNCTION_NAME] = previousHost;
   };
-}
-
-function getEjsTemplate(): any {
-  const localAny = window as any;
-  const hostAny = getHostWindow();
-  return hostAny.EjsTemplate || localAny.EjsTemplate || (globalThis as any).EjsTemplate;
-}
-
-function getEjsFeatures(): Record<string, unknown> | null {
-  const ejs = getEjsTemplate();
-  if (!ejs || typeof ejs.getFeatures !== 'function') return null;
-  try {
-    const features = ejs.getFeatures();
-    return features && typeof features === 'object' ? features : null;
-  } catch {
-    return null;
-  }
-}
-
-function isEjsPromptInjectionEnabled(): boolean {
-  const features = getEjsFeatures();
-  return Boolean(features?.enabled && features?.generate_enabled);
-}
-
-function shouldPreferEjsInjection(): boolean {
-  return ejsPromptArtifactsReady && isEjsPromptInjectionEnabled();
 }
 
 function isInternalGeneration(): boolean {
@@ -113,7 +95,6 @@ function readPromptContent(source: Record<string, unknown>): string {
       .filter(Boolean)
       .join('\n');
   }
-
   try {
     return JSON.stringify(source);
   } catch {
@@ -127,35 +108,14 @@ function isBlockedWorldInfoLike(source: Record<string, unknown>): boolean {
   return BLOCKED_WORLD_INFO_PATTERNS.some(pattern => pattern.test(title) || pattern.test(content));
 }
 
-function removeOldInjection(messages: any[]): any[] {
-  return messages.filter(message => message?.name !== INJECTION_MESSAGE_NAME);
-}
+const NON_MAIN_PROMPT = /<UpdateVariable>|<tableEdit>|<JSONPatch>|当前表格数据|填表任务/i;
+let promptRevision = 0;
 
-function removeMainInjection(messages: any[]): any[] {
-  return messages.filter(
-    message =>
-      message?.name !== INJECTION_MESSAGE_NAME &&
-      !MAIN_INJECTION_MARKERS.some(marker => safeText(message?.content).includes(marker)),
-  );
-}
-
-function hasMainInjection(messages: any[]): boolean {
-  return messages.some(message => MAIN_INJECTION_MARKERS.some(marker => safeText(message?.content).includes(marker)));
-}
-
-function isNonMainGenerationPrompt(messages: any[]): boolean {
-  const combined = messages.map(message => safeText(message?.content)).join('\n');
-  return (
-    INTERNAL_PROMPT_MARKERS.some(marker => combined.includes(marker)) ||
-    /<UpdateVariable>|<tableEdit>|<JSONPatch>|当前表格数据|填表任务/i.test(combined)
-  );
-}
-
-function filterBackstreetInternalPrompt(messages: any[]): any[] {
-  return messages.filter(message => {
-    if (!message || typeof message !== 'object') return true;
-    return !isBlockedWorldInfoLike(message as Record<string, unknown>);
-  });
+async function currentInjection(messages?: unknown[]): Promise<string> {
+  const revision = promptRevision;
+  const chat = getHostChatId();
+  const text = await backstreetService.buildMainChatInjection(messages);
+  return revision === promptRevision && chat === getHostChatId() ? text : '';
 }
 
 function filterBackstreetWorldInfoEntries(entries: any[]): void {
@@ -165,24 +125,6 @@ function filterBackstreetWorldInfoEntries(entries: any[]): void {
       entries.splice(index, 1);
     }
   }
-}
-
-function addInjection(messages: any[], content: string): any[] {
-  const cleaned = removeOldInjection(messages);
-  if (!content.trim()) return cleaned;
-  return [
-    {
-      role: 'system',
-      content,
-      name: INJECTION_MESSAGE_NAME,
-      isPhoneMessage: true,
-    },
-    ...cleaned,
-  ];
-}
-
-function replaceArrayContents(target: any[], next: any[]): void {
-  target.splice(0, target.length, ...next);
 }
 
 function isPromptMessagesArray(value: unknown): value is any[] {
@@ -205,22 +147,16 @@ function collectPromptMessageArrays(source: unknown, result: any[][] = [], seen 
     result.push(source);
     return result;
   }
-
   if (Array.isArray(source)) {
     for (const item of source) collectPromptMessageArrays(item, result, seen);
     return result;
   }
-
   const record = source as Record<string, unknown>;
   for (const [key, value] of Object.entries(record)) {
     if (!/chat|message|prompt|request|body|data/i.test(key)) continue;
     collectPromptMessageArrays(value, result, seen);
   }
   return result;
-}
-
-function getCurrentChatMessages(context: any): any[] {
-  return Array.isArray(context?.chat) ? context.chat : [];
 }
 
 function setMainExtensionPrompt(content: string, context = getSillyTavernContext()): void {
@@ -236,118 +172,72 @@ function setMainExtensionPrompt(content: string, context = getSillyTavernContext
 }
 
 async function refreshMainExtensionPrompt(messages?: any[]): Promise<string> {
+  const revision = promptRevision;
+  const chat = getHostChatId();
   const context = getSillyTavernContext();
   if (isInternalGeneration()) {
     setMainExtensionPrompt('', context);
     return '';
   }
-  if (shouldPreferEjsInjection()) {
-    setMainExtensionPrompt('', context);
-    return '';
-  }
 
   try {
-    const sourceMessages = messages?.length ? messages : getCurrentChatMessages(context);
-    const injection = await backstreetService.buildMainChatInjection(sourceMessages);
+    const injection = await backstreetService.buildMainChatInjection(messages);
+    if (revision !== promptRevision || chat !== getHostChatId() || isInternalGeneration()) return '';
     setMainExtensionPrompt(injection, context);
     return injection;
   } catch (error) {
-    console.warn('[后街] 主线扩展提示词刷新失败:', error);
-    setMainExtensionPrompt('', context);
+    console.warn('[MomoTalk] 主线扩展提示词刷新失败:', error);
+    if (revision === promptRevision && chat === getHostChatId()) setMainExtensionPrompt('', context);
     return '';
   }
 }
 
 async function injectIntoPrompt(messages: any[]): Promise<any[]> {
-  if (isInternalGeneration()) return filterBackstreetInternalPrompt(messages);
-  if (shouldPreferEjsInjection()) {
-    setMainExtensionPrompt('');
-    return removeMainInjection(messages);
+  if (isInternalGeneration()) {
+    filterBackstreetWorldInfoEntries(messages);
+    return messages;
   }
-  if (isNonMainGenerationPrompt(messages)) {
-    setMainExtensionPrompt('');
-    return removeMainInjection(messages);
-  }
-
-  try {
-    if (hasMainInjection(messages)) return removeOldInjection(messages);
-    const injection = await refreshMainExtensionPrompt(messages);
-    return addInjection(messages, injection);
-  } catch (error) {
-    console.warn('[后街] 主线提示词注入失败:', error);
-    return removeOldInjection(messages);
-  }
-}
-
-function handlePromptReady(messages: any[]): any[] | Promise<any[]> {
-  if (isInternalGeneration()) return filterBackstreetInternalPrompt(messages);
-  return injectIntoPrompt(messages);
-}
-
-async function injectIntoPromptEventData(eventData: any): Promise<boolean> {
-  if (isPromptMessagesArray(eventData)) {
-    replaceArrayContents(eventData, await injectIntoPrompt(eventData));
-    return true;
-  }
-
-  const promptArrays = collectPromptMessageArrays(eventData);
-  for (const promptArray of promptArrays) {
-    replaceArrayContents(promptArray, await injectIntoPrompt(promptArray));
-  }
-  return promptArrays.length > 0;
-}
-
-async function refreshExtensionPromptFromEventData(eventData: any): Promise<void> {
-  const promptArrays = collectPromptMessageArrays(eventData);
-  await refreshMainExtensionPrompt(promptArrays[0]);
-}
-
-function ensurePromptArtifacts(reason: string): void {
-  ejsPromptArtifactsReady = false;
-  backstreetService
-    .ensureReady()
-    .then(() => {
-      ejsPromptArtifactsReady = true;
-    })
-    .catch(error => {
-      console.warn(`[后街] EJS 注入桥准备失败（${reason}）:`, error);
-    });
-}
-
-function logEjsInjectionStatus(): boolean {
-  const features = getEjsFeatures();
-  if (!features) return false;
-
-  if (isEjsPromptInjectionEnabled()) {
-    if (!ejsPromptArtifactsReady) {
-      console.info('[后街] EJS 生成处理已开启，蓝灯记忆条目仍在准备；旧 hook 将暂时兜底。');
-      return true;
+  const marked: number[] = [];
+  let lastUser = -1;
+  let hasEmbedded = false;
+  let nonMain = false;
+  for (let i = 0; i < messages.length; i++) {
+    const message = messages[i];
+    const content = safeText(message?.content);
+    if (message?.role === 'user') lastUser = i;
+    if (!nonMain) nonMain = NON_MAIN_PROMPT.test(content) || INTERNAL_PROMPT_MARKERS.some(marker => content.includes(marker));
+    const named = message?.name === INJECTION_MESSAGE_NAME;
+    if (named || MAIN_INJECTION_MARKERS.some(marker => content.includes(marker))) {
+      marked.push(i);
+      if (!named) hasEmbedded = true;
     }
-    console.info('[后街] 已启用蓝灯 EJS 主线记忆条目，旧 hook 注入将作为兜底停用。');
-    return true;
   }
-
-  const missing = [features.enabled ? '' : '插件总开关', features.generate_enabled ? '' : '生成处理'].filter(Boolean);
-  console.warn(
-    `[后街] 已写入蓝灯 EJS 记忆条目，但提示词模板未开启：${missing.join('、')}。开启后才能通过 EJS 注入正文提示词。`,
-  );
-  return true;
+  if (nonMain) setMainExtensionPrompt('');
+  const injection = nonMain || hasEmbedded ? '' : await refreshMainExtensionPrompt(messages);
+  let insertAt = lastUser < 0 ? messages.length : lastUser;
+  for (let i = marked.length - 1; i >= 0; i--) {
+    const index = marked[i];
+    if (nonMain || messages[index]?.name === INJECTION_MESSAGE_NAME) {
+      messages.splice(index, 1);
+      if (index < insertAt) insertAt--;
+    }
+  }
+  if (injection) messages.splice(insertAt, 0, { role: 'system', content: injection, name: INJECTION_MESSAGE_NAME, isPhoneMessage: true });
+  return messages;
 }
 
-function scheduleEjsStatusLog(): void {
-  window.setTimeout(() => {
-    if (logEjsInjectionStatus()) return;
-    window.setTimeout(() => {
-      if (!logEjsInjectionStatus()) {
-        console.warn('[后街] 未检测到 EjsTemplate，正文后街记录将继续使用旧 hook 注入兜底。');
-      }
-    }, 2500);
-  }, 500);
+async function injectIntoPromptEventData(eventData: any): Promise<void> {
+  if (Array.isArray(eventData?.chat) && (!eventData.chat.length || isPromptMessagesArray(eventData.chat))) {
+    await injectIntoPrompt(eventData.chat);
+  } else if (isPromptMessagesArray(eventData)) {
+    await injectIntoPrompt(eventData);
+  } else {
+    for (const messages of collectPromptMessageArrays(eventData)) await injectIntoPrompt(messages);
+  }
 }
 
 export function installBackstreetMainPromptInjector(): () => void {
   const globalAny = getHostWindow();
-  // The core may already own this bridge. Both UIs use the same worldbook records.
   if (isInstalled()) return () => {};
   const releaseBridge = exposeEjsInjectionBridge();
   const stops: Array<() => void> = [];
@@ -361,24 +251,24 @@ export function installBackstreetMainPromptInjector(): () => void {
     return true;
   };
   setInstalledFlag(true);
-  ensurePromptArtifacts('加载');
+  // 开聊时准备当前楼层的扩展提示并接收旧档。
+  void refreshMainExtensionPrompt();
+
   let registeredPromptHook = false;
 
   if (!context?.event_types?.CHAT_COMPLETION_PROMPT_READY && globalAny.hooks?.addFilter) {
     const hook = (chat: any[]) => {
       if (!active || !Array.isArray(chat)) return chat;
-      return handlePromptReady(chat);
+      return injectIntoPrompt([...chat]);
     };
     globalAny.hooks.addFilter('chat_completion_prompt_ready', hook);
     stops.push(() => globalAny.hooks.removeFilter?.('chat_completion_prompt_ready', hook));
     registeredPromptHook = true;
-    console.info('[后街] 已通过 hooks 注册主线记忆动态注入');
   }
 
   if (context?.eventSource && context?.event_types?.GENERATE_BEFORE_COMBINE_PROMPTS) {
-    listen(context.event_types.GENERATE_BEFORE_COMBINE_PROMPTS, refreshExtensionPromptFromEventData);
+    listen(context.event_types.GENERATE_BEFORE_COMBINE_PROMPTS, () => refreshMainExtensionPrompt());
     registeredPromptHook = true;
-    console.info('[后街] 已通过 setExtensionPrompt 注册主线桥接记忆注入');
   }
 
   if (context?.eventSource && context?.event_types?.CHAT_COMPLETION_PROMPT_READY) {
@@ -386,26 +276,91 @@ export function installBackstreetMainPromptInjector(): () => void {
       await injectIntoPromptEventData(eventData);
     });
     registeredPromptHook = true;
-    console.info('[后街] 已通过 eventSource 注册主线记忆动态注入');
   }
 
-  const refreshArtifactsOnChatChange = () => {
-    setMainExtensionPrompt('');
-    ensurePromptArtifacts('聊天切换');
+  const invalidateScene = () => {
+    promptRevision++;
+    backstreetService.invalidateMainScene();
   };
-  listen(context?.event_types?.CHAT_CHANGED, refreshArtifactsOnChatChange);
+  const refreshScene = () => {
+    invalidateScene();
+    void refreshMainExtensionPrompt();
+  };
+  listen(context?.event_types?.CHAT_CHANGED, () => {
+    invalidateScene();
+    setMainExtensionPrompt('');
+    momoChatStore.resetCache();
+    momoInvitationStore.scanLatestAssistantMessageForDoneMarker();
+    void refreshMainExtensionPrompt();
+  });
+  const handleFloorSettled = () => {
+    backstreetService.invalidateMainScene();
+    settleActiveInvitationAfterFloorRender();
+    momoInvitationStore.scanLatestAssistantMessageForDoneMarker();
+  };
+  listen(context?.event_types?.CHARACTER_MESSAGE_RENDERED, handleFloorSettled);
+  listen(context?.event_types?.GENERATION_ENDED, handleFloorSettled);
+  listen(context?.event_types?.MESSAGE_SWIPED, () => {
+    momoInvitationStore.scanLatestAssistantMessageForDoneMarker();
+    refreshScene();
+  });
+  listen(context?.event_types?.MESSAGE_DELETED, () => {
+    momoInvitationStore.pruneDeletedFloors();
+    momoInvitationStore.scanLatestAssistantMessageForDoneMarker();
+    refreshScene();
+  });
   listen(context?.event_types?.WORLD_INFO_ACTIVATED, (entries: any[]) => {
     if (isInternalGeneration() && Array.isArray(entries)) filterBackstreetWorldInfoEntries(entries);
   });
 
-  if (!registeredPromptHook) {
-    setInstalledFlag(false);
-    console.warn('[后街] 暂未找到可用的主线生成前 hook');
+  let lastHandledVersion = 0;
+  let lastUpdateSource: unknown;
+  const handleInvitationsUpdated = (evt: Event) => {
+    if (!active) return;
+    const detail = (evt as CustomEvent)?.detail;
+    const reason = String(detail?.reason || '');
+    if (reason === '检测结案标记' || reason === '偏好变更' || reason === '标记邀约已读' || reason === '清理已删楼层') return;
+    const version = detail?.version || 0;
+    const source = detail?.source ?? detail;
+    if (source && source === lastUpdateSource && version === lastHandledVersion) return;
+    lastHandledVersion = version;
+    lastUpdateSource = source;
+    promptRevision++;
+    void refreshMainExtensionPrompt();
+  };
+  const eventTargets: Window[] = [window];
+  if (globalAny && globalAny !== window && typeof globalAny.addEventListener === 'function') {
+    eventTargets.push(globalAny);
+  }
+  const handleMemoryUpdate = () => {
+    promptRevision++;
+    void refreshMainExtensionPrompt();
+  };
+  const mvu = (window as any).Mvu;
+  const onMvu = (window as any).eventOn;
+  if (mvu?.events?.VARIABLE_UPDATE_ENDED && typeof onMvu === 'function') {
+    const listener = onMvu(mvu.events.VARIABLE_UPDATE_ENDED, refreshScene);
+    stops.push(() => listener.stop());
+  }
+  for (const targetWin of eventTargets) {
+    targetWin.addEventListener('mvu-data-updated', refreshScene);
+    targetWin.addEventListener(MOMOTALK_STORE_UPDATED_EVENT, handleMemoryUpdate);
+    targetWin.addEventListener(MOMOTALK_INVITATIONS_UPDATED_EVENT, handleInvitationsUpdated);
+    stops.push(() => {
+      targetWin.removeEventListener('mvu-data-updated', refreshScene);
+      targetWin.removeEventListener(MOMOTALK_STORE_UPDATED_EVENT, handleMemoryUpdate);
+      targetWin.removeEventListener(MOMOTALK_INVITATIONS_UPDATED_EVENT, handleInvitationsUpdated);
+    });
   }
 
-  scheduleEjsStatusLog();
+  if (!registeredPromptHook) {
+    setInstalledFlag(false);
+    console.warn('[MomoTalk] 暂未找到可用的主线生成前 hook');
+  }
+
   return () => {
     active = false;
+    invalidateScene();
     stops.forEach(stop => stop());
     releaseBridge();
     setInstalledFlag(false);

@@ -1,4 +1,3 @@
-/* This is the phone theme, not an override of the previous academy themes. */
 .skylink-phone.sda-phone-ui {
   .status-bar-container {
     width: min(398px, calc(100dvw - 24px));
@@ -115,30 +114,151 @@
     background: transparent;
   }
   .home-screen {
+    --float-icon: clamp(40px, 6.7dvh, 55px);
+    --airmail-height: clamp(45px, 6.4dvh, 58px);
     display: flex;
     width: 100%;
     min-height: 100%;
-    padding: 10px 14px 0;
+    padding: 5px 11px 0;
     flex-direction: column;
-    gap: 12px;
+    gap: clamp(6px, 1.45dvh, 13px);
     overflow-y: auto;
     background: transparent;
+    scrollbar-width: none;
+    overscroll-behavior: contain;
     &::before,
     &::after {
       content: none;
     }
   }
-  .sk-home-brand {
+  .coast-watch {
     display: flex;
+    position: relative;
+    isolation: isolate;
+    flex-direction: column;
     justify-content: space-between;
-    align-items: center;
-    min-height: 36px;
-    flex-shrink: 0;
+    align-items: flex-start;
+    flex: 1 0 clamp(130px, 23dvh, 198px);
+    overflow: hidden;
+    color: white;
+    background: #114dba;
+    border-radius: 12px 12px 28px 5px;
+    box-shadow: 0 5px 15px #002d9f28;
+    animation: sk-unfold .55s var(--sk-ease) both;
+    .coast-picture, .coast-trail {
+      pointer-events: none;
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 71% center;
+    }
+    .coast-picture.is-own { object-position: center 38%; }
+    .sk-power {
+      position: absolute;
+      top: 11px;
+      right: 12px;
+      color: #083395;
+      background: #fffffff2;
+      border-color: white;
+    }
   }
-  .sk-home-controls {
+  .theme-midnight .coast-watch .coast-picture:not(.is-own) { object-position: 56% 25%; }
+  .theme-midnight .home-screen { background-color: #061846e8; }
+  .theme-midnight .coast-watch .sk-clock { --clock-size: clamp(33px, 6dvh, 46px); }
+  .coast-watch .sk-clock {
+    --clock-size: clamp(37px, 6.7dvh, 53px);
     display: flex;
-    margin-left: auto;
-    gap: 6px;
+    flex-direction: column;
+    padding: 9px 9px 0;
+    align-items: flex-start;
+    background: none;
+    border: 0;
+    transition: transform .3s var(--sk-ease);
+    &:hover { transform: translateY(-2px); }
+    small {
+      font: 900 11px/1.3 var(--sk-body);
+      letter-spacing: .025em;
+      padding: 3px 11px;
+      margin: 1px 0 0 4px;
+      background: #fff;
+      color: #092054;
+      transform: skewX(-9deg) rotate(-3deg);
+      box-shadow: 1px 3px #0a39bc;
+    }
+  }
+  .coast-watch .sk-location-strip {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    align-items: center;
+    gap: 8px;
+    color: white;
+    background: transparent;
+    border: none;
+    text-shadow: 0 1px 4px #042269;
+    height: clamp(27px, 4.3dvh, 38px);
+    padding-inline: 14px 21px;
+    text-align: left;
+    font: 800 14px/1.1 var(--sk-body);
+    span {
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    small { font: 800 12px var(--sk-mono); }
+    &:hover { color: #7bfbff; }
+  }
+  .sk-home-metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 6px 0;
+    flex: none;
+    border-left: 5px solid #1545ff;
+    border-right: 3px solid #43edff;
+    background: var(--sk-paper);
+    transform: skewX(-6deg);
+    button {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      color: var(--sk-ink);
+      gap: 3px;
+      padding: 0 8%;
+      border: none;
+      background: none;
+      text-align: left;
+      + button { border-left: 1px solid var(--sk-line); }
+      small, strong {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      small { font: 800 12px/1.2 var(--sk-body); color: var(--sk-blue); }
+      strong { font: 900 23px/1 var(--sk-display); }
+      em { font: 700 11px var(--sk-body); color: var(--sk-muted); }
+      &:hover strong { color: var(--sk-blue); }
+    }
+  }
+  .sk-home-apps {
+    flex: none;
+    padding: clamp(9px, 1.7dvh, 16px) 2px;
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--sk-paper) 85%, transparent);
+  }
+  .app-page-title > .shittim-nav-app-icon {
+    display: inline-flex;
+    align-items: center;
+    position: relative;
+    width: 34px;
+    height: 34px;
+    img { width: 100%; height: 100%; object-fit: contain; }
   }
   .sk-power {
     display: inline-grid;
@@ -159,188 +279,10 @@
       background: var(--sk-soft);
     }
   }
-  .sk-motion-toggle {
-    width: 30px;
-    height: 30px;
-    font-size: 10px;
-  }
-  .sk-home-hero {
-    position: relative;
-    min-height: 192px;
-    padding: 19px 19px 0;
-    flex-shrink: 0;
-    overflow: hidden;
-    border: 1px solid #d5e7fa;
-    border-radius: 8px 8px 25px 8px;
-    background: linear-gradient(123deg, #fcfeff 24%, #e6f4ff 80%);
-    box-shadow: 0 8px 24px #106cd510;
-    isolation: isolate;
-    animation: sk-unfold 0.75s var(--sk-ease) both;
-    &::after {
-      position: absolute;
-      z-index: -1;
-      top: 0;
-      bottom: 0;
-      left: 0;
-      width: 70%;
-      background: linear-gradient(110deg, transparent, #ffffffa0, transparent);
-      content: '';
-      animation: sk-scan 8s ease-in-out infinite;
-    }
-    > .sk-kicker {
-      position: relative;
-      z-index: 1;
-      font-size: 8px;
-      color: var(--sk-blue);
-    }
-  }
-  .sk-hero-grid {
-    position: absolute;
-    z-index: -1;
-    inset: 0;
-    background: linear-gradient(#087dff0a 1px, transparent 1px), linear-gradient(90deg, #087dff0a 1px, transparent 1px);
-    background-size: 17px 17px;
-    mask-image: linear-gradient(90deg, transparent, black);
-  }
-  .sk-home-orbit {
-    position: absolute;
-    width: 174px;
-    top: 10px;
-    right: -24px;
-    opacity: 0.82;
-  }
-  .sk-clock {
-    display: flex;
-    position: relative;
-    padding: 6px 0 0;
-    flex-direction: column;
-    border: 0;
-    background: transparent;
-    color: var(--sk-ink);
-    text-align: left;
-    > span {
-      font: 350 57px/1.04 var(--sk-display);
-      letter-spacing: -0.055em;
-      font-variant-numeric: tabular-nums;
-    }
-    > small {
-      margin-top: 4px;
-      font-size: 10px;
-      color: var(--sk-muted);
-      letter-spacing: 0.04em;
-    }
-  }
-  .sk-welcome {
-    display: flex;
-    gap: 6px;
-    align-items: baseline;
-    margin: 14px 0 11px;
-    position: relative;
-  }
-  .sk-welcome > span {
-    font: 700 7px var(--sk-mono);
-    color: var(--sk-muted);
-    letter-spacing: 0.07em;
-  }
-  .sk-welcome > strong {
-    max-width: 160px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 13px;
-  }
-  .sk-location-strip {
-    position: relative;
-    display: flex;
-    min-height: 35px;
-    width: calc(100% + 38px);
-    margin: 0 -19px;
-    padding: 8px 17px;
-    gap: 8px;
-    align-items: center;
-    border: 0;
-    border-top: 1px solid #fff;
-    background: #087dff;
-    color: white;
-    text-align: left;
-    font-size: 10px;
-    > span {
-      flex: 1;
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-    }
-    > small {
-      font: 9px var(--sk-mono);
-      color: #e1f4ff;
-    }
-    > i:last-child {
-      font-size: 9px;
-    }
-    &:hover {
-      background: #0068dd;
-    }
-  }
-  .sk-home-metrics {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-    flex-shrink: 0;
-    > button {
-      display: flex;
-      padding: 0 7px;
-      gap: 4px;
-      flex-direction: column;
-      align-items: flex-start;
-      border: 0;
-      background: transparent;
-      color: var(--sk-ink);
-      text-align: left;
-      + button {
-        padding-left: 16px;
-        border-left: 1px solid var(--sk-line);
-      }
-      > small {
-        font: 600 8px var(--sk-mono);
-        letter-spacing: 0.12em;
-        color: var(--sk-muted);
-      }
-      > strong {
-        font: 600 23px/1.1 var(--sk-display);
-      }
-      em {
-        font: normal 9px var(--phone-font-family);
-        color: var(--sk-muted);
-      }
-      &:hover strong {
-        color: var(--sk-blue);
-      }
-    }
-  }
-  .sk-home-apps {
-    flex: 1 0 auto;
-  }
-  .sk-section-caption {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 13px;
-    font: 700 8px var(--sk-mono);
-    letter-spacing: 0.12em;
-    color: var(--sk-muted);
-    > i {
-      flex: 1;
-      height: 1px;
-      background: var(--sk-line);
-    }
-    > b {
-      color: var(--sk-blue);
-    }
-  }
   .sk-app-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    row-gap: 14px;
+    row-gap: clamp(8px, 1.85dvh, 15px);
     column-gap: 6px;
   }
   .phone-app {
@@ -370,8 +312,8 @@
   .app-icon {
     position: relative;
     display: grid;
-    width: 47px;
-    height: 47px;
+    width: var(--float-icon);
+    height: var(--float-icon);
     min-width: 0;
     min-height: 0;
     place-items: center;
@@ -392,31 +334,15 @@
     &::before {
       content: none;
     }
-    &::after {
-      position: absolute;
-      width: 4px;
-      height: 4px;
-      right: 5px;
-      top: 5px;
-      border-radius: 1px;
-      background: currentColor;
-      opacity: 0.4;
-      content: '';
-    }
+    img { width: 94%; height: 94%; object-fit: contain; }
+    &::after { content: none; }
   }
   .app-label {
     color: var(--sk-ink);
-    font-size: 10px;
-    font-weight: 650;
+    font-size: 12px;
+    font-weight: 800;
     line-height: 1.2;
     text-shadow: none;
-  }
-  .sk-app-index {
-    position: absolute;
-    top: 2px;
-    right: 0;
-    font: 7px var(--sk-mono);
-    color: #8ba5bf;
   }
   .app-pink,
   .app-rose {
@@ -458,50 +384,6 @@
     border-radius: 50%;
     box-shadow: 0 0 0 3px #ff557d15;
   }
-  .sk-message-ticket {
-    display: flex;
-    position: relative;
-    gap: 10px;
-    align-items: center;
-    padding: 12px;
-    flex-shrink: 0;
-    border: 1px solid var(--sk-line);
-    border-radius: 4px 14px 4px 14px;
-    color: var(--sk-ink);
-    background: var(--sk-paper);
-    text-align: left;
-    > span:nth-child(2) {
-      display: flex;
-      flex: 1;
-      gap: 3px;
-      flex-direction: column;
-    }
-    small {
-      color: var(--sk-blue);
-      font: 700 7px var(--sk-mono);
-      letter-spacing: 0.1em;
-    }
-    strong {
-      font-size: 10px;
-    }
-    > i {
-      font-size: 11px;
-      color: var(--sk-blue);
-      transition: transform 0.2s;
-    }
-    &:hover > i {
-      transform: translateX(3px);
-    }
-  }
-  .sk-ticket-icon {
-    display: grid;
-    width: 30px;
-    height: 30px;
-    place-items: center;
-    background: var(--sk-soft);
-    border-radius: 50%;
-    color: var(--sk-blue);
-  }
   .dock-shell {
     margin: 0 0 5px;
     padding: 0;
@@ -511,10 +393,10 @@
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 6px;
-    padding: 12px 6px 9px;
+    padding: 8px 4px;
     border: 1px solid var(--sk-line);
     border-radius: 20px;
-    background: #e3f0ffb3;
+    background: #e9f7fff5;
     backdrop-filter: blur(12px);
     box-shadow: inset 0 1px 0 #fff;
   }
@@ -535,14 +417,14 @@
     }
   }
   .dock .app-icon {
-    width: 38px;
-    height: 38px;
+    width: calc(var(--float-icon) - 4px);
+    height: calc(var(--float-icon) - 4px);
     border-radius: 11px;
     font-size: 18px;
     background: var(--sk-paper);
   }
   .dock .app-label {
-    font-size: 9px;
+    font-size: 12px;
   }
   .sk-system-nav {
     z-index: 4;
@@ -591,11 +473,11 @@
   .app-page-header {
     position: relative;
     display: flex;
-    min-height: 65px;
+    min-height: 48px;
     flex-shrink: 0;
     align-items: center;
     gap: 10px;
-    padding: 10px 13px;
+    padding: 7px 13px;
     border: 0;
     border-bottom: 1px solid var(--sk-line);
     border-radius: 0;
@@ -670,10 +552,6 @@
   .phone-frame.has-custom-wallpaper .home-screen {
     background: transparent;
   }
-  .phone-frame.has-custom-wallpaper .sk-home-hero {
-    background: #f2f9ffcf;
-    backdrop-filter: blur(4px);
-  }
   .phone-frame.has-custom-wallpaper .app-page-shell {
     background: #edf6ffe8;
   }
@@ -724,16 +602,6 @@
     .phone-tint {
       background: rgb(0 10 24 / var(--phone-tint-opacity));
     }
-    .sk-home-hero {
-      background: linear-gradient(123deg, #182f4b, #113860);
-      border-color: #335777;
-    }
-    .sk-hero-grid {
-      opacity: 0.4;
-    }
-    .sk-home-hero::after {
-      background: linear-gradient(110deg, transparent, #1e6ea02b, transparent);
-    }
     .app-icon {
       background: #183858;
       border-color: #3b5b79;
@@ -757,52 +625,24 @@
       color: #e8d79a;
     }
     .dock {
-      background: #142e49cc;
+      background: #0c2051ed;
       box-shadow: none;
-    }
-    .sk-clock {
-      color: var(--sk-ink);
-    }
-    &.has-custom-wallpaper .sk-home-hero {
-      background: #142b46df;
     }
     &.has-custom-wallpaper .app-page-shell {
       background: #10243bea;
     }
   }
 }
+@media (max-height: 715px) {
+  .skylink-phone.sda-phone-ui {
+    .home-screen { gap: 7px; --float-icon: 41px; }
+    .coast-watch { flex-basis: 132px; }
+    .coast-watch .sk-clock { --clock-size: 36px; }
+    .coast-watch .sk-location-strip { height: 26px; background: #071c70b8; }
+    .sk-home-metrics button strong { font-size: 18px; }
+    .sk-app-grid { row-gap: 7px; }
+    .sk-home-apps, .dock { padding-block: 6px; }
+    .app-label, .dock .app-label { font-size: 11px; }
+  }
+}
 
-@media (max-height: 720px) {
-  .skylink-phone.sda-phone-ui .home-screen {
-    gap: 11px;
-  }
-  .skylink-phone.sda-phone-ui .sk-home-hero {
-    min-height: 175px;
-    padding-top: 12px;
-  }
-  .skylink-phone.sda-phone-ui .sk-clock > span {
-    font-size: 47px;
-  }
-  .skylink-phone.sda-phone-ui .sk-welcome {
-    margin-top: 9px;
-  }
-  .skylink-phone.sda-phone-ui .sk-message-ticket {
-    padding: 8px 10px;
-  }
-  .skylink-phone.sda-phone-ui .sk-app-grid {
-    row-gap: 10px;
-  }
-}
-@media (max-width: 360px) {
-  .skylink-phone.sda-phone-ui .home-screen {
-    padding-right: 10px;
-    padding-left: 10px;
-  }
-  .skylink-phone.sda-phone-ui .sk-home-orbit {
-    right: -42px;
-    opacity: 0.6;
-  }
-  .skylink-phone.sda-phone-ui .sk-app-index {
-    display: none;
-  }
-}

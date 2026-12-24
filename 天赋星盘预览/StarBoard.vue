@@ -1,7 +1,8 @@
 <template>
-  <section class="star-field reference-field" :class="{ 'is-dragging': dragging, 'is-moving': moving, 'is-interacting': interacting }">
-    <div ref="viewport" class="star-viewport" tabindex="0" aria-label="天赋星盘，可拖动、滚轮或双指缩放，方向键平移，Home 恢复全览"
-      @pointerdown="onPointerDown" @pointermove="onPointerMove" @wheel="onWheel" @keydown="onKeydown" @click="selectFromViewport">
+  <section class="star-field reference-field" :class="{ 'is-dragging': dragging, 'is-moving': moving, 'is-interacting': interacting }" :data-track="activeBranch">
+    <div
+ref="viewport" class="star-viewport" tabindex="0" aria-label="天赋星盘，可拖动、滚轮或双指缩放，方向键平移，Home 恢复全览"
+      @pointerdown="onPointerDown" @pointermove="onPointerMove" @wheel="onWheel" @keydown="handleKey" @click="selectFromViewport">
       <CosmosBackdrop :paused="interacting" />
       <div ref="worldLayer" class="star-world">
         <svg class="star-network" viewBox="0 0 1400 920" width="1400" height="920" aria-hidden="true">
@@ -21,7 +22,8 @@
             </template>
             <StarIcon v-for="icon in nodeIcons" :id="'badge-glyph-' + icon" :key="icon" :name="icon"/>
           </defs>
-          <AstrolabeOrbits v-memo="[]" />
+          <TideCompass v-if="pelagic" v-once />
+          <AstrolabeOrbits v-else v-memo="[]" />
           <g class="reference-edges">
             <g v-for="edge in edgeRenderList" :key="edge.id" class="reference-edge" :class="edge.classes" :data-edge="edge.id" :data-branch="edge.branch">
               <path v-if="edge.learned" class="track-bloom" :d="EDGE_PATHS[edge.id]"/>
@@ -36,12 +38,24 @@
             </g>
           </g>
           <g class="reference-nodes-art">
-            <ReferenceNodeArt v-for="node in interactiveNodes" :key="node.id" :node="node" :status="nodeStatusMap[node.id].status"
+            <ReferenceNodeArt
+v-for="node in interactiveNodes" :key="node.id" :node="node" :status="nodeStatusMap[node.id].status"
               :hovered="hoveredId === node.id" :flash="flashId === node.id"/>
           </g>
         </svg>
         <div class="reference-node kind-origin" style="left:700px;top:460px;width:156px;height:156px" aria-hidden="true"><CoreEmblem/></div>
-        <button v-for="node in interactiveNodes" :key="node.id" type="button" class="reference-node" :data-branch="node.branch"
+        <div v-if="pelagic&&flashId&&NODE_MAP[flashId]" :key="flashId" class="tide-blossom" :style="NODE_FIXED_STYLES[flashId]" aria-hidden="true">
+          <svg viewBox="-164 -164 328 328" fill="none">
+            <circle r="120" stroke="#93fdff" stroke-dasharray="4 5"/>
+            <circle r="105" stroke="#ffefa8" stroke-width="2"/>
+            <g v-for="i in 12" :key="i" :transform="'rotate('+i*30+')'">
+              <path d="M0-56 2-112 0-148-2-112Z" fill="#b6f9ff"/>
+              <path d="M32-80 35-71 43-69 35-67 32-58 29-67 21-69 29-71Z" fill="#fff0ac"/>
+            </g>
+          </svg>
+        </div>
+        <button
+v-for="node in interactiveNodes" :key="node.id" type="button" class="reference-node" :data-branch="node.branch"
           :class="['kind-' + node.kind, 'state-' + nodeStatusMap[node.id].status, { 'is-selected': selectedId === node.id, 'just-unlocked': flashId === node.id }]"
           :style="NODE_FIXED_STYLES[node.id]" :aria-label="nodeStatusMap[node.id].aria" :aria-pressed="selectedId === node.id"
           @click="select(node, $event)" @pointerenter="hoveredId = node.id" @pointerleave="hoveredId = null" @focus="ensureVisible(node)">
@@ -57,7 +71,7 @@
       <button aria-label="缩小星盘" @click="zoom(1 / 1.2, undefined, true)"><StarIcon name="minus"/></button>
       <span><span ref="zoomLabel"></span><small>%</small></span>
       <button aria-label="放大星盘" @click="zoom(1.2, undefined, true)"><StarIcon name="plus"/></button>
-      <button class="fit-control" aria-label="恢复星盘全览" @click="fit()"><StarIcon name="fit"/></button>
+      <button class="fit-control" aria-label="恢复星盘全览" @click="overview"><StarIcon name="fit"/></button>
     </div>
   </section>
 </template>
@@ -91,8 +105,9 @@ const majorGradients = [
 const statusNames: Record<string, string> = { learned: '已点亮', available: '可点亮', locked: '未解锁', unaffordable: '点数不足', 'rank-locked': '等阶不足' };
 </script>
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, inject, ref } from 'vue';
 import StarIcon from './StarIcon.vue';
+import TideCompass from './TideCompass.vue';
 import CosmosBackdrop from './CosmosBackdrop.vue';
 import AstrolabeOrbits from './AstrolabeOrbits.vue';
 import CoreEmblem from './CoreEmblem.vue';
@@ -101,12 +116,13 @@ import { getNodeStatus, routeTo, nextMajorUnlockLevel } from './talent-model.mjs
 import { useStarCamera, type StarView } from './use-star-camera';
 
 const props = defineProps<{ state: any; selectedId: string; activeBranch: string | null; flashId: string | null; initialView?: StarView | null }>();
-const emit = defineEmits<{ select: [id: string] }>();
+const emit = defineEmits<{ select: [id: string];overview:[] }>();
+const pelagic=inject('amami-pelagic',false);
 const viewport = ref<HTMLElement | null>(null), worldLayer = ref<HTMLElement | null>(null), zoomLabel = ref<HTMLElement | null>(null);
 const hoveredId = ref<string | null>(null);
 const hoveredNode = computed(() => hoveredId.value ? NODE_MAP[hoveredId.value] : null);
-const { dragging, moving, interacting, fit, center, focusBranch, zoom, captureView, getCameraSnapshot, screenToWorld, worldToScreen,
-  onPointerDown, onPointerMove, onWheel, onKeydown, canClick } = useStarCamera(viewport, worldLayer, zoomLabel, props.initialView);
+const { dragging, moving, interacting, fit, center, focusBranch, zoom, captureView, refreshViewport, getCameraSnapshot, screenToWorld, worldToScreen,
+  onPointerDown, onPointerMove, onWheel, onKeydown, canClick } = useStarCamera(viewport, worldLayer, zoomLabel, props.initialView,pelagic);
 
 const unlockedSet = computed(() => new Set(props.state.unlocked));
 const selectedRouteSet = computed(() => new Set(routeTo(props.selectedId, props.state)));
@@ -144,6 +160,11 @@ function selectFromViewport(event: MouseEvent) {
 }
 function tooltipStyle(node: any) {
   const point = worldToScreen(node.x, node.y), rect = viewport.value!.getBoundingClientRect();
+  if(pelagic){
+    const offset=34*getCameraSnapshot().scale+9;
+    const y=point.y-rect.top;
+    return { left:Math.max(63,Math.min(rect.width-63,point.x-rect.left))+'px',top:(y>offset+82?y-offset:y+offset)+'px',transform:y>offset+82?'translate(-50%,-100%)':'translateX(-50%)' };
+  }
   return { left: `${point.x - rect.left}px`, top: `${point.y - rect.top - 36 * getCameraSnapshot().scale - 8}px` };
 }
 function ensureVisible(node: any) {
@@ -151,6 +172,32 @@ function ensureVisible(node: any) {
   const x = cam.x + node.x * cam.scale, y = cam.y + node.y * cam.scale;
   if (x < 20 || x > cam.width - 20 || y < 20 || y > cam.height - 20) center(node.x, node.y);
 }
-watch(() => props.activeBranch, id => id ? focusBranch(id) : fit());
-defineExpose({ fit, captureView, focusNode: (id: string) => center(NODE_MAP[id].x, NODE_MAP[id].y, Math.max(getCameraSnapshot().scale, .8)) });
+function overview(){
+  if(pelagic)emit('overview');
+  else fit();
+}
+function handleKey(event:KeyboardEvent){
+  if(pelagic && (event.key==='Home' || event.key==='0')){
+    event.preventDefault();
+    overview();
+    return;
+  }
+  onKeydown(event);
+}
+function frameBranch(id:string|null){
+  refreshViewport();
+  if(id)focusBranch(id);
+  else fit();
+}
+function revealNode(id:string){
+ const host=viewport.value;
+ if(!host||!NODE_MAP[id])return;
+ refreshViewport();
+ const node=NODE_MAP[id],cam=getCameraSnapshot();
+ const x=cam.x+node.x*cam.scale,y=cam.y+node.y*cam.scale;
+ const margin=Math.max(35,40*cam.scale);
+ if(cam.scale>.61&&x>margin&&x<cam.width-margin&&y>margin&&y<cam.height-margin)return;
+ center(node.x,node.y,Math.max(cam.scale,.77));
+}
+defineExpose({ fit,captureView,frameBranch,revealNode,focusNode: (id: string) => center(NODE_MAP[id].x, NODE_MAP[id].y, Math.max(getCameraSnapshot().scale, .8)) });
 </script>

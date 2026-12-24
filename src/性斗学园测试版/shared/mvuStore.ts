@@ -1,39 +1,16 @@
 import { migrateTestSkillData } from './skillSaveMigration';
-import { initializeExperience, settleExperience } from '../../正文前端V1.99/progression/experience';
+import { initializeExperience, seedExperienceLevel, settleExperience } from '../../正文前端V1.99/progression/experience';
 import { creditMoney, settleMoney, type MoneyIncome } from '../../正文前端V1.99/money/ledger';
 import { commitAmamiStateForMessage, hydrateMessageAmamiState } from '../../正文前端V1.99/state/persistence';
 import { initializeIdentityState } from '../../正文前端V1.99/identity/mechanisms';
+import { runSharedLatestMvuTransaction } from '../../正文前端V1.99/state/mvu-transaction-lock';
 const LATEST_MESSAGE_OPTION: VariableOption = { type: 'message', message_id: 'latest' };
-let latestMvuTransactionTail: Promise<void> = Promise.resolve();
 
 /**
- * Serialize read-modify-write operations on the latest MVU data.
- *
- * Mvu.replaceMvuData replaces the complete data object. Running two mutations
- * concurrently therefore allows a later write based on an older snapshot to
- * overwrite the earlier mutation. Interactive mutations must use this helper.
+ * Serialize read-modify-write operations on the latest MVU data across all iframes/scripts.
  */
-export async function runLatestMvuTransaction<T>(operationName: string, operation: () => T | Promise<T>): Promise<T> {
-  const previousTransaction = latestMvuTransactionTail;
-  const transaction = previousTransaction
-    .catch(() => undefined)
-    .then(async () => {
-      const startedAt = performance.now();
-      try {
-        return await operation();
-      } finally {
-        const elapsed = Math.round(performance.now() - startedAt);
-        if (elapsed >= 250) {
-          console.info(`[性斗学园] MVU事务完成：${operationName}（${elapsed}ms）`);
-        }
-      }
-    });
-
-  latestMvuTransactionTail = transaction.then(
-    () => undefined,
-    () => undefined,
-  );
-  return transaction;
+export function runLatestMvuTransaction<T>(operationName: string, operation: () => T | Promise<T>): Promise<T> {
+  return runSharedLatestMvuTransaction(operationName, operation);
 }
 
 export const FORBIDDEN_MVU_PATHS = [
@@ -236,7 +213,7 @@ export async function updateLatestMvuData(
 
 export async function updateLatestStatData(
   updates: Record<string, any>,
-  options?: { initialLevel: number; identityId?: string },
+  options?: { initialLevel?: number; seedExperienceOnly?: boolean; identityId?: string },
 ): Promise<void> {
   await runLatestMvuTransaction('通用状态更新', async () => {
     if (!(await waitForMvu())) {
@@ -267,7 +244,10 @@ export async function updateLatestStatData(
       return;
     }
 
-    if (options) initializeExperience(mvuData, options.initialLevel);
+    if (options?.initialLevel !== undefined) {
+      if (options.seedExperienceOnly) seedExperienceLevel(mvuData, options.initialLevel);
+      else initializeExperience(mvuData, options.initialLevel);
+    }
     if (options?.identityId !== undefined) initializeIdentityState(mvuData, options.identityId);
     await replaceLatestMvuData(mvuData);
   });

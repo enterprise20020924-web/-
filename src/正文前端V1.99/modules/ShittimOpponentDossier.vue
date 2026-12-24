@@ -1,9 +1,8 @@
 <template>
-  <section class="shittim-dossier" :class="`is-${detailTab}`" :aria-labelledby="titleId">
-    <ShittimDossierScene />
+  <section class="shittim-dossier" :class="[`is-${detailTab}`, { 'show-art': detailTab === 'stats' && !parametersExpanded }]" :aria-labelledby="titleId">
     <header class="shittim-topline">
       <h3 :id="titleId" class="shittim-brand">
-        <AmamiMark aria-hidden="true" /><span class="shittim-brand-root">什亭之匣</span
+        <AmamiMark v-phone-mark-name="phonePresentation" aria-hidden="true" /><span class="shittim-brand-root">什亭之匣</span
         ><i class="shittim-brand-sep" aria-hidden="true">/</i><strong class="shittim-brand-page">对手情报</strong>
       </h3>
       <button type="button" class="shittim-close" @click="emit('close')">
@@ -15,30 +14,39 @@
     <div class="shittim-dossier-stage">
       <div
         class="shittim-portrait"
-        :class="{ 'is-unavailable': portraitUnavailable || !profile?.portraitUrl }"
+        :class="{ 'is-unavailable': unavailable || !profile?.portraitUrl }"
         aria-hidden="true"
       >
-        <span class="shittim-portrait-word">{{ detailTab === 'stats' ? 'STATUS' : 'SKILL' }}</span>
+        <svg class="portrait-disc" viewBox="0 0 600 600" fill="none" aria-hidden="true">
+          <circle cx="300" cy="300" r="271" fill="#81ffff" opacity=".14"/>
+          <circle cx="300" cy="300" r="223" stroke="#77faff" stroke-dasharray="188 514" stroke-width="13" opacity=".56"/>
+          <circle cx="300" cy="300" r="274" stroke="white" stroke-dasharray="106 12 4 8" stroke-width="2" opacity=".6"/>
+          <path d="M25 245 115 55 136 56ZM523 544 581 351 599 337Z" fill="#73faff" />
+        </svg>
         <img
-          v-if="profile?.portraitUrl && !portraitUnavailable"
-          :src="profile.portraitUrl"
+          v-for="layer in layers"
+          :key="layer.key"
+          :src="layer.src"
+          :class="{ 'is-visible': layer.src === portrait?.src }"
           alt=""
           decoding="async"
-          @error="portraitUnavailable = true"
+          @load="layer.load"
+          @error="layer.error"
         />
-        <div v-else class="shittim-portrait-fallback">
-          <span>{{ contact.name.slice(0, 1) }}</span
-          ><small>NO PORTRAIT</small>
-        </div>
+        <CrowdPortrait v-if="unavailable || !profile?.portraitUrl" class="shittim-portrait-fallback" />
       </div>
 
       <div class="shittim-identity-ribbon">
-        <svg class="shittim-ribbon-shape" viewBox="0 0 1440 240" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 0H1440V240H0Z" fill="#fff" />
-          <path d="M0 0H1440V5H0Z" fill="#ff354f" />
-          <path d="M1000 0H1440V240H880Z" fill="#dbfaff" />
-          <path d="m1112 0-120 240h18L1130 0Z" fill="#42dcec" opacity=".4" />
-          <path d="m1000 0-120 240h6L1006 0Z" fill="#24cde8" opacity=".24" />
+        <svg class="shittim-ribbon-shape" viewBox="0 0 820 172" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 23 817 4 634 147 0 172Z" fill="#0058ed"/>
+          <path d="M0 17 784 1 648 143 0 165Z" fill="var(--sheet)" />
+          <path d="M0 0 423 8 0 27Z" fill="#44ffff"/>
+          <path d="M0 10 293 10 0 16Z" fill="#ff1f65"/>
+          <path d="M415 11 520 7 279 153 239 156ZM578 6H693L468 150 444 151Z" fill="#2ab9ff" opacity=".13"/>
+          <path d="M100 161 676 117 543 154 656 139 805 5 753 91 644 156Z" fill="#47f4ff" />
+          <path d="M726 1 603 138 628 120ZM828 44 686 150 737 101Z" fill="#09cbff"/>
+          <path d="M151 164Q546 153 743 52" fill="none" stroke="#489af9" stroke-width="1.5"/>
+          <path d="M608 110H663L648 114Z" fill="#ff5874"/>
         </svg>
         <div class="shittim-identity-copy">
           <p class="shittim-affiliation">{{ affiliation }}</p>
@@ -90,10 +98,52 @@
         <div v-if="detailTab === 'stats'" class="shittim-stats-layout shittim-page-enter">
           <div class="shittim-profile-record">
             <div class="shittim-relation-line">
-              <span>RELATION</span><strong>{{ contact.relationType }}</strong
+              <span>关系</span><strong>{{ contact.relationType }}</strong
               ><b
                 >好感 <em>{{ contact.affection }}</em></b
               >
+            </div>
+            <div v-if="opponentExperience" class="shittim-xp-bounty" :class="{ 'is-cleared': opponentFirstWinCleared }">
+              <svg class="shittim-xp-paper" viewBox="0 0 600 44" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <linearGradient :id="`${titleId}-xp-bg`" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#061466" stop-opacity=".9" />
+                    <stop offset="76%" stop-color="#0b2896" stop-opacity=".52" />
+                    <stop offset="100%" stop-color="#0b2896" stop-opacity="0" />
+                  </linearGradient>
+                </defs>
+                <path d="M8 0H600L591 44H0Z" :fill="`url(#${titleId}-xp-bg)`" />
+                <path d="M8 0H12L4 44H0Z" :fill="opponentFirstWinCleared ? '#42f3ee' : '#f5fa88'" />
+                <path d="M5 43H588" stroke="#54f4f4" stroke-opacity=".24" stroke-width="1" />
+              </svg>
+              <span class="shittim-xp-badge">
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path
+                    v-if="opponentFirstWinCleared"
+                    d="M4.5 10.5 8.2 14.2 15.8 6.2"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.4"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    v-else
+                    d="M10 2.2 12.1 7.6 17.8 8.1 13.4 11.8 14.8 17.4 10 14.3 5.2 17.4 6.6 11.8 2.2 8.1 7.9 7.6Z"
+                    fill="currentColor"
+                  />
+                </svg>
+                <span>{{ opponentFirstWinCleared ? '已首胜' : '胜场经验' }}</span>
+              </span>
+              <span class="shittim-xp-values">
+                <strong v-if="!opponentFirstWinCleared">首胜 +{{ formatNumber(opponentExperience.firstWinXp) }}</strong>
+                <strong v-else>复战 +{{ formatNumber(opponentExperience.repeatXp) }}</strong>
+                <em>{{
+                  opponentFirstWinCleared
+                    ? `首胜 ${formatNumber(opponentExperience.firstWinXp)}`
+                    : `复战 +${formatNumber(opponentExperience.repeatXp)}`
+                }}</em>
+              </span>
             </div>
             <p v-if="stats?.note || contact.skillFamily">{{ stats?.note || `擅长技能系：${contact.skillFamily}` }}</p>
           </div>
@@ -117,8 +167,8 @@
               <path d="M16 0H58L54 4H12Z" fill="#ff354f" />
             </svg>
             <header>
-              <h5>SKILL<span>技能概览</span></h5>
-              <span>{{ skills.length }} <small>SKILLS</small></span>
+              <h5>技能概览</h5>
+              <span>{{ skills.length }} 项</span>
             </header>
             <div v-if="skills.length" class="shittim-skill-slots">
               <button
@@ -133,7 +183,12 @@
             </div>
             <p v-else class="shittim-quiet-empty">暂无技能情报</p>
             <button v-if="skills.length" class="shittim-all-skills" type="button" @click="detailTab = 'skills'">
-              查看完整技能档案 <span aria-hidden="true">↗</span>
+              查看完整技能档案
+              <span aria-hidden="true">
+                <svg display="block" width="1em" height="1em" viewBox="0 0 16 16" fill="none" stroke="currentColor">
+                  <path d="M3.5 12.5l9-9m-6 0h6v6" />
+                </svg>
+              </span>
             </button>
           </section>
 
@@ -149,18 +204,18 @@
         <div v-else-if="skills.length" class="shittim-skills-layout shittim-page-enter">
           <section class="shittim-skill-catalog" aria-label="技能列表">
             <header>
-              <h5>SKILL<span>技能目录</span></h5>
-              <span class="shittim-catalog-cost-label">COST</span>
+              <h5>技能目录</h5>
+              <span class="shittim-catalog-cost-label">消耗</span>
               <span class="shittim-catalog-swipe-label">左右滑动选择</span>
             </header>
-            <div class="shittim-skill-list">
+            <div ref="skillStrip" class="shittim-skill-list">
               <button
                 v-for="(skill, index) in skills"
                 :key="`${skill.name}-${index}`"
                 type="button"
                 :class="{ 'is-active': selectedSkillIndex === index }"
                 :aria-pressed="selectedSkillIndex === index"
-                @click="selectedSkillIndex = index"
+                @click="openSkill(index)"
               >
                 <svg class="shittim-skill-selection" viewBox="0 0 600 64" preserveAspectRatio="none" aria-hidden="true">
                   <path class="selection-paper" d="M12 1H598L584 63H0Z" />
@@ -203,7 +258,7 @@
             </svg>
             <header>
               <span
-                >SKILL DATA <i>/ {{ String(selectedSkillIndex + 1).padStart(2, '0') }}</i></span
+                >{{ activeSkill.type }} <i>/ {{ String(selectedSkillIndex + 1).padStart(2, '0') }}</i></span
               ><ShittimSkillGlyph :type="activeSkill.type" />
               <h5>{{ activeSkill.name }}</h5>
             </header>
@@ -227,7 +282,7 @@
           </section>
         </div>
         <div v-else class="shittim-empty shittim-page-enter">
-          <span>NO SKILL DATA</span><strong>暂无技能情报</strong>
+          <strong>暂无技能情报</strong>
           <p v-if="contact.skillFamily">擅长 {{ contact.skillFamily }}</p>
         </div>
       </div>
@@ -239,11 +294,15 @@
         ><span>人物列表</span>
       </button>
       <p v-if="battleNotice" class="shittim-launch-notice" role="status">{{ battleNotice }}</p>
-      <p v-else class="shittim-guide">
-        <strong>{{ detailTab === 'stats' ? '查看属性，选择你的对手。' : '选择技能，查看详细效果。' }}</strong>
-        <span class="shittim-guide-meta"><i>GUIDE</i><em></em></span>
-      </p>
-      <button class="shittim-launch" type="button" :disabled="battlePending" @click="emit('start')">
+      <p v-else class="shittim-guide">{{ isPresent ? '当前在场' : '线上约战' }}</p>
+      <button
+        class="shittim-launch"
+        type="button"
+        :disabled="battlePending"
+        @pointerenter="prewarmBattleEntrance"
+        @focus="prewarmBattleEntrance"
+        @click="handleLaunchClick"
+      >
         <svg viewBox="0 0 310 70" preserveAspectRatio="none" aria-hidden="true">
           <path class="launch-paper" d="M20 0H310L290 70H0Z" fill="currentColor" />
           <path class="launch-sheen" d="M188 0H228L208 70H168Z" fill="#ffffff" opacity=".24" />
@@ -251,32 +310,171 @@
           <path class="launch-arrow" d="m247 17 27 17-27 18 9-18Z" fill="#041251" />
           <path class="launch-arrow-echo" d="m233 22 16 12-16 12 6-12Z" fill="#041251" opacity=".45" />
         </svg>
-        <span
-          ><small>MANUAL BATTLE</small><strong>{{ battlePending ? '正在发起…' : '发起性斗' }}</strong></span
-        >
+        <span><strong>{{ battlePending ? '正在发起…' : '发起性斗' }}</strong></span>
       </button>
     </footer>
+
+    <div
+      v-if="challengeModalOpen"
+      class="shittim-note-backdrop"
+      role="dialog"
+      aria-modal="true"
+      :aria-labelledby="`${titleId}-note-title`"
+      @click.self="closeChallengeModal"
+      @keydown.esc.stop.prevent="closeChallengeModal"
+    >
+      <section class="shittim-note-dialog">
+        <header class="shittim-note-header">
+          <div class="shittim-note-heading">
+            <span class="shittim-note-status" :class="{ 'is-present': Boolean(isPresent) }">
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <circle cx="8" cy="8" r="3.4" fill="currentColor" />
+                <circle cx="8" cy="8" r="6.4" stroke="currentColor" stroke-width="1.3" stroke-opacity=".45" />
+              </svg>
+              <span>{{ isPresent ? '同场在侧 · 当面挑战' : '不在当前场景 · 线上约战' }}</span>
+            </span>
+            <h4 :id="`${titleId}-note-title`">开打前要对「{{ contact.name }}」说点什么吗？</h4>
+          </div>
+          <button
+            type="button"
+            class="shittim-note-close"
+            aria-label="取消发起"
+            @click="closeChallengeModal"
+          >
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+          </button>
+        </header>
+
+        <p class="shittim-note-hint">
+          可以放一句垃圾话、挑衅台词，或自己写个开战起因与地点；留空也会由剧情自然接上。
+        </p>
+
+        <div class="shittim-note-field">
+          <textarea
+            ref="challengeNoteInputRef"
+            v-model="challengeNoteDraft"
+            rows="3"
+            maxlength="160"
+            placeholder="例如：借旧校舍天台讨教两招，输了下午替我买冰咖啡……"
+            @keydown.ctrl.enter.prevent="submitChallengeWithNote"
+            @keydown.meta.enter.prevent="submitChallengeWithNote"
+          ></textarea>
+          <span class="shittim-note-count">{{ challengeNoteDraft.length }} / 160</span>
+        </div>
+
+        <footer class="shittim-note-actions">
+          <button
+            type="button"
+            class="shittim-note-btn is-primary"
+            :disabled="battlePending"
+            @click="submitChallengeWithNote"
+          >
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M4 10h11m-4.5-4.5L15 10l-4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>{{ challengeNoteDraft.trim() ? '带着这话开打' : '直接开打' }}</span>
+          </button>
+          <div class="shittim-note-secondary-row">
+            <button
+              type="button"
+              class="shittim-note-btn is-secondary"
+              :disabled="battlePending"
+              @click="launchWithoutNote"
+            >
+              不需要，直接开始
+            </button>
+            <button
+              type="button"
+              class="shittim-note-btn is-muted"
+              :disabled="battlePending"
+              @click="disableNotePromptAndLaunch"
+            >
+              以后都不需要
+            </button>
+          </div>
+        </footer>
+      </section>
+    </div>
   </section>
 </template>
 
+<script lang="ts">
+import { onBeforeUnmount, onMounted, shallowRef, watch } from 'vue';
+import { resolveLedgerStateAt } from '../state/ledger-store';
+
+export function useOpponentFirstWins(battlePending: () => boolean) {
+  const names = shallowRef<Set<string>>();
+  const invalidate = () => { names.value = undefined; };
+  watch(battlePending, invalidate, { flush: 'sync' });
+  const listeners: { stop(): void }[] = [];
+  onMounted(() => {
+    window.addEventListener('mvu-data-updated', invalidate);
+    if (typeof eventOn === 'function') {
+      for (const event of [tavern_events.CHAT_CHANGED, 'chatLoaded', tavern_events.MESSAGE_SWIPED,
+        tavern_events.MESSAGE_SWIPE_DELETED, tavern_events.MESSAGE_DELETED, tavern_events.MESSAGE_UPDATED,
+        tavern_events.MESSAGE_RECEIVED, 'mag_before_message_update']) listeners.push(eventOn(event, invalidate));
+    }
+  });
+  onBeforeUnmount(() => {
+    window.removeEventListener('mvu-data-updated', invalidate);
+    listeners.forEach(listener => listener.stop());
+  });
+  return (name: string) => {
+    if (!names.value) {
+      try {
+        names.value = new Set(resolveLedgerStateAt('latest')?.experience?.firstWinOpponents);
+      } catch {
+        return false;
+      }
+    }
+    return names.value.has(name);
+  };
+}
+</script>
+
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue';
+import { CrowdPortrait } from '../vector/crowd-portrait';
+import { usePhonePresentation, vPhoneMarkName } from '../fullscreen/fullscreen-controller';
+import { prewarmBattleEntrance } from '../map/shared-three-loader';
+import { createPortraitSwitch } from '../engine/portrait-switch';
+import { computed, nextTick, ref, useId } from 'vue';
+import {
+  isManualDuelNotePromptEnabled,
+  setManualDuelNotePromptEnabled,
+} from '../battle/manual-duel-preferences';
 import AmamiMark from '../vector/AmamiMark.vue';
-import ShittimDossierScene from '../vector/ShittimDossierScene.vue';
 import ShittimParameterBars from '../vector/ShittimParameterBars.vue';
 import ShittimSkillGlyph from '../vector/ShittimSkillGlyph.vue';
 import { resolveCharacterSkillEntries } from '../character-skills.compact';
 import { resolveRelationshipBattleStats, resolveRelationshipProfile } from '../mobile/relationship-runtime';
 import type { RelationshipContact } from '../mobile/relationship-runtime';
+import { resolveOpponentExperienceEntry } from '../progression/opponent-experience';
 
-const props = defineProps<{ contact: RelationshipContact; battlePending: boolean; battleNotice: string | null }>();
-const emit = defineEmits<{ close: []; back: []; start: [] }>();
+const phonePresentation = usePhonePresentation();
+
+const props = defineProps<{
+  contact: RelationshipContact;
+  isPresent?: boolean;
+  hasFirstWin: (name: string) => boolean;
+  battlePending: boolean;
+  battleNotice: string | null;
+}>();
+const emit = defineEmits<{ close: []; back: []; start: [challengeNote?: string] }>();
 const titleId = `shittim-dossier-${useId()}`;
 const detailTab = ref<'stats' | 'skills'>('stats');
 const selectedSkillIndex = ref(0);
 const parametersExpanded = ref(true);
-const portraitUnavailable = ref(false);
+const skillStrip = ref<HTMLElement>();
+const challengeModalOpen = ref(false);
+const challengeNoteDraft = ref('');
+const challengeNoteInputRef = ref<HTMLTextAreaElement | null>(null);
 const profile = computed(() => resolveRelationshipProfile(props.contact.name));
+const { layers, visible: portrait, unavailable } = createPortraitSwitch(
+  () => profile.value?.portraitUrl ? { src: profile.value.portraitUrl, label: props.contact.name } : null,
+  () => null,
+);
 const stats = computed(() => resolveRelationshipBattleStats(props.contact.name, profile.value));
 const affiliation = computed(
   () =>
@@ -288,6 +486,18 @@ const affiliation = computed(
 const skills = computed(() =>
   resolveCharacterSkillEntries([props.contact.name, stats.value?.name ?? '', ...(profile.value?.names ?? [])]),
 );
+const opponentExperience = computed(() => {
+  const candidates = [props.contact.name, stats.value?.name ?? '', ...(profile.value?.names ?? [])];
+  for (const name of candidates) {
+    const entry = resolveOpponentExperienceEntry(name);
+    if (entry) return entry;
+  }
+  return null;
+});
+const opponentFirstWinCleared = computed(() => {
+  const entry = opponentExperience.value;
+  return !!entry && props.hasFirstWin(entry.name);
+});
 const overviewSkills = computed(() => skills.value.slice(0, 6));
 const activeSkill = computed(() => skills.value[selectedSkillIndex.value] ?? null);
 const activeSkillMetrics = computed(() =>
@@ -308,15 +518,64 @@ watch(
     detailTab.value = 'stats';
     selectedSkillIndex.value = 0;
     parametersExpanded.value = true;
-    portraitUnavailable.value = false;
+    challengeModalOpen.value = false;
+    challengeNoteDraft.value = '';
   },
 );
+function handleLaunchClick() {
+  if (props.battlePending) return;
+  if (!isManualDuelNotePromptEnabled()) {
+    emit('start');
+    return;
+  }
+  challengeNoteDraft.value = '';
+  challengeModalOpen.value = true;
+  void nextTick(() => {
+    challengeNoteInputRef.value?.focus();
+  });
+}
+function closeChallengeModal() {
+  challengeModalOpen.value = false;
+}
+function submitChallengeWithNote() {
+  if (props.battlePending) return;
+  const note = challengeNoteDraft.value.trim();
+  challengeModalOpen.value = false;
+  emit('start', note || undefined);
+}
+function launchWithoutNote() {
+  if (props.battlePending) return;
+  challengeModalOpen.value = false;
+  emit('start');
+}
+function disableNotePromptAndLaunch() {
+  if (props.battlePending) return;
+  setManualDuelNotePromptEnabled(false);
+  challengeModalOpen.value = false;
+  try {
+    if (typeof toastr !== 'undefined' && typeof toastr.info === 'function') {
+      toastr.info('已关闭手动性斗战前提示，可在手机设置中重新开启。');
+    }
+  } catch {
+    // Notice is best-effort.
+  }
+  emit('start');
+}
 function openSkill(index: number) {
   selectedSkillIndex.value = index;
   detailTab.value = 'skills';
+  void nextTick(() => {
+    const strip = skillStrip.value!;
+    const card = strip.children[index] as HTMLElement;
+    if (strip.scrollWidth > strip.clientWidth) {
+      strip.scrollLeft = card.offsetLeft - (strip.clientWidth - card.offsetWidth) / 2;
+    } else if (strip.scrollHeight > strip.clientHeight) {
+      strip.scrollTop = card.offsetTop - (strip.clientHeight - card.offsetHeight) / 2;
+    }
+  });
 }
 function formatNumber(value: number | undefined) {
-  return value === undefined ? '—' : value.toLocaleString('zh-CN');
+  return value === undefined ? '-' : value.toLocaleString('zh-CN');
 }
 </script>
 

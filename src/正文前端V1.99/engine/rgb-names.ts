@@ -12,13 +12,14 @@ export const RGB_ROLE_OUTPUT_CONTRACT = [
   '在普通剧情 <content> 或 <maintext> 正文中，每一次明确出现人物姓名，都必须立即用 <RGB>姓名</RGB> 包裹；旁白、动作描述和人物台词中的姓名同样处理。',
   '标签内只放该人物的规范姓名，优先使用世界书或当前变量中的完整姓名；不要把整句话、动作、标点或称谓一起包进去。她、他、你、我等代词和未具名的普通女生、工作人员等泛称不标记。',
   '风、雪、光、零等词只有明确指代人物姓名时才标记；天气、景物、数值、物品、地点和组织名称均不标记。',
-  '正确示例：窗外的风越来越大，<RGB>雪</RGB>关上窗。“我去找<RGB>神崎凛</RGB>。”<台词1 speaker="雪" focus="雪"/>',
+  '正确示例：窗外的风越来越大，<RGB>雪</RGB>关上窗。“我去找<RGB>神崎凛</RGB>。”<台词1 speaker="雪" focus="雪" mood="neutral"/>',
   'RGB 标签必须使用固定的大写名称、成对闭合，不添加颜色、style、class 或其他属性。颜色由前端处理，不需要输出任何美化代码。',
   '保留前面的逐句台词标签规则。speaker、focus 属性中的名字仍是普通文本，不嵌套 RGB 标签；变量更新、分析、建议选项和其他控制数据中也不添加 RGB 标签。',
   '</baipo_rgb_role_protocol>',
 ].join('\n');
 
 export function stripRgbTags(text: string) {
+  if (!text.includes('<')) return text;
   return text.replace(/<\/?RGB\s*>/gi, '').replace(/<\/?(?:R|RG|RGB)\s*$/i, '');
 }
 

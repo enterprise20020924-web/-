@@ -7,10 +7,35 @@
   >
     <div class="bp-narrative-minidock">
       <button class="bp-narrative-minidock-restore" type="button" aria-label="恢复剧情舞台" @click="emit('restore')">
+        <img class="bookmark-scenery" :src="stageSceneBackgroundUrl" alt="" draggable="false" />
+        <svg class="bookmark-border" viewBox="0 0 1200 128" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 0H330L286 128H0Z" fill="#234dfa" opacity=".21" />
+          <path d="M0 111 333 52 326 88 0 128Z" fill="#0a399a" opacity=".64" />
+          <path d="M0 124 310 92 302 128H0Z" fill="#152af6" />
+          <path d="M336 0H1200V128H243Z" fill="var(--tide-marker)" />
+          <path d="M351 0H1200V128H254Z" fill="var(--tide-navy)" />
+          <path d="M313 108 384 0H1035L1121 84Z" fill="var(--tide-ink)" />
+          <path d="M869 128 1125 0H1200V128Z" fill="var(--tide-blue)" />
+          <path d="M942 0H1108L933 50Z" fill="#3974ff" opacity=".45" />
+          <path d="M1200 53 1043 118 1200 69ZM331 3 240 107 315 7Z" fill="#fbfeff" />
+          <path d="M0 0H64L0 21ZM1125 126 1200 112V128Z" fill="#fe4f74" />
+        </svg>
         <AronaAssistant class="bp-narrative-minidock-arona" />
-        <span class="bp-narrative-minidock-kicker">SCENE</span>
-        <span class="bp-narrative-minidock-location">{{ stageLocationLabel }}</span>
-        <span class="bp-narrative-minidock-meta">{{ activeSpeakerName ?? '剧情待机' }}</span>
+        <span class="bookmark-info">
+          <strong>{{ stageLocationLabel }}</strong>
+          <time>{{ stageTimeLabel }}</time>
+        </span>
+        <span class="bookmark-text"><b>{{ activeSpeakerName }}</b>{{ currentSegment?.text }}</span>
+        <span v-if="segmentCount" class="bookmark-page">
+          <span><i :style="{ transform: 'scaleX(' + (currentIndex + 1) / segmentCount + ')' }" /></span>
+          {{ currentIndex + 1 }} / {{ segmentCount }}
+        </span>
+        <span class="bookmark-read">
+          继续阅读
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M2 5 15 12 2 19 6 12ZM13 5 24 12 13 19 18 12Z"/>
+          </svg>
+        </span>
       </button>
       <button
         class="bp-narrative-minidock-battle"
@@ -18,321 +43,233 @@
         :aria-label="hasBattle ? '返回战斗' : '打开手动性斗'"
         @click="hasBattle ? emit('resume-battle') : emit('open-manual-battle', $event)"
       >
-        <span class="bp-narrative-minidock-battle-mark" aria-hidden="true"></span>
-        <span class="bp-narrative-minidock-battle-copy">
-          <small>QUICK ACCESS</small>
-          <strong>{{ hasBattle ? '返回战斗' : '手动性斗' }}</strong>
-        </span>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="currentColor" d="M13 1 3 14H10L8 23 21 9H14L17 1Z" />
+        </svg>
+        {{ hasBattle ? '返回战斗' : '手动性斗' }}
       </button>
     </div>
   </div>
 
-  <div
-    class="bp-stage-frame"
-    :class="{ 'has-battle': hasBattle }"
-    :inert="backgroundInert"
-    :aria-hidden="backgroundInert ? 'true' : undefined"
+  <SkyHeader
+    v-if="!isNarrativeMinimized"
+    :inert="backgroundInert || clean"
+    :aria-hidden="backgroundInert || clean ? 'true' : undefined"
+    :location="stageLocationLabel"
+    :time="stageTimeLabel"
+    :chat="narrativeViewMode === 'chat'"
+    :midnight="isMidnightMode"
+    :streaming="isStreaming"
+    :thinking="hasThinkingContent"
+    :fullscreen="fullscreen"
+    :battle="hasBattle"
+    :count="turnUpdateCount"
+    @map="emit('open-map', $event)"
+    @talent="emit('open-talent', $event)"
+    @chest="emit('open-function', $event)"
+    @trace="emit('open-thinking', $event)"
+    @view="emit('toggle-view-mode')"
+    @theme="toggleMidnightMode"
+    @fullscreen="fullscreen ? emit('exit-fullscreen') : emit('enter-fullscreen')"
+    @overview="emit('open-overview')"
+    @phone="emit('open-phone')"
+    @resume="emit('resume-battle')"
   >
-    <VectorArt class="bp-stage-frame-image" />
-    <ReturnToBattleButton v-if="hasBattle" class="bp-stage-battle-return" @resume="emit('resume-battle')" />
-    <div class="bp-stage-utility-bay is-chest">
-      <button
-        class="bp-stage-function-ui-slot"
-        type="button"
-        aria-label="打开什亭之匣"
-        @click="emit('open-function', $event)"
-      >
-        <span class="bp-stage-function-ui-shell" aria-hidden="true">
-          <VectorArt kind="dock" class="bp-stage-function-ui" />
-          <VectorArt kind="dialogue" class="bpv-compact-control-art" />
-          <span class="bp-stage-function-ui-label">什亭之匣</span>
-        </span>
-      </button>
-    </div>
-    <div class="bp-stage-utility-bay is-trace">
-      <button
-        :class="['bp-stage-thinking-button', { 'is-empty': !hasThinkingContent }]"
-        type="button"
-        aria-label="打开思维链"
-        @click="emit('open-thinking', $event)"
-      >
-        <VectorArt kind="trace" class="bp-stage-trace-ui" />
-        <VectorArt kind="dialogue" class="bpv-compact-control-art" />
-        <span class="bp-stage-thinking-copy" aria-hidden="true">
-          <span class="bp-stage-thinking-dot"></span>
-          <span class="bp-stage-thinking-button-mark">COT</span>
-          <span class="bp-stage-thinking-button-text">思维链</span>
-        </span>
-      </button>
-    </div>
-    <div class="bp-stage-controls" role="group" aria-label="舞台显示控制">
-      <button
-        type="button"
-        class="bp-stage-view-toggle"
-        :class="{ 'is-chat': narrativeViewMode === 'chat' }"
-        :aria-pressed="narrativeViewMode === 'chat'"
-        :aria-label="narrativeViewMode === 'chat' ? '切换到 GAL 模式' : '切换到气泡聊天模式'"
-        @click="emit('toggle-view-mode')"
-      >
-        <StageControlPlate variant="primary" :active="narrativeViewMode === 'chat'" />
-        <span class="bp-stage-ctrl-inner">
-          <span class="bp-stage-view-toggle-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" focusable="false">
-              <path d="M5 5.5h14v9.5h-7.2L7.2 18.5V15H5z" />
-              <path d="M8.8 9.2h6.4M8.8 12h4.2" />
-            </svg>
-          </span>
-          <span class="bp-stage-view-toggle-copy">
-            <strong>{{ narrativeViewMode === 'chat' ? '气泡' : 'GAL' }}</strong>
-          </span>
-        </span>
-      </button>
-      <NarrativeTextSettings />
-      <button
-        class="bp-stage-collapse-trigger"
-        type="button"
-        aria-label="缩小剧情舞台"
-        aria-controls="bp-narrative-panel"
-        @click="emit('minimize')"
-      >
-        <StageControlPlate />
-        <span class="bp-stage-ctrl-inner">
-          <svg class="bp-stage-collapse-trigger-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M6.5 6.5h11.5M4 12h16M10 17.5h10" />
-          </svg>
-          <span class="bp-stage-view-toggle-copy">
-            <strong class="bp-stage-collapse-trigger-label">最小化</strong>
-          </span>
-        </span>
-      </button>
-    </div>
-    <div class="bp-stage-frame-info bp-stage-frame-info--time">{{ stageTimeLabel }}</div>
-    <div class="bp-stage-frame-info bp-stage-frame-info--location">{{ stageLocationLabel }}</div>
-    <StageMapButton
-      v-if="!isNarrativeMinimized"
-      @open="emit('open-map', $event)"
-      @open-talent="emit('open-talent', $event)"
-    />
-  </div>
+    <template v-if="!workspace?.isCompactLandscape" #desktopTools="{ tablet }">
+      <StageSlate
+        :tablet="tablet"
+        :chat="narrativeViewMode === 'chat'"
+        :portrait="visibleUser?.src || visibleNpc?.src || undefined"
+        :directed="directed"
+        :lab="lab"
+        :midnight="isMidnightMode"
+        :fullscreen="fullscreen"
+        @view="emit('toggle-view-mode')"
+        @director="directed = !directed"
+        @theme="toggleMidnightMode"
+        @fullscreen="fullscreen ? emit('exit-fullscreen') : emit('enter-fullscreen')"
+        @minimize="emit('minimize')"
+      />
+    </template>
+  </SkyHeader>
 
   <div
     v-if="narrativeViewMode === 'gal'"
     class="bp-galgame-screen"
-    :class="{ 'is-cameo-turn': currentSegment?.presentation === 'cameo' }"
+    :data-camera="story ? 'director' : cameraEnabled ? mode : undefined"
+    :data-clean="clean || undefined"
+    :data-tide="story || (cameraEnabled && mode === 'D') ? tide : undefined"
+    :data-shot="displayFrame"
+    :data-target="liveShot?.target"
+    :data-reason="story?.reason"
+    :data-focus="storyFocus"
+    :data-cue="story?.tide"
+    :data-pending="waitingForCast || undefined"
+    :data-portrait-size="cameraEnabled ? 100 : undefined"
+    :class="{
+      'is-cameo-turn': currentSegment?.presentation === 'cameo',
+      'is-speaking-left': isCurrentUserSpeaking,
+      'is-speaking-right': isCurrentNpcSpeaking,
+      'has-pair': !!visibleNpc && !cameoOnStage,
+      'has-trio': !!story?.guest && !!visibleGuest,
+      'is-handheld': workspace?.isCompactLandscape,
+    }"
     :inert="backgroundInert"
     :aria-hidden="backgroundInert ? 'true' : undefined"
+    @click.capture="revealFirst"
+    @click="advanceBlank"
+    @contextmenu="contextDisplay"
   >
+    <CameraDeck
+      v-if="lab && !workspace?.isCompactLandscape && !isNarrativeMinimized"
+      :mode="mode"
+      :beat="beat"
+      :speaker="activeSpeakerName"
+      :index="currentIndex"
+      :segments="previewSegments"
+      :disabled="backgroundInert || !!suspended || isStreaming"
+      :streaming="isStreaming"
+      :pending="waitingForCast"
+      :failed="missingCast"
+      :location="stageLocationLabel"
+      @mode="mode = $event"
+      @tide="tide = $event"
+      @jump="emit('jump-segment', previewSegments[$event].id)"
+    />
     <div class="bp-galgame-scene-bg" aria-hidden="true">
-      <img
-        class="bp-scene-background-image"
-        :src="stageSceneBackgroundUrl"
-        alt=""
-        decoding="async"
-        @error="emit('scene-error')"
-      />
-      <div class="bp-scene-overlay"></div>
+      <Transition name="bp-scene-swap">
+        <img
+          :key="stageSceneBackgroundUrl"
+          class="bp-scene-background-image"
+          :src="stageSceneBackgroundUrl"
+          alt=""
+          decoding="async"
+          @load="markSceneReady"
+          @error="emit('scene-error')"
+        />
+      </Transition>
+      <SkyLight :speaker="activeSpeakerName" />
     </div>
 
-    <div v-show="currentSegment?.presentation !== 'cameo'" class="bp-galgame-sprites">
+    <div v-show="!cameoOnStage" class="bp-galgame-sprites">
       <div
-        id="bp-galgame-user-sprite"
+        v-for="slot in portraitSlots"
+        :id="`bp-galgame-${slot.side}-sprite`"
+        :key="slot.side"
         :class="[
           'bp-actor-sprite',
-          'is-user',
-          {
-            'is-active': isCurrentUserSpeaking,
-            'is-muted': isCurrentNpcSpeaking,
-          },
+          `is-${slot.side}`,
+          { 'is-solo': slot.side === 'user' && !visibleNpc, 'is-active': slot.active, 'is-muted': slot.muted },
         ]"
         role="button"
-        tabindex="0"
-        :aria-label="`查看${userAlias}立绘`"
-        @click="emit('preview-portrait', 'user', $event)"
-        @keydown.enter="emit('preview-portrait', 'user', $event)"
-        @keydown.space.prevent="emit('preview-portrait', 'user', $event)"
+        :tabindex="slot.interactive ? 0 : -1"
+        :aria-hidden="!slot.interactive"
+        :aria-label="`查看${slot.visible?.label ?? slot.label}立绘`"
+        @load.capture="readDetail"
+        @click="preview(slot.visible, $event)"
+        @keydown.enter="preview(slot.visible, $event)"
+        @keydown.space.prevent="preview(slot.visible, $event)"
       >
-        <img
-          v-for="layer in userPortraitLayers"
-          :key="layer.id"
+        <svg v-if="slot.visible" class="cast-ripple" viewBox="0 0 360 74" aria-hidden="true">
+          <ellipse cx="180" cy="39" rx="128" ry="17" fill="#020731" opacity=".47" />
+          <g stroke="currentColor" fill="none">
+            <ellipse cx="180" cy="39" rx="128" ry="17" transform="rotate(-3 180 39)" stroke-dasharray="163 17 47 4 7 19" />
+            <path d="M12 56C42 18 246 6 342 31M329 38C312 62 157 68 101 62" opacity=".72" stroke-width="1.5"/>
+          </g>
+          <path d="M7 54C42 22 156 22 207 21Q49 30 7 54ZM325 29C338 52 252 61 165 62Q322 55 325 29Z" fill="currentColor" />
+          <path d="M48 27 50 35 63 36 50 38 48 45 46 38 36 36 46 35Z" fill="#fff" />
+        </svg>
+        <DialoguePortrait
+          v-for="layer in slot.layers"
+          :key="layer.key"
+          :line="slot.side !== 'user' && slot.visible?.label === activeSpeakerName && layer.src === slot.visible?.src ? currentSegment : null"
           class="bp-actor-portrait"
-          :class="{ 'is-visible': layer.src === userPortraitUrl }"
+          :class="{ 'is-visible': layer.src === slot.visible?.src }"
+          :alt="layer.src === slot.visible?.src ? `${slot.visible.label} 立绘` : ''"
+          :aria-hidden="layer.src === slot.visible?.src ? undefined : 'true'"
+          decoding="async"
+          :fetchpriority="layer.src === slot.target ? 'high' : 'low'"
           :src="layer.src"
-          :alt="layer.src === userPortraitUrl ? `${userAlias} 立绘占位` : ''"
-          :aria-hidden="layer.src === userPortraitUrl ? undefined : 'true'"
-          decoding="sync"
-          loading="eager"
-          @load="applyPortraitFraming"
-          @error="emit('portrait-error', $event, layer.fallbackUrls)"
-        />
-      </div>
-
-      <div
-        id="bp-galgame-npc-sprite"
-        :class="[
-          'bp-actor-sprite',
-          'is-npc',
-          {
-            'is-active': isCurrentNpcSpeaking,
-            'is-muted': isCurrentUserSpeaking,
-          },
-        ]"
-        role="button"
-        tabindex="0"
-        :aria-label="`查看${portraitNpcLabel ?? '角色'}立绘`"
-        @click="emit('preview-portrait', 'npc', $event)"
-        @keydown.enter="emit('preview-portrait', 'npc', $event)"
-        @keydown.space.prevent="emit('preview-portrait', 'npc', $event)"
-      >
-        <img
-          v-for="layer in npcPortraitLayers"
-          :key="layer.id"
-          class="bp-actor-portrait"
-          :class="{ 'is-visible': layer.src === npcPortraitUrl }"
-          :src="layer.src"
-          :alt="layer.src === npcPortraitUrl ? `${portraitNpcLabel ?? '角色'} 立绘占位` : ''"
-          :aria-hidden="layer.src === npcPortraitUrl ? undefined : 'true'"
-          decoding="sync"
-          loading="eager"
-          @load="applyPortraitFraming"
-          @error="emit('portrait-error', $event, layer.fallbackUrls)"
+          @load="layer.load"
+          @error="layer.error"
         />
       </div>
     </div>
 
-    <CameoStandee v-if="currentSegment?.presentation === 'cameo'" />
-    <div
-      class="bp-galgame-dialog-area"
-      :class="{
-        'is-user-turn': isCurrentUserSpeaking,
-        'is-npc-turn': isCurrentNpcSpeaking,
-      }"
-      role="region"
-      aria-live="polite"
-      aria-label="当前剧情段落"
+    <CameoStandee
+      v-if="cameoLayer"
+      v-show="cameoOnStage"
+      :key="cameoLayer.key"
+      @load.capture="cameoLayer.load"
+      @error.capture="cameoLayer.error"
+    />
+    <TidePassage
+      :water-path="waterPath"
+      :light-surface="!workspace?.isCompactLandscape && lightDialogueSurface(palette, cameraEnabled && tide === 'dark')"
+      :speaker="activeSpeakerName"
+      :affiliation="activeSpeakerAffiliation"
+      :segment="currentSegment"
+      :steps="visiblePreviewSegments"
+      :passages="workspace?.isCompactLandscape ? undefined : previewSegments"
+      :index="currentIndex"
+      :at-end="isAtEnd"
+      :count="segmentCount"
+      :paused="backgroundInert || isNarrativeMinimized || !!suspended"
+      :fullscreen="fullscreen"
+      :midnight="isMidnightMode"
+      :time="stageTimeLabel"
+      :location="stageLocationLabel"
+      @jump="emit('jump-segment', previewSegments[$event].id)"
+      @previous="emit('previous')"
+      @advance="isAtEnd ? emit('reverse') : emit('next')"
     >
-      <div v-if="currentSegment !== null && activeSpeakerName !== null" class="bp-speaker-tag">
-        <span class="bp-speaker-name">
-          <DialogueVectorPlate variant="speaker" />
-          <span class="bp-speaker-name-text">{{ activeSpeakerName }}</span>
-        </span>
-        <span v-if="activeSpeakerAffiliation !== null" class="bp-speaker-affiliation">
-          <DialogueVectorPlate variant="affiliation" />
-          <span class="bp-speaker-affiliation-text">{{ activeSpeakerAffiliation }}</span>
-        </span>
-      </div>
-
-      <template v-if="currentSegment !== null">
-        <div
-          :class="[
-            'bp-dialogue-panel',
-            {
-              'is-user-turn': isCurrentUserSpeaking,
-              'is-npc-turn': isCurrentNpcSpeaking,
-            },
-          ]"
-          :style="{
-            '--bp-dialogue-progress': `${segmentCount > 0 ? Math.min(100, Math.max(0, ((currentIndex + 1) / segmentCount) * 100)) : 0}%`,
-          }"
-        >
-          <div class="bp-dialogue-copy">
-            <p class="bp-dialogue-text">
-              <NarrativeRgbText :text="currentSegment.text" :rgb-spans="currentSegment.rgbSpans" dark />
-            </p>
-
-            <div class="bp-dialogue-rail">
-              <div class="bp-dialogue-meta-strip">
-                <div class="bp-dialogue-preview-row" aria-label="段落切换">
-                  <button
-                    v-for="(segment, idx) in previewSegments"
-                    :id="`bp-dialogue-preview-${segment.id}`"
-                    :key="segment.id"
-                    type="button"
-                    :class="['bp-dialogue-preview-chip', { 'is-active': segment.id === currentSegment.id }]"
-                    :aria-current="segment.id === currentSegment.id ? 'step' : undefined"
-                    :aria-label="`跳到第 ${idx + 1} 段（${segmentSpeakerLabel(segment)}）`"
-                    :title="segmentSpeakerLabel(segment)"
-                    @click="emit('jump-segment', segment.id)"
-                  >
-                    <DialogueVectorPlate variant="chip" :active="segment.id === currentSegment.id" />
-                    <span class="bp-dialogue-preview-chip-label">{{ segmentSpeakerLabel(segment) }}</span>
-                  </button>
-                </div>
-              </div>
-
-              <div class="bp-dialogue-actions">
-                <button
-                  id="bp-dialogue-prev-button"
-                  type="button"
-                  class="bp-button bp-dialogue-next-button is-previous"
-                  :disabled="currentIndex <= 0"
-                  @click="emit('previous')"
-                >
-                  <DialogueVectorPlate variant="prev" />
-                  <span class="bp-dialogue-btn-inner">
-                    <svg class="bp-dialogue-btn-arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                      <path d="M10.5 3.2 5.6 8l4.9 4.8" />
-                      <path d="M6.8 5.2 4 8l2.8 2.8" opacity=".48" />
-                    </svg>
-                    <span>上一段</span>
-                  </span>
-                </button>
-
-                <span class="bp-dialogue-counter">
-                  <DialogueVectorPlate variant="counter" />
-                  <span class="bp-dialogue-counter-inner">
-                    <span class="bp-dialogue-counter-cur">{{ String(currentIndex + 1).padStart(2, '0') }}</span>
-                    <span class="bp-dialogue-counter-sep" aria-hidden="true">/</span>
-                    <span class="bp-dialogue-counter-total">{{ String(segmentCount).padStart(2, '0') }}</span>
-                  </span>
-                </span>
-
-                <button
-                  v-if="!isAtEnd"
-                  id="bp-dialogue-next-button"
-                  type="button"
-                  class="bp-button bp-dialogue-next-button"
-                  @click="emit('next')"
-                >
-                  <DialogueVectorPlate variant="next" />
-                  <span class="bp-dialogue-btn-inner">
-                    <span>下一段</span>
-                    <svg class="bp-dialogue-btn-arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                      <path d="M5.5 3.2 10.4 8l-4.9 4.8" />
-                      <path d="M9.2 5.2 12 8l-2.8 2.8" opacity=".48" />
-                    </svg>
-                  </span>
-                </button>
-
-                <button
-                  v-else
-                  id="bp-dialogue-reverse-button"
-                  type="button"
-                  class="bp-button bp-dialogue-next-button is-restart"
-                  @click="emit('reverse')"
-                >
-                  <DialogueVectorPlate variant="restart" />
-                  <span class="bp-dialogue-btn-inner">
-                    <span>重开</span>
-                    <svg class="bp-dialogue-btn-arrow is-loop" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                      <path d="M12.5 7.8a4.6 4.6 0 1 1-1.3-3.2" />
-                      <path d="M11.6 2.5v2.6H9" />
-                    </svg>
-                  </span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+      <template v-if="story && !isNarrativeMinimized" #counter>
+        <PassageTicket
+          ref="ticket"
+          :avatar="ticketAvatar"
+          :disabled="backgroundInert || !!suspended"
+          :passages="previewSegments"
+          :steps="visiblePreviewSegments"
+          :index="currentIndex"
+          @jump="emit('jump-segment', previewSegments[$event].id)"
+          @open="ticketVisibility"
+        />
       </template>
-
-      <div v-else class="bp-empty-state">没有可显示的正文段落</div>
-    </div>
+      <template v-if="story && !isNarrativeMinimized" #transport>
+        <DirectorTransport
+          ref="transport"
+          :cue="story.tide"
+          :identity="currentSegment?.id ?? ''"
+          :index="currentIndex"
+          :scene="stageLocationLabel"
+          :count="segmentCount"
+          :disabled="backgroundInert || !!suspended"
+          @tide="tide = $event"
+          @clean="clean = $event"
+          @jump="emit('jump-segment', previewSegments[$event].id)"
+        />
+      </template>
+      <template #portrait>
+        <TidalRim v-if="story || (cameraEnabled && mode === 'D')" :tide="tide" :water-path="waterPath" />
+        <SpeakerPrint
+          v-if="!workspace?.isCompactLandscape && !voiceInCloseup && (closeup || isCurrentNpcSpeaking)"
+          :key="speakerAvatars[0] ?? closeup?.url ?? activeSpeakerName"
+          :avatars="speakerAvatars"
+          :url="closeup?.url"
+          :name="activeSpeakerName ?? '角色'"
+          :player="isCurrentUserSpeaking"
+          :line="isCurrentNpcSpeaking ? currentSegment : null"
+          :mood="story && currentSegment && currentSegment.moodConfidence >= .55 ? currentSegment.mood : 'neutral'"
+          @preview="closeup && preview(closeup, $event)"
+        />
+      </template>
+    </TidePassage>
   </div>
 
   <div v-else class="bp-chat-screen" :inert="backgroundInert" :aria-hidden="backgroundInert ? 'true' : undefined">
     <NarrativeBubbleThread
       :rows="chatRows"
-      :active-segment-id="currentSegment?.id ?? null"
+      :active-source-index="currentSegment?.sourceIndex ?? null"
       :is-streaming="isStreaming"
       :scene-background-url="stageSceneBackgroundUrl"
       layout="desktop"
@@ -343,37 +280,64 @@
 
 <script setup lang="ts">
 import CameoStandee from '../../modules/CameoStandee.vue';
+import { computed, inject, ref } from 'vue';
+import { FULLSCREEN_WORKSPACE_KEY } from '../../fullscreen/fullscreen-controller';
+import SkyHeader from '../../stage/SkyHeader.vue';
+import SkyLight from '../../stage/SkyLight.vue';
+import TidePassage from '../../stage/TidePassage.vue';
+import DirectorTransport from '../../stage/DirectorTransport.vue';
+import PassageTicket from '../../stage/PassageTicket.vue';
+import { waterProfile } from '../../stage/reading-tide';
+import { stageStory } from '../../engine/story-director';
+import { directDialogue, type CameraMode, type Tide } from '../../engine/gal-camera';
+import '../../styles/desktop/direction.css';
+import '../../styles/desktop/tidal-camera.css';
+import '../../styles/desktop/story.css';
+import '../../styles/desktop/reading-tide.css';
 import type { NarrativeChatRow } from '../../engine/narrative-chat';
-import StageMapButton from './StageMapButton.vue';
-import StageControlPlate from '../../vector/StageControlPlate.vue';
-import DialogueVectorPlate from '../../vector/DialogueVectorPlate.vue';
-import VectorArt from '../../vector/VectorArt.vue';
 import AronaAssistant from '../../modules/AronaAssistant.vue';
-import NarrativeBubbleThread from '../../modules/NarrativeBubbleThread.vue';
-import NarrativeRgbText from '../../modules/NarrativeRgbText.vue';
-import NarrativeTextSettings from '../../modules/NarrativeTextSettings.vue';
-import { applyPortraitFraming } from '../../modules/portrait-framing';
-import ReturnToBattleButton from '../../battle/ReturnToBattleButton.vue';
+import { defineSyncedAsyncComponent } from '../../engine/style-sync';
+const CameraDeck = defineSyncedAsyncComponent(
+  () => import(/* webpackChunkName: "gal-camera-lab" */ '../../stage/CameraDeck.vue'),
+);
+const StageSlate = defineSyncedAsyncComponent(
+  () => import(/* webpackChunkName: "gal-stage-slate" */ '../../stage/StageSlate.vue'),
+);
+const NarrativeBubbleThread = defineSyncedAsyncComponent(
+  () => import(/* webpackChunkName: "bubble-chat" */ '../../modules/NarrativeBubbleThread.vue'),
+);
+const SpeakerPrint = defineSyncedAsyncComponent(
+  () => import(/* webpackChunkName: "gal-speaker-print" */ '../../stage/SpeakerPrint.vue'),
+);
+const TidalRim = defineSyncedAsyncComponent(
+  () => import(/* webpackChunkName: "gal-tidal-rim" */ '../../stage/TidalRim.vue'),
+);
+import { useNarrativeChatTheme } from '../../modules/narrative-chat-theme';
+import { lightDialogueSurface, stagePaletteKey } from '../../modules/narrative-palette';
+import { createPortraitSwitch, type StagePortrait } from '../../engine/portrait-switch';
+import { DialoguePortrait } from '../../stage/DialoguePortrait';
 import type { DialogueSegment, NarrativeViewMode } from '../../types/narrative';
-import type { PortraitLayer, PortraitPreviewSide } from '../types';
+import type { PortraitPreview } from '../types';
 
-defineProps<{
+const { isMidnightMode, toggleMidnightMode } = useNarrativeChatTheme();
+const { current: palette } = inject(stagePaletteKey)!;
+const workspace = inject(FULLSCREEN_WORKSPACE_KEY, undefined);
+
+const props = defineProps<{
   backgroundInert: boolean;
   hasBattle?: boolean;
   isNarrativeMinimized: boolean;
   stageLocationLabel: string;
   activeSpeakerName: string | null;
+  speakerAvatars: string[];
   hasThinkingContent: boolean;
   stageTimeLabel: string;
   stageSceneBackgroundUrl: string;
-  userPortraitLayers: PortraitLayer[];
-  userPortraitUrl: string | null;
+  userPortrait: StagePortrait;
+  npcPortrait: StagePortrait | null;
+  nextNpcPortrait: StagePortrait | null;
   isCurrentUserSpeaking: boolean;
-  userAlias: string;
-  npcPortraitLayers: PortraitLayer[];
-  npcPortraitUrl: string | null;
   isCurrentNpcSpeaking: boolean;
-  portraitNpcLabel: string | null;
   currentSegment: DialogueSegment | null;
   activeSpeakerAffiliation: string | null;
   previewSegments: DialogueSegment[];
@@ -381,22 +345,30 @@ defineProps<{
   isAtEnd: boolean;
   segmentCount: number;
   segmentSpeakerLabel: (segment: DialogueSegment) => string;
+  resolveCameraActor: (name: string) => StagePortrait;
+  ticketAvatar: (segment: DialogueSegment) => string | null;
   narrativeViewMode: NarrativeViewMode;
   chatRows: NarrativeChatRow[];
   isStreaming: boolean;
+  fullscreen?: boolean;
+  turnUpdateCount?: number;
+  suspended?: boolean;
 }>();
 
 const emit = defineEmits<{
   restore: [];
   minimize: [];
+  'enter-fullscreen': [];
+  'open-overview': [];
+  'open-phone': [];
+  'exit-fullscreen': [];
   'open-manual-battle': [event: MouseEvent];
   'open-function': [event: MouseEvent];
   'open-thinking': [event: MouseEvent];
   'open-map': [event: MouseEvent];
   'open-talent': [event: MouseEvent];
   'scene-error': [];
-  'preview-portrait': [side: PortraitPreviewSide, event: Event];
-  'portrait-error': [event: Event, fallbackUrls: string[]];
+  'preview-portrait': [portrait: PortraitPreview, event: Event];
   'jump-segment': [segmentId: string];
   previous: [];
   next: [];
@@ -404,4 +376,171 @@ const emit = defineEmits<{
   'toggle-view-mode': [];
   'resume-battle': [];
 }>();
+
+const mode = ref<CameraMode | null>(null);
+const lab = inject('gal_camera_lab', false);
+const directed = ref(true);
+const transport = ref<InstanceType<typeof DirectorTransport>>();
+const ticket = ref<InstanceType<typeof PassageTicket>>();
+const clean = ref(false);
+const reviewing = ref(false);
+function ticketVisibility(shown: boolean) {
+  reviewing.value = shown;
+  if (shown) transport.value?.pause();
+}
+function toggleDisplay() {
+  if (!story.value || !transport.value || props.suspended || props.backgroundInert) return false;
+  ticket.value?.dismiss();
+  transport.value.toggleWater();
+  return true;
+}
+function contextDisplay(event: MouseEvent) {
+  if (event.shiftKey || (event.target as Element).closest('button, .ticket-reel')) return;
+  if ((event.target as Element).ownerDocument.getSelection()?.toString()) return;
+  if (toggleDisplay()) event.preventDefault();
+}
+function advanceBlank(event: MouseEvent) {
+  if (!story.value || props.backgroundInert || props.suspended || props.isAtEnd || event.defaultPrevented || event.button !== 0) return;
+  const target = event.target as Element;
+  if (target.closest('button, [role="button"], .tide-dialogue') || target.ownerDocument.getSelection()?.toString()) return;
+  emit('next');
+}
+function readDetail(event: Event) {
+  const image = event.target as HTMLImageElement;
+  if (image.tagName === 'IMG') image.dataset.detail = image.naturalHeight >= 1800 ? 'high' : 'regular';
+}
+function reveal() {
+  if (reviewing.value) {
+    ticket.value?.dismiss();
+    return true;
+  }
+  return transport.value?.reveal() ?? false;
+}
+function revealFirst(event: MouseEvent) {
+  const target = event.target as Element;
+  if (!story.value || target.closest('.director-transport, .passage-ticket, .ticket-reel')) return;
+  if (!reviewing.value && tide.value !== 'ebb') return;
+  if (reveal()) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}
+defineExpose({ reveal, toggleDisplay });
+const tide = ref<Tide>('flood');
+const cameraEnabled = computed(() => (lab ? !!mode.value : directed.value) && props.narrativeViewMode === 'gal' &&
+  !workspace?.isCompactLandscape && !props.isStreaming && props.currentSegment?.presentation !== 'cameo');
+const storyPlan = computed(() => cameraEnabled.value && !lab
+  ? stageStory(props.previewSegments, props.userPortrait, props.resolveCameraActor)
+  : []);
+const story = computed(() => storyPlan.value[props.currentIndex]);
+const plan = computed(() => cameraEnabled.value && lab
+  ? directDialogue(props.previewSegments, props.userPortrait, props.resolveCameraActor)
+  : []);
+const beat = computed(() => plan.value[props.currentIndex]);
+const shot = computed(() => story.value ?? (mode.value ? beat.value?.shots[mode.value] : undefined));
+const storyFocus = computed(() => {
+  const s = story.value;
+  if (!s) return undefined;
+  if (s.target === 'user') return props.userPortrait.label;
+  if (s.target === 'npc') return s.npc?.label;
+  if (s.target === 'guest') return s.guest?.label;
+  return s.frame === 'establish' ? '场景' : '同框';
+});
+const onStageNpc = computed(() => shot.value ? shot.value.npc : props.npcPortrait);
+const { layers: userLayers, visible: visibleUser, unavailable: userUnavailable } = createPortraitSwitch(
+  () => (props.narrativeViewMode === 'gal' ? props.userPortrait : null),
+  () => null,
+);
+const {
+  layers: npcLayers,
+  visible: visibleNpc,
+  unavailable: npcUnavailable,
+} = createPortraitSwitch(
+  () => (props.narrativeViewMode === 'gal' ? onStageNpc.value : null),
+  () => (props.narrativeViewMode === 'gal' ? (story.value ? storyPlan.value[props.currentIndex + 1]?.npc ?? null : props.nextNpcPortrait) : null),
+);
+const { layers: guestLayers, visible: visibleGuest, unavailable: guestUnavailable } = createPortraitSwitch(
+  () => story.value?.guest ?? null,
+  () => storyPlan.value[props.currentIndex + 1]?.guest ?? null,
+);
+const cameoLayer = computed(() => npcLayers.value.find(layer => layer.cameo));
+const npcSubjectLayers = computed(() => npcLayers.value.filter(layer => !layer.cameo));
+const cameoOnStage = computed(() => visibleNpc.value?.cameo || (props.npcPortrait?.cameo && npcUnavailable.value));
+const missingCast = computed(() => !!shot.value &&
+  (userUnavailable.value || (!!onStageNpc.value && npcUnavailable.value) || (!!story.value?.guest && guestUnavailable.value)));
+const waitingForCast = computed(() => !!shot.value && !missingCast.value && (
+  visibleUser.value?.src !== props.userPortrait.src ||
+  (!!onStageNpc.value && visibleNpc.value?.src !== onStageNpc.value.src) ||
+  (!!story.value?.guest && visibleGuest.value?.src !== story.value.guest.src)
+));
+const liveShot = computed(() => story.value ?? (missingCast.value || waitingForCast.value ? undefined : shot.value));
+const displayFrame = computed(() => {
+  if (!clean.value || !story.value || story.value.frame === 'establish') return liveShot.value?.frame;
+  return story.value.guest ? 'three' : story.value.npc ? 'two' : 'single';
+});
+const waterPath = computed(() => story.value && tide.value !== 'dark' ? waterProfile(displayFrame.value ?? 'scene') : undefined);
+const actorFocus = computed(() => {
+  const s = story.value;
+  if (!s) return mode.value === 'D' ? undefined : liveShot.value?.target;
+  if (s.target !== 'scene') return s.target;
+  if (props.isCurrentUserSpeaking) return 'user';
+  if (s.speaker && s.guest?.label === s.speaker.label) return 'guest';
+  return props.isCurrentNpcSpeaking ? 'npc' : 'scene';
+});
+const voiceInCloseup = computed(() => story.value?.frame === 'close' &&
+  !!story.value.speaker && storyFocus.value === story.value.speaker.label);
+const closeup = computed(() => {
+  if (props.isCurrentUserSpeaking) return visibleUser.value;
+  if (story.value?.speaker && story.value.speaker.label === visibleGuest.value?.label) return visibleGuest.value;
+  // A third party may own the reaction shot. Their portrait must never replace the speaker's badge.
+  const voice = story.value?.speaker ?? beat.value?.speaker;
+  if (props.isCurrentNpcSpeaking && voice?.src && voice.src !== onStageNpc.value?.src) {
+    return { ...voice, url: voice.src };
+  }
+  const npc = visibleNpc.value;
+  return props.isCurrentNpcSpeaking && npc && !npc.cameo && npc.label === props.activeSpeakerName && npc.src === onStageNpc.value?.src ? npc : null;
+});
+const portraitSlots = computed(() => [
+  {
+    side: 'user',
+    visible: visibleUser.value,
+    label: props.userPortrait.label,
+    layers: userLayers.value,
+    target: props.userPortrait.src,
+  },
+  {
+    side: 'npc',
+    visible: visibleNpc.value,
+    label: onStageNpc.value?.label ?? '角色',
+    layers: npcSubjectLayers.value,
+    target: onStageNpc.value?.src,
+  },
+  ...(guestLayers.value.length ? [{
+    side: 'guest', visible: visibleGuest.value, label: story.value?.guest?.label ?? '角色',
+    layers: guestLayers.value, target: story.value?.guest?.src,
+  }] : []),
+].map(slot => {
+  const focus = actorFocus.value ?? (props.isCurrentUserSpeaking ? 'user' : props.isCurrentNpcSpeaking ? 'npc' : 'scene');
+  const active = focus === slot.side;
+  const muted = !active && focus !== 'scene';
+  const hidden = story.value?.frame === 'establish' || (muted && (displayFrame.value === 'close' || (!!story.value && displayFrame.value === 'over')));
+  return { ...slot, active, muted, interactive: !!slot.visible && !hidden };
+}));
+
+const visiblePreviewSegments = computed(() => {
+  const all = props.previewSegments;
+  const start = workspace?.isCompactLandscape ? Math.max(0, Math.min(props.currentIndex - 2, all.length - 5)) : 0;
+  const list = workspace?.isCompactLandscape ? all.slice(start, start + 5) : all;
+  return list.map((segment, i) => ({ label: props.segmentSpeakerLabel(segment), index: start + i }));
+});
+function markSceneReady(event: Event) {
+  (event.target as HTMLImageElement).classList.add('is-ready');
+}
+
+function preview(portrait: { url: string; label: string } | null, event: Event) {
+  if (portrait) emit('preview-portrait', {
+    src: portrait.url, label: portrait.label,
+    line: portrait.label === props.activeSpeakerName ? props.currentSegment : null,
+  }, event);
+}
 </script>

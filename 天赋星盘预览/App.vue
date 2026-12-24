@@ -1,5 +1,5 @@
 <template>
-  <main ref="appRoot" class="astro-app" :class="{'is-embedded':embedded,'is-career-view':activeTree==='career'}" :data-glow="glow" @click="closeSettings">
+  <main ref="appRoot" class="astro-app" :class="{'is-embedded':embedded,'is-career-view':activeTree==='career','pelagic-chart':pelagic}" :data-glow="glow" @click="closeSettings">
     <header class="astro-header">
       <button v-if="embedded" class="astro-return" aria-label="返回正文" @click="emit('close')"><StarIcon name="chevron"/><span>返回</span></button>
       <div class="astro-brand"><div class="brand-seal"><StarIcon name="origin"/></div><h1>天赋星盘</h1></div>
@@ -17,8 +17,16 @@
       </section></Transition>
     </header>
     <div class="astro-workspace" :class="{ 'with-collapsed-detail': detailCollapsed }">
-      <StarBoard v-if="activeTree==='general'" ref="board" :initial-view="generalView" :state="state" :selected-id="selectedId" :active-branch="activeBranch" :flash-id="flashId" @select="selectNode"/>
+      <StarBoard v-if="activeTree==='general'" ref="board" :initial-view="generalView" :state="state" :selected-id="selectedId" :active-branch="activeBranch" :flash-id="flashId" @select="selectNode" @overview="setBranch(null)"/>
       <PersonalCareerTree v-else-if="careerProfile" :key="careerId" ref="careerBoard" :profile="careerProfile" :state="careerState" :level="state.level" :flash-id="flashId" @unlock="learnCareer" @refund="refundCareer"/>
+      <nav v-if="pelagic&&activeTree==='general'" class="pelagic-track-picker" aria-label="定位星轨">
+        <button
+v-for="branch in tracks" :key="branch.id" type="button" :data-branch="branch.id"
+          :aria-pressed="activeBranch===branch.id" :aria-label="activeBranch===branch.id?'恢复星盘全览':'定位'+branch.name"
+          :title="branch.constellation" @click="setBranch(activeBranch===branch.id?null:branch.id)">
+          <StarIcon :name="branch.symbol"/><span>{{branch.name.slice(0,2)}}</span>
+        </button>
+      </nav>
       <div class="bonus-overview-dock">
         <Transition name="bonus-rise"><BonusOverview v-if="bonusOpen" :general="activeTree==='general'" :summary="summary" :spent="spent" @close="closeBonus"/></Transition>
         <button ref="bonusTrigger" class="bonus-overview-trigger" aria-label="查看加成总览" :aria-expanded="bonusOpen" aria-controls="bonus-overview" @click="toggleBonus"><StarIcon name="list"/><span>加成总览</span><small :aria-label="`已点亮 ${summary.learned} 个节点`">{{ summary.learned }}</small><StarIcon class="bonus-toggle-arrow" name="chevron"/></button>
@@ -32,7 +40,7 @@
   </main>
 </template>
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import StarIcon from './StarIcon.vue';
 import StarBoard from './StarBoard.vue';
 import type { StarView } from './use-star-camera';
@@ -43,16 +51,21 @@ import PersonalCareerTree from './PersonalCareerTree.vue';
 import {CAREER_NODE_MAP} from './career-data.mjs';
 import {CAREER_PROFILES} from './career-profiles';
 import {normalizeCareerState,careerRemaining,careerSpent,careerTotalPoints,summarizeCareer,unlockCareerNode,refundCareerNode,addCareerPoints,minimumCareerLevel} from './career-model.mjs';
-import { NODE_MAP, STORAGE_KEY } from './reference-data.mjs';
+import { BRANCHES, NODE_MAP, STORAGE_KEY } from './reference-data.mjs';
 import { createInitialState, normalizeState, remainingPoints, spentPoints, summarizeState, unlockNode, refundNode, majorStarCount, majorStarLimit, setPreviewLevel, minimumLevelForState, addPreviewPoints, playerRank, effectiveRank, setPreviewRank } from './talent-model.mjs';
+const pelagic = inject('amami-pelagic', false);
+const symbols: Record<string,string> = {offense:'comet', rhythm:'wing', defense:'shield', campus:'bloom'};
+const tracks = BRANCHES.filter(b=>b.id in symbols).map(b=>({...b, symbol:symbols[b.id]}));
 const props=defineProps<{ embedded?: boolean; identity?:string }>();
 const emit=defineEmits<{ close:[] }>();
 const appRoot = ref<HTMLElement | null>(null);
 function readStorage(key: string) {
-  try { return window.localStorage.getItem(key); } catch { return null; }
+  try { return window.localStorage.getItem(key); }
+  catch (error) { console.warn('[星盘] 无法读取本地分配记录', error); return null; }
 }
 function writeStorage(key: string, value: string) {
-  try { window.localStorage.setItem(key, value); } catch { /* Storage may be disabled by the host. */ }
+  try { window.localStorage.setItem(key, value); }
+  catch (error) { console.warn('[星盘] 这次分配只保留在当前页面', error); }
 }
 const state = ref(createInitialState());
 try {
@@ -63,7 +76,7 @@ try {
     if([1,2,3,4].includes(parsed?.version) && readStorage(backupKey)===null) writeStorage(backupKey,saved);
     state.value=normalizeState(parsed);writeStorage(STORAGE_KEY,JSON.stringify(state.value));
   }
-} catch { /* Preview remains usable without storage. */ }
+} catch (error) { console.warn('[星盘] 无法解析原有星轨分配', error); }
 const query = new URLSearchParams(props.embedded ? '' : location.search);
 // The embedded page receives the current chat identity from its host. URL parameters
 // only select a simulated identity in the standalone visual preview.
@@ -73,7 +86,8 @@ const careerId=computed(()=>careerProfile.value?.id ?? 'shizuya');
 const activeTree=ref<'general'|'career'>(query.get('tree')==='career'&&careerProfile.value?'career':'general');
 const careerStates=ref(Object.fromEntries(CAREER_PROFILES.map(profile=>{
   let saved:any=null;
-  try{const value=readStorage(profile.storageKey);if(value)saved=JSON.parse(value);}catch{}
+  try{const value=readStorage(profile.storageKey);if(value)saved=JSON.parse(value);}
+  catch(error){console.warn('[星盘] 无法解析职业分配',profile.id,error);}
   if(profile.pending)saved={version:1,bonusPoints:saved?.bonusPoints ?? 4,unlocked:[]};
   return [profile.id,normalizeCareerState(saved,state.value.level)];
 })));
@@ -111,9 +125,16 @@ function switchTree(tree:'general'|'career'){
   activeTree.value=tree;settingsOpen.value=false;bonusOpen.value=false;detailCollapsed.value=true;
 }
 function toast(message: string) { toastMessage.value = message; clearTimeout(toastTimer); toastTimer = setTimeout(() => toastMessage.value = '', 2300); }
-function selectNode(id: string) { if (id === 'origin') { detailCollapsed.value = true; return; } selectedId.value = id; detailCollapsed.value = false; }
+function selectNode(id: string) {
+ if (id === 'origin') { detailCollapsed.value=true;return; }
+ selectedId.value=id;detailCollapsed.value=false;
+ if(pelagic)void nextTick(()=>board.value?.revealNode(id));
+}
 function focusNode(id: string) { selectNode(id); nextTick(() => board.value?.focusNode(id)); }
-function setBranch(id: string | null) { activeBranch.value = id; if (!id) board.value?.fit(); }
+function setBranch(id:string|null){
+ detailCollapsed.value=true;bonusOpen.value=false;activeBranch.value=id;
+ void nextTick(()=>board.value?.frameBranch(id));
+}
 function learnSelected() {
   const next = unlockNode(state.value, selectedId.value); if (!next) return;
   state.value = next; flashId.value = selectedId.value;
@@ -158,7 +179,15 @@ function onDialogClick(event: MouseEvent) {
 }
 function resetTree() { if(activeTree.value==='career')careerState.value={...careerState.value,unlocked:[]};else state.value = { ...state.value, unlocked: ['origin'] }; closeOverlay(); toast('节点已撤回，点数已返还'); }
 function closeSettings(event: MouseEvent) { const target=event.target as HTMLElement; if (!target.closest('.preview-settings, .settings-trigger, .progression-trigger')) settingsOpen.value = false; if (!target.closest('.bonus-overview-dock')) bonusOpen.value = false; }
-function keydown(event: KeyboardEvent) { if (event.key === 'Escape') { const settingsWereOpen=settingsOpen.value;settingsOpen.value = false; if (settingsWereOpen)event.preventDefault();else if (bonusOpen.value) { event.preventDefault(); closeBonus(); } else if(careerBoard.value?.dismissDetails())event.preventDefault(); } }
+function keydown(event: KeyboardEvent) {
+ if(event.key!=='Escape'||overlay.value)return;
+ if(settingsOpen.value)settingsOpen.value=false;
+ else if(bonusOpen.value)closeBonus();
+ else if(pelagic&&!detailCollapsed.value)detailCollapsed.value=true;
+ else if(pelagic&&activeBranch.value&&activeTree.value==='general')setBranch(null);
+ else if(!careerBoard.value?.dismissDetails())return;
+ event.preventDefault();
+}
 let ownerDoc: Document;
 onMounted(() => { ownerDoc = appRoot.value?.ownerDocument ?? document; ownerDoc.addEventListener('keydown', keydown); });
 onBeforeUnmount(() => { clearTimeout(toastTimer); clearTimeout(flashTimer); ownerDoc.removeEventListener('keydown', keydown); });

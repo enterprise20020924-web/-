@@ -1,11 +1,12 @@
 <template>
-  <canvas ref="canvas" class="procedural-cosmos" aria-hidden="true"></canvas>
+  <canvas v-if="!hasFilm" ref="canvas" class="procedural-cosmos" aria-hidden="true"></canvas>
 </template>
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { inject, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { drawCosmos } from './draw-cosmos';
 
 const props = defineProps<{ paused?: boolean }>();
+const hasFilm=inject('amami-pelagic',false);
 const canvas = ref<HTMLCanvasElement | null>(null);
 let stop: ReturnType<typeof drawCosmos> | undefined;
 onMounted(() => {

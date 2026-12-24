@@ -341,65 +341,78 @@ export function processTalentOnBattleStart(
   return {};
 }
 
-// 处理攻击时的天赋效果
-export function processTalentOnAttack(
-  talent: TalentData | null,
-  context: TalentEffectContext,
-  hasBindEffect: boolean,
-): TalentEffectResult {
-  if (!talent) return {};
-
+// Planning an attack never consumes its counter, a pending bonus or a random draw.
+export function planTalentAttack(talent: TalentData | null, state: TalentState, hasBindEffect: boolean) {
   const result: TalentEffectResult = {};
-  context.talentState.attackCount++;
-
+  const events: ({ log: string; type: 'critical' | 'info' } | { chance: number; value: number; duration: number })[] =
+    [];
+  const countAfter = state.attackCount + 1;
+  if (!talent) return { result, events, consumeBoost: false };
   for (const effect of talent.effects) {
     if (effect.trigger !== 'on_attack') continue;
 
     switch (effect.effect) {
       case 'double_first_n_attacks': {
         const count = effect.params.count || 2;
-        if (context.talentState.attackCount <= count) {
+        if (countAfter <= count) {
           result.damageMultiplier = (result.damageMultiplier || 1) * (effect.params.multiplier || 2);
-          context.addLog(`【${talent.name}】触发：伤害翻倍！`, 'system', 'critical');
+          events.push({ log: `【${talent.name}】触发：伤害翻倍！`, type: 'critical' });
         }
         break;
       }
 
       case 'guaranteed_hit_first_n': {
         const count = effect.params.count || 2;
-        if (context.talentState.attackCount <= count) {
+        if (countAfter <= count) {
           result.guaranteedHit = true;
-          context.addLog(`【${talent.name}】触发：必定命中！`, 'system', 'info');
+          events.push({ log: `【${talent.name}】触发：必定命中！`, type: 'info' });
         }
         break;
       }
 
       case 'add_bind_first_n': {
         const count = effect.params.count || 2;
-        if (context.talentState.attackCount <= count && !hasBindEffect) {
+        if (countAfter <= count && !hasBindEffect) {
           result.addBind = true;
           result.bindDuration = effect.params.duration || 1;
-          context.addLog(`【${talent.name}】触发：附加束缚效果！`, 'system', 'info');
+          events.push({ log: `【${talent.name}】触发：附加束缚效果！`, type: 'info' });
         }
         break;
       }
 
       case 'reduce_enemy_dodge_chance': {
-        const chance = effect.params.chance || 15;
-        if (Math.random() * 100 < chance) {
-          const value = effect.params.value || 20;
-          const duration = effect.params.duration || 1;
-          context.applyBuff('enemy', '天赋_闪避降低', { 闪避率加成: -value }, duration);
-          context.addLog(`【${talent.name}】触发：敌人闪避率降低${value}%`, 'system', 'info');
-        }
+        events.push({
+          chance: effect.params.chance || 15,
+          value: effect.params.value || 20,
+          duration: effect.params.duration || 1,
+        });
         break;
       }
     }
   }
 
   // 处理闪避后攻击加成
-  if (context.talentState.dodgeBoostActive && context.talentState.nextAttackBoost > 0) {
-    result.damageMultiplier = (result.damageMultiplier || 1) * (1 + context.talentState.nextAttackBoost / 100);
+  const consumeBoost = state.dodgeBoostActive && state.nextAttackBoost > 0;
+  if (consumeBoost) result.damageMultiplier = (result.damageMultiplier || 1) * (1 + state.nextAttackBoost / 100);
+  return { result, events, consumeBoost };
+}
+
+export function processTalentOnAttack(
+  talent: TalentData | null,
+  context: TalentEffectContext,
+  hasBindEffect: boolean,
+): TalentEffectResult {
+  if (!talent) return {};
+  const { result, events, consumeBoost } = planTalentAttack(talent, context.talentState, hasBindEffect);
+  context.talentState.attackCount++;
+  for (const event of events) {
+    if ('log' in event) context.addLog(event.log, 'system', event.type);
+    else if (Math.random() * 100 < event.chance) {
+      context.applyBuff('enemy', '天赋_闪避降低', { 闪避率加成: -event.value }, event.duration);
+      context.addLog(`【${talent.name}】触发：敌人闪避率降低${event.value}%`, 'system', 'info');
+    }
+  }
+  if (consumeBoost) {
     context.addLog(`【闪避大师】触发：伤害提升${context.talentState.nextAttackBoost}%`, 'system', 'info');
     context.talentState.dodgeBoostActive = false;
     context.talentState.nextAttackBoost = 0;
@@ -1241,7 +1254,7 @@ export function getSinTalentPassiveModifiers(
       result.extraHitCount = 1;
       break;
 
-    case 'sloth':
+    case 'sloth': {
       // 懒惰：每层怠惰积蓄提供性斗力/忍耐力成算+10%、闪避率+5%
       const slothStacks = talentState.slothStacks;
       result.sexPowerPercent = slothStacks * 10;
@@ -1253,16 +1266,16 @@ export function getSinTalentPassiveModifiers(
         result.evasionBoost -= 15;
       }
       break;
-
-    case 'gluttony':
+    }
+    case 'gluttony': {
       // 暴食：每层饕餮提供性斗力/忍耐力成算+10、暴击率+5%
       const gluttonyStacks = talentState.gluttonyStacks;
       result.sexPowerPercent = gluttonyStacks * 10;
       result.endurancePercent = gluttonyStacks * 10;
       result.critBoost = gluttonyStacks * 5;
       break;
-
-    case 'greed':
+    }
+    case 'greed': {
       // 贪婪：每层提供暴击率+10%、魅力+30、幸运+30、性斗力成算+15%，闪避率-10%
       const greedStacks = talentState.greedStacks;
       result.critBoost = greedStacks * 10;
@@ -1271,6 +1284,7 @@ export function getSinTalentPassiveModifiers(
       result.sexPowerPercent = greedStacks * 15;
       result.evasionBoost = -greedStacks * 10;
       break;
+    }
   }
 
   return result;

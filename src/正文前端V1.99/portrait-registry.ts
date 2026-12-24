@@ -27,6 +27,12 @@ function resolvePortraitAssetBaseUrl() {
 const fullbodyPortraitAssetBaseUrl = resolvePortraitAssetBaseUrl();
 
 export function resolveFullbodyAssetUrl(fileName: string) {
+  // The roster is also evaluated by the Node data compiler. Only the live pages
+  // have a bundle URL, and all of them use the single copy published by battle.
+  if (fileName === '青鸢.png' && typeof __webpack_public_path__ === 'string' && __webpack_public_path__) {
+    const root = __webpack_public_path__.replace(/\/(?:phone|battle|maintenance|opening)\/$/, '/');
+    return root + 'battle/payloads/crane.webp';
+  }
   const revision = fileName === '响木天音.png' ? '?v=aed508d1' : '';
   try {
     return new URL(fileName, fullbodyPortraitAssetBaseUrl).href + revision;
@@ -58,7 +64,8 @@ const FULLBODY_PORTRAIT_META: Array<
   { fileName: '云溪.png', names: ['云溪'], affiliation: '玉台仙苑 (世界排名第一)' },
   { fileName: '伊丽莎白夜羽.png', names: ['伊丽莎白夜羽', '伊丽莎白', '夜羽'], affiliation: '地下联盟' },
   { fileName: '伊尼亚德瓦卢瓦.png', names: ['伊尼亚德瓦卢瓦', '伊尼亚', '德瓦卢瓦'], affiliation: '独立' },
-  { fileName: '伊甸芙宁.png', names: ['伊甸芙宁', '芙宁'] },
+  { fileName: '伊甸芙宁4K.png', names: ['伊甸芙宁', '芙宁'] },
+  { fileName: '伊甸阿斯莫德常服4K.png', names: ['伊甸阿斯莫德', '阿斯莫德'] },
   { fileName: '伊莎贝拉.png', names: ['伊莎贝拉'], affiliation: '瓦莱里乌斯皇家学院 (世界排名第三)' },
   { fileName: '伽拉娜.png', names: ['伽拉娜'], affiliation: '艺术社 雕塑部' },
   { fileName: '佐藤幸子.png', names: ['佐藤幸子', '佐藤', '幸子'], affiliation: '独立' },
@@ -76,6 +83,12 @@ const FULLBODY_PORTRAIT_META: Array<
     affiliation: '瓦莱里乌斯皇家学院 (世界排名第三) → 天海学园交换生(转学后)',
   },
   { fileName: '天宫院抚子.png', names: ['天宫院抚子', '天宫院', '抚子'], affiliation: '独立' },
+  {
+    fileName: '威玛西娜4K.png',
+    qAvatarUrl: resolveFullbodyAssetUrl('威玛西娜Q版.png'),
+    displayName: '威玛西娜',
+    names: ['威玛西娜', '威玛希娜', '白獒'],
+  },
   { fileName: '女主.png', names: ['女主'] },
   { fileName: '如月诗乃.png', names: ['如月诗乃', '如月', '诗乃'], affiliation: '学生服务中心' },
   { fileName: '娜塔莎斯迈尔.png', names: ['娜塔莎斯迈尔', '娜塔莎', '斯迈尔'], affiliation: '独立' },
@@ -119,14 +132,22 @@ const FULLBODY_PORTRAIT_META: Array<
   { fileName: '玛利亚.png', names: ['玛利亚'], affiliation: '聖·塞拉芬娜修道院 (教会附属)' },
   { fileName: '玛德琳.png', names: ['玛德琳'], affiliation: '瓦莱里乌斯皇家学院 (世界排名第三)' },
   { fileName: '男主_黑西装校服_普通学生.png', names: ['男主_黑西装校服_普通学生'] },
-  { fileName: '白川千夏.png', names: ['白川千夏', '白川', '千夏'], affiliation: '女权协会 见习成员' },
+  { fileName: '白川千夏4K.png', names: ['白川千夏', '白川', '千夏'], affiliation: '女权协会 见习成员' },
+  { fileName: '白川千春4K.png', names: ['白川千春', '千春'] },
   { fileName: '白石响子.png', names: ['白石响子', '白石', '响子'], affiliation: '独立' },
   { fileName: '神崎凛4K.png', names: ['神崎凛'], affiliation: '学生会' },
+  {
+    fileName: '竹取赫映4K.png',
+    qAvatarUrl: resolveFullbodyAssetUrl('竹取赫映Q版.png'),
+    displayName: '竹取赫映',
+    names: ['竹取赫映', '竹取', '赫映'],
+    affiliation: 'BF社',
+  },
   { fileName: '米莉.png', names: ['米莉'], affiliation: '体育联盟 啦啦队' },
   { fileName: '索亚伊万诺娃.png', names: ['索亚伊万诺娃', '索亚', '伊万诺娃'], affiliation: '独立' },
   { fileName: '索菲亚.png', names: ['索菲亚'], affiliation: '教师' },
   { fileName: '绫濑川.png', names: ['绫濑川'], affiliation: '教师' },
-  { fileName: '维多利亚戈德温.png', names: ['维多利亚戈德温', '维多利亚', '戈德温'], affiliation: '女权协会 调教部长' },
+  { fileName: '维多利亚·戈德温4K.png', names: ['维多利亚戈德温', '维多利亚', '戈德温'], affiliation: '女权协会 调教部长' },
   { fileName: '维斯伊尔.png', names: ['维斯伊尔'] },
   { fileName: '缪斯.png', names: ['缪斯'], affiliation: '艺术社 声乐部' },
   { fileName: '美咲绫.png', names: ['美咲绫'], affiliation: '独立' },
@@ -237,46 +258,69 @@ export const fullbodyPortraitProfiles: FullbodyPortraitProfile[] = FULLBODY_PORT
   portraitUrl: resolveFullbodyAssetUrl(profile.fileName),
 }));
 
+interface PortraitPrefix {
+  children: Map<string, PortraitPrefix>;
+  firstProfile: number;
+  firstEnding: number;
+}
+
+const exact = new Map<string, FullbodyPortraitProfile>();
+const canonical = new Map<string, FullbodyPortraitProfile>();
+const userFullName = new Map<string, FullbodyPortraitProfile>();
+const portraitPrefixes: PortraitPrefix = { children: new Map(), firstProfile: Infinity, firstEnding: Infinity };
+
+for (const [index, profile] of fullbodyPortraitProfiles.entries()) {
+  const fullName = normalizePortraitAlias(profile.displayName);
+  if (!userFullName.has(fullName)) userFullName.set(fullName, profile);
+  for (const alias of profile.names) {
+    const key = normalizePortraitAlias(alias);
+    if (!exact.has(key)) exact.set(key, profile);
+    const identity = resolveCharacterDataName(alias);
+    if (identity !== null && !canonical.has(identity)) canonical.set(identity, profile);
+
+    let node = portraitPrefixes;
+    for (let i = 0; i < key.length; i++) {
+      let child = node.children.get(key[i]);
+      if (!child) {
+        child = { children: new Map(), firstProfile: index, firstEnding: Infinity };
+        node.children.set(key[i], child);
+      }
+      node = child;
+    }
+    node.firstEnding = Math.min(node.firstEnding, index);
+  }
+}
+
 export function resolveFullbodyPortraitProfile(speakerName: string) {
-  const normalizedSpeakerName = normalizePortraitAlias(speakerName);
-  if (normalizedSpeakerName.length === 0) {
-    return null;
+  const direct = exact.get(speakerName);
+  if (direct) return direct;
+  const key = normalizePortraitAlias(speakerName);
+  if (!key) return null;
+  if (speakerName !== key) {
+    const profile = exact.get(key);
+    if (profile) return profile;
   }
 
-  const exactMatch = fullbodyPortraitProfiles.find(profile =>
-    profile.names.some(alias => normalizePortraitAlias(alias) === normalizedSpeakerName),
-  );
-  if (exactMatch !== undefined) return exactMatch;
-
-  const canonicalName = resolveCharacterDataName(speakerName);
-  if (canonicalName !== null) {
-    const canonicalMatch = fullbodyPortraitProfiles.find(profile =>
-      profile.names.some(alias => resolveCharacterDataName(alias) === canonicalName),
-    );
-    if (canonicalMatch !== undefined) return canonicalMatch;
-
-    // 同一人物的阶段资料可以沿用已有立绘，不把新人物按短名字误配给他人。
-    const baseName = canonicalName.split('_')[0];
-    const baseIdentity = resolveCharacterDataName(baseName);
-    return baseName !== canonicalName && baseIdentity !== null
-      ? (fullbodyPortraitProfiles.find(profile =>
-          profile.names.some(alias => resolveCharacterDataName(alias) === baseIdentity),
-        ) ?? null)
-      : null;
+  const identity = resolveCharacterDataName(speakerName);
+  if (identity !== null) {
+    const registered = canonical.get(identity);
+    if (registered) return registered;
+    const stage = identity.indexOf('_');
+    const base = stage < 0 ? null : resolveCharacterDataName(identity.slice(0, stage));
+    return base === null ? null : (canonical.get(base) ?? null);
   }
 
-  return (
-    fullbodyPortraitProfiles.find(profile =>
-      profile.names.some(alias => {
-        const normalizedAlias = normalizePortraitAlias(alias);
-        return (
-          normalizedSpeakerName === normalizedAlias ||
-          (normalizedAlias.length >= 2 && normalizedSpeakerName.startsWith(normalizedAlias)) ||
-          (normalizedSpeakerName.length >= 2 && normalizedAlias.startsWith(normalizedSpeakerName))
-        );
-      }),
-    ) ?? null
-  );
+  if (key.length < 2) return null;
+  let earliest = Infinity;
+  let node = portraitPrefixes;
+  for (let i = 0; i < key.length; i++) {
+    const child = node.children.get(key[i]);
+    if (!child) break;
+    node = child;
+    if (i >= 1) earliest = Math.min(earliest, node.firstEnding);
+    if (i === key.length - 1) earliest = Math.min(earliest, node.firstProfile);
+  }
+  return fullbodyPortraitProfiles[earliest] ?? null;
 }
 
 export function resolveFullbodyPortraitDisplayName(speakerName: string) {
@@ -286,8 +330,7 @@ export function resolveFullbodyPortraitDisplayName(speakerName: string) {
 /** 玩家只按完整姓名复用资料，不接受 NPC 的姓氏、简称或前缀匹配。 */
 export function resolveUserPortraitProfile(userName: string) {
   const normalizedName = normalizePortraitAlias(userName);
-  if (normalizedName.length === 0) return null;
-  return fullbodyPortraitProfiles.find(profile => normalizePortraitAlias(profile.displayName) === normalizedName) ?? null;
+  return userFullName.get(normalizedName) ?? null;
 }
 
 export function getFullbodyPortraitUrl(fileName: string) {

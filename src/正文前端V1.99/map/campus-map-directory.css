@@ -48,41 +48,44 @@
   font-weight: 850;
   letter-spacing: 0.05em;
 }
-.amami-map-quick-mode {
+.amami-map-view-switch {
+  display: inline-flex;
+}
+.amami-map-view-switch button {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  gap: 5px;
+  gap: 4px;
   min-height: 32px;
-  padding: 5px 6px;
+  padding: 3px 8px;
   border: 1px solid #c6dfef;
-  border-radius: 3px;
-  color: var(--map-navy, #073c75);
-  background: #edf6fc;
+  background: #f4fafe;
+  color: #466f8b;
   font-size: calc(10px * var(--map-text-scale, 1));
-  font-weight: 750;
-  line-height: 1.4;
-  white-space: nowrap;
+  font-weight: 700;
 }
-.amami-map-quick-mode > i {
-  width: 6px;
-  height: 6px;
-  border: 1px solid currentColor;
-  border-radius: 50%;
+.amami-map-view-switch button + button {
+  margin-left: -1px;
 }
-.amami-map-quick-mode:hover {
-  border-color: #2fbce8;
-  background: #dff5ff;
+.amami-map-view-switch button:first-child {
+  border-radius: 3px 0 0 3px;
 }
-.amami-map-quick-mode[aria-pressed='true'] {
+.amami-map-view-switch button:last-child {
+  border-radius: 0 3px 3px 0;
+}
+.amami-map-view-switch button:hover:not([aria-pressed='true']) {
+  background: #e3f5ff;
+  color: var(--map-navy);
+}
+.amami-map-view-switch button[aria-pressed='true'] {
+  position: relative;
+  z-index: 1;
   color: #fff;
-  border-color: var(--map-navy, #073c75);
-  background: var(--map-navy, #073c75);
+  border-color: var(--map-navy);
+  background: var(--map-navy);
 }
-.amami-map-quick-mode[aria-pressed='true'] > i {
-  border-color: #66e3ff;
-  background: #66e3ff;
+.amami-map-view-switch .amami-map-icon {
+  width: 14px;
+  height: 14px;
 }
 .amami-map-panel-close,
 .amami-map-detail-close {
@@ -245,7 +248,7 @@
 }
 .amami-map-results-summary span {
   color: #90a8b6;
-  font-size: calc(9px * var(--map-text-scale, 1));
+  font-size: calc(10px * var(--map-text-scale, 1));
   font-weight: 400;
   letter-spacing: 0;
   font-variant-numeric: tabular-nums;
@@ -388,12 +391,12 @@
   align-items: center;
   gap: 8px;
   color: #0799c5;
-  font-size: calc(9px * var(--map-text-scale, 1));
+  font-size: calc(10px * var(--map-text-scale, 1));
   font-weight: 750;
 }
 .amami-map-group-title > small > span {
   color: #8ba4b2;
-  font-size: calc(9px * var(--map-text-scale, 1));
+  font-size: calc(10px * var(--map-text-scale, 1));
   font-weight: 400;
 }
 .amami-map-group-title > strong {
@@ -427,7 +430,7 @@
   justify-content: space-between;
   gap: 5px;
   width: 100%;
-  font-size: calc(9px * var(--map-text-scale, 1));
+  font-size: calc(10px * var(--map-text-scale, 1));
   line-height: 1.5;
 }
 .amami-map-location-group.is-browsing .amami-map-group-caption {
@@ -438,7 +441,7 @@
   margin-top: 5px;
   overflow: hidden;
   color: #86a0af;
-  font-size: calc(9px * var(--map-text-scale, 1));
+  font-size: calc(10px * var(--map-text-scale, 1));
   line-height: 1.5;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -511,7 +514,7 @@
 }
 .amami-map-result-here {
   color: #088fbb;
-  font-size: calc(9px * var(--map-text-scale, 1));
+  font-size: calc(10px * var(--map-text-scale, 1));
   white-space: nowrap;
 }
 .amami-map-results.is-quick .amami-map-group-heading {
@@ -600,8 +603,59 @@
 .amami-map-directory-caption {
   margin-left: auto;
   color: #94aab8;
-  font-size: calc(9px * var(--map-text-scale, 1));
+  font-size: calc(10px * var(--map-text-scale, 1));
   letter-spacing: 0.06em;
+}
+.amami-map-detail-shell {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+.amami-map-detail-dock {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  background: #fff;
+  border-top: 1px solid var(--map-line);
+  box-shadow: 0 -3px 10px #17476712;
+}
+.amami-map-region-crumb {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 10px 0 9px;
+  border: 0;
+  border-bottom: 1px solid var(--map-line);
+  background: transparent;
+  color: var(--map-navy);
+  text-align: left;
+}
+button.amami-map-region-crumb:hover {
+  color: var(--map-blue-dark);
+}
+.amami-map-region-crumb > span:first-child {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: var(--map-navy-dark, #062e61);
+  color: #98e1ff;
+  font-size: calc(10px * var(--map-text-scale, 1));
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.amami-map-region-crumb > strong {
+  font-size: calc(12px * var(--map-text-scale, 1));
+  font-weight: 800;
+}
+.amami-map-region-crumb > span:last-child {
+  margin-left: auto;
+  color: #5b859e;
+  font-size: calc(10px * var(--map-text-scale, 1));
+  font-weight: 650;
 }
 .amami-map-detail {
   --map-detail-gutter: 18px;
@@ -647,7 +701,7 @@
   padding-right: 14px;
   border-right: 1px solid #8abadd45;
   color: #98e1ff;
-  font-size: calc(55px * var(--map-text-scale, 1));
+  font-size: calc(52px * var(--map-text-scale, 1));
   line-height: 1;
   font-weight: 850;
   font-style: italic;
@@ -659,16 +713,16 @@
   z-index: 1;
   min-width: 0;
 }
-.amami-map-region-heading > small {
+.amami-map-region-heading > span {
   display: block;
   color: #97c7e8;
-  font-size: calc(9px * var(--map-text-scale, 1));
+  font-size: calc(10px * var(--map-text-scale, 1));
   line-height: 1.5;
   font-weight: 600;
-  letter-spacing: 0.15em;
+  letter-spacing: 0.1em;
 }
 .amami-map-region-heading h3 {
-  margin: 6px 0 0;
+  margin: 4px 0 0;
   color: #fff;
   font-size: calc(24px * var(--map-text-scale, 1));
   line-height: 1.25;
@@ -680,25 +734,11 @@
   grid-column: 2;
   position: relative;
   z-index: 1;
-  margin-top: 7px;
+  margin-top: 6px;
   color: #aecde3;
   font-size: calc(10px * var(--map-text-scale, 1));
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
-}
-.amami-map-detail.is-location .amami-map-region-banner {
-  min-height: 82px;
-  padding-block: 14px;
-  margin-bottom: 0;
-}
-.amami-map-detail.is-location .amami-map-region-code {
-  font-size: calc(42px * var(--map-text-scale, 1));
-}
-.amami-map-detail.is-location .amami-map-region-heading h3 {
-  font-size: calc(22px * var(--map-text-scale, 1));
-}
-.amami-map-detail.is-location .amami-map-region-count {
-  display: none;
 }
 .amami-map-detail-visual {
   position: relative;
@@ -750,7 +790,7 @@
   padding: 3px 8px;
   background: #ffffffed;
   color: #187fa3;
-  font-size: calc(9px * var(--map-text-scale, 1));
+  font-size: calc(10px * var(--map-text-scale, 1));
   font-weight: 750;
   letter-spacing: 0.06em;
 }

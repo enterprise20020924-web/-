@@ -277,8 +277,31 @@ function getPlayerPresetCollection(): StoredPlayerPresetCollection {
   return localCollection;
 }
 
+function notifyArchiveSnapshotPresetDirty(): void {
+  if (typeof window === 'undefined') return;
+  const targets = [window];
+  try {
+    if (window.top && window.top !== window) targets.push(window.top);
+  } catch {
+    // Ignore cross-origin top frame.
+  }
+  for (const target of targets) {
+    try {
+      target.dispatchEvent(
+        new CustomEvent('amami:archive-snapshot-dirty', {
+          detail: { reason: 'player-preset', presetChanged: true },
+        }),
+      );
+    } catch {
+      // Best-effort event dispatch.
+    }
+  }
+}
+
 function savePlayerPresetCollection(collection: StoredPlayerPresetCollection): boolean {
-  return writeLocalStorageValue(collection) || writeCharacterVariables({ [PLAYER_PRESET_VARIABLE_KEY]: collection });
+  const saved = writeLocalStorageValue(collection) || writeCharacterVariables({ [PLAYER_PRESET_VARIABLE_KEY]: collection });
+  if (saved) notifyArchiveSnapshotPresetDirty();
+  return saved;
 }
 
 export function listPlayerPresets(): PlayerPresetSummary[] {

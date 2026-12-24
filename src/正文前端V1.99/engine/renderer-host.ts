@@ -1,4 +1,3 @@
-import { createScriptIdIframe } from '@util/script';
 import type { App as VueApp, Reactive } from 'vue';
 import type { DeviceMode } from '../device-mode';
 import type { ContentRendererContext } from '../types/content-renderer';
@@ -24,7 +23,7 @@ export type RendererHostOverlaySnapshot = {
 const RENDERER_HOST_EXPANDED_HEIGHT = 'clamp(480px, 68vw, 1040px)';
 const RENDERER_HOST_MIN_EXPANDED_HEIGHT_PX = 320;
 const RENDERER_HOST_HEIGHT_PADDING_PX = 0;
-const RENDERER_HOST_MINIMIZED_HEIGHT = 'clamp(220px, 20vw, 280px)';
+const RENDERER_HOST_MINIMIZED_HEIGHT = 'clamp(112px, 10.8vw, 148px)';
 const RENDERER_PHONE_HOST_INITIAL_HEIGHT_PX = 720;
 const RENDERER_PHONE_HOST_MIN_EXPANDED_HEIGHT_PX = 320;
 const RENDERER_PHONE_HOST_MIN_FALLBACK_HEIGHT_PX = 640;
@@ -32,12 +31,22 @@ const RENDERER_PHONE_HOST_MAX_FALLBACK_HEIGHT_PX = 960;
 const RENDERER_PHONE_HOST_FALLBACK_ASPECT_RATIO = 16 / 9;
 const RENDERER_PHONE_HOST_MINIMIZED_MIN_HEIGHT_PX = 218;
 const RENDERER_PHONE_HOST_MINIMIZED_MAX_HEIGHT_PX = 286;
-const RENDERER_HOST_EXPANDED_MARGIN = '0';
+const RENDERER_HOST_EXPANDED_MARGIN = '0px';
 const RENDERER_HOST_MINIMIZED_MARGIN = '0.35rem 0 0.65rem';
 const internallyMutatingMessages = new WeakSet<HTMLElement>();
+const LEAN_RENDERER_IFRAME_SRCDOC =
+  '<!DOCTYPE html><html><head><meta charset="utf-8"><style>*,*::before,*::after{box-sizing:border-box;}html,body{margin:0!important;padding:0;overflow:hidden!important;max-width:100%!important;}</style></head><body></body></html>';
+
+export function createLeanScriptIframe(): JQuery<HTMLIFrameElement> {
+  return $('<iframe>').attr({
+    script_id: getScriptId(),
+    frameborder: 0,
+    srcdoc: LEAN_RENDERER_IFRAME_SRCDOC,
+  }) as JQuery<HTMLIFrameElement>;
+}
 
 export function createRendererHost(messageId: number, layoutMode: DeviceMode) {
-  const $host = createScriptIdIframe()
+  const $host = createLeanScriptIframe()
     .attr('id', getRendererHostId(messageId))
     .css({
       border: 0,
@@ -119,38 +128,31 @@ export function restoreRendererHostAfterOverlay(host: HTMLIFrameElement, snapsho
   host.style.margin = snapshot.margin;
 }
 
-export function scheduleRendererHostHeightSync(state: RendererState) {
-  if (state.originalContentVisible || state.resizeFrame !== null) {
-    return;
-  }
-
-  state.resizeFrame = window.requestAnimationFrame(() => {
-    state.resizeFrame = null;
-    if (!state.originalContentVisible && isNodeConnectedToItsDocument(state.host)) {
-      syncRendererHostExpandedHeight(state.host, state.layoutMode);
-    }
-  });
-}
-
 export function installRendererHostAutoResize(state: RendererState) {
   state.resizeObserver?.disconnect();
   state.resizeObserver = null;
 
-  const documentElement = state.host.contentDocument?.documentElement;
   const body = state.host.contentDocument?.body;
-  const ResizeObserverCtor = state.host.contentWindow?.ResizeObserver ?? window.ResizeObserver;
-  if (documentElement == null || body == null || ResizeObserverCtor === undefined) {
+  const ResizeObserverCtor = body?.ownerDocument.defaultView?.ResizeObserver ?? window.ResizeObserver;
+  if (body == null || ResizeObserverCtor === undefined) {
     syncRendererHostExpandedHeight(state.host, state.layoutMode);
     return;
   }
 
-  const observer = new ResizeObserverCtor(() => scheduleRendererHostHeightSync(state));
-  observer.observe(documentElement);
+  // 内嵌舞台占满无边距的 body。直接使用浏览器已算好的高度，下一帧统一写回宿主。
+  let height = 0;
+  const observer = new ResizeObserverCtor(([entry]) => {
+    height = Math.ceil(entry.contentRect.height);
+    if (!height || state.originalContentVisible || state.resizeFrame !== null) return;
+    state.resizeFrame = window.requestAnimationFrame(() => {
+      state.resizeFrame = null;
+      if (height && !state.originalContentVisible && state.host.isConnected) {
+        syncRendererHostExpandedHeight(state.host, state.layoutMode, height);
+      }
+    });
+  });
   observer.observe(body);
   state.resizeObserver = observer;
-  syncRendererHostExpandedHeight(state.host, state.layoutMode);
-  window.setTimeout(() => scheduleRendererHostHeightSync(state), 120);
-  window.setTimeout(() => scheduleRendererHostHeightSync(state), 480);
 }
 
 export function hideDisplayedContentForRenderer(messageId: number, mesText: HTMLElement) {
@@ -173,7 +175,7 @@ export function hideDisplayedContentForRenderer(messageId: number, mesText: HTML
 }
 
 export function isNodeConnectedToItsDocument(node: Node) {
-  return node.ownerDocument.contains(node);
+  return node.isConnected;
 }
 
 export function getMessageElementFromNode(node: Node): HTMLElement | null {
@@ -190,16 +192,13 @@ export function isRenderableMessageElement(messageElement: Element | null): mess
 
 export function runWithSuppressedMessageMutation<T>(node: Node | undefined, action: () => T): T {
   const messageElement = node === undefined ? null : getMessageElementFromNode(node);
-  if (messageElement !== null) {
-    internallyMutatingMessages.add(messageElement);
-  }
+  if (messageElement === null || internallyMutatingMessages.has(messageElement)) return action();
+  internallyMutatingMessages.add(messageElement);
 
   try {
     return action();
   } finally {
-    if (messageElement !== null) {
-      setTimeout(() => internallyMutatingMessages.delete(messageElement), 0);
-    }
+    setTimeout(() => internallyMutatingMessages.delete(messageElement), 0);
   }
 }
 
@@ -260,8 +259,9 @@ function measureRendererHostContentHeight(host: HTMLIFrameElement) {
   return measuredHeight > 0 ? Math.ceil(measuredHeight) : body.scrollHeight;
 }
 
-function syncRendererHostExpandedHeight(host: HTMLIFrameElement, layoutMode: DeviceMode) {
-  const measuredHeight = measureRendererHostContentHeight(host);
+function syncRendererHostExpandedHeight(
+  host: HTMLIFrameElement, layoutMode: DeviceMode, measuredHeight = measureRendererHostContentHeight(host),
+) {
   const minimumExpandedHeight =
     layoutMode === 'phone' ? RENDERER_PHONE_HOST_MIN_EXPANDED_HEIGHT_PX : RENDERER_HOST_MIN_EXPANDED_HEIGHT_PX;
   const nextHeight =
@@ -270,8 +270,8 @@ function syncRendererHostExpandedHeight(host: HTMLIFrameElement, layoutMode: Dev
         ? `${getRendererPhoneFallbackHeight(host)}px`
         : RENDERER_HOST_EXPANDED_HEIGHT
       : `${Math.max(minimumExpandedHeight, measuredHeight + RENDERER_HOST_HEIGHT_PADDING_PX)}px`;
-  host.style.height = nextHeight;
-  host.style.margin = RENDERER_HOST_EXPANDED_MARGIN;
+  if (host.style.height !== nextHeight) host.style.height = nextHeight;
+  if (host.style.margin !== RENDERER_HOST_EXPANDED_MARGIN) host.style.margin = RENDERER_HOST_EXPANDED_MARGIN;
 }
 
 function getElementFromNode(node: Node): Element | null {

@@ -1,11 +1,7 @@
 import type { CharacterSkillTuple } from './character-skills';
 import type { CharacterBattleStats } from './character-stats';
-import { decodeGzipJson } from './compressed-json';
-import { CORE_CHARACTER_DATA_PAYLOAD } from './generated/core-character-data';
+import { fetchGzipJson } from './compressed-json';
+import { CHARACTER_STATS_URL, CHARACTER_SKILLS_URL } from './generated/core-character-data';
 
-interface CoreCharacterData {
-  characterSkills: Array<[string, CharacterSkillTuple[]]>;
-  characterStats: CharacterBattleStats[];
-}
-
-export const coreCharacterData = await decodeGzipJson<CoreCharacterData>(CORE_CHARACTER_DATA_PAYLOAD);
+export const loadCharacterStats = () => fetchGzipJson<CharacterBattleStats[]>(CHARACTER_STATS_URL);
+export const loadCharacterSkills = () => fetchGzipJson<Array<[string, CharacterSkillTuple[]]>>(CHARACTER_SKILLS_URL);

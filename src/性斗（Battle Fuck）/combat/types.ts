@@ -94,7 +94,7 @@ export interface SkillData {
   effectDescription: string;
   icon?: string;
   type: SkillType;
-  rarity?: 'C' | 'B' | 'A' | 'S' | 'SS'; // 新增：稀有度
+  rarity?: 'C' | 'B' | 'A' | 'S' | 'SS' | 'EX'; // 新增：稀有度
   level?: number; // 新增：等级
   staminaCost: number;
   cooldown: number;
@@ -156,6 +156,7 @@ export interface Character {
 /** 状态效果 (运行时) */
 export interface StatusEffect {
   id: string;
+  specialType?:string;
   name: string;
   duration: number;
   icon: string;
@@ -170,6 +171,7 @@ export interface CombatLogEntry {
   message: string;
   source: string;
   type: 'damage' | 'heal' | 'info' | 'critical' | 'buff' | 'debuff' | 'danger' | 'climax' | 'victory';
+  narrationKeep?: boolean;
 }
 
 /** 回合状态 */
