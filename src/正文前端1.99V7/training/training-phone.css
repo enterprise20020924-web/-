@@ -1,0 +1,110 @@
+.stellar-lab .amami-training-header {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 7px;
+  padding: 3px max(9px,var(--bp-safe-right,0px)) 3px max(9px,var(--bp-safe-left,0px));
+  height: 55px; color: #fff8e6; background: linear-gradient(106deg,#102340ed,#203655dc 50%,#17253ffc);
+  border-block-end: 1px solid #dbb980;
+}
+.stellar-lab .amami-training-header .amami-training-back, .stellar-lab .amami-training-modes button {
+  display: flex; align-items: center; justify-content: center; gap: 4px; width: auto; height: 40px; min-height: 40px;
+  transform: none; clip-path: none; padding: 0 11px; border-radius: 20px; font-size: 13px; font-weight: 650;
+  background: #233956; color: #fff1d5; border: 1px solid #ffe2ab70; box-shadow: none;
+}
+.stellar-lab .amami-training-header .amami-training-back .amami-map-icon { width: 17px; height: 17px; }
+.stellar-lab .amami-training-header h1 { transform: none; font-size: 16px; font-weight: 750; text-shadow: none; letter-spacing: .04em; }
+.stellar-lab .amami-training-modes { display: flex; gap: 5px; margin: 0; transform: none; }
+.stellar-lab .amami-training-modes button[aria-pressed=true] {
+  color: #16223b; background: linear-gradient(125deg,#fffce8,#f3d6a0);
+  border-color: #ffecbd; box-shadow: inset 0 0 0 2px #ffefce,inset 0 0 0 3px #b89e6b;
+}
+.stellar-lab .amami-training-stages {
+  inset: 18% auto 23% 1.8%; width: min(45cqw,280px); display: flex; justify-content: center; align-items: stretch; gap: 11px;
+}
+.stellar-lab .amami-training-stage-list { flex: none; height: clamp(170px,37cqh,299px); max-height: none; gap: 10px; }
+.stellar-lab .amami-training-stage {
+  --orb-size: min(14cqw,10.3cqh,90px);
+  min-width: 0; padding: 0; color: #f9f4e8; gap: 5px;
+}
+.stellar-lab .amami-training-stage::before {
+  content: ''; z-index: -1; position: absolute; inset: 0; border-radius: 7px 16px 7px 7px;
+  background: linear-gradient(118deg,#13244291,#172944f7 40%,#213452ed);
+  border: 1px solid #afcce55c; box-shadow: 0 3px 8px #06122759;
+  mask-image: radial-gradient(circle calc(var(--orb-size)*.415) at calc(.5*var(--orb-size)) center,transparent 97%,black 100%);
+}
+.stellar-lab .amami-training-stage.is-selected::before {
+  background: linear-gradient(120deg,#d5e3ed66,#fff9e8 40%,#f8e3bc); border-color: #d1aa66; box-shadow: inset 0 -3px #eebe73;
+}
+.stellar-lab .amami-training-stage.is-selected::after {
+  content: ''; position: absolute; right: -4px; width: 10px; height: 10px; transform: rotate(45deg); background: #fff5c9; border: 1px solid #c6a260;
+}
+.stellar-lab .amami-training-stage-copy { transform: none; text-shadow: none; margin: 0; gap: 5px; }
+.stellar-lab .amami-training-stage-copy small { color: #e9d39f; letter-spacing: .1em; font-size: 12px; font-weight: 550; }
+.stellar-lab .amami-training-stage-copy strong { font-size: clamp(14px,4cqw,20px); font-weight: 750; }
+.stellar-lab .is-selected .amami-training-stage-copy strong { color: #1a2b44; }
+.stellar-lab .is-selected .amami-training-stage-copy small { color: #885f2c; }
+.stellar-lab .amami-training-closed { margin-top: 0; clip-path: none; border-radius: 15px; font-size: 12px; padding: 6px 11px; font-weight: 550; background: #1c2839e6; color: #ffe4b2; }
+.stellar-lab .amami-training-character-caption { top: 62px; border-right: 2px solid #fce3ab; border-radius: 15px 0 0 15px; color: #ffeacc; font-size: 12px; font-weight: 600; }
+.stellar-lab .amami-training-feature-name { transform: none; }
+.stellar-lab .amami-training-feature h2 { font: 850 clamp(29px,10cqw,62px)/1.14 'MiSans','Microsoft YaHei',sans-serif; text-shadow: 0 3px 9px #061221; transform: none; letter-spacing: .04em; }
+.stellar-lab .tr-astral-mark { width: min(15cqw,10cqh); color: #ffe5a9; }
+.stellar-lab .amami-training-feature .amami-training-launch {
+  font-size: 15px; clip-path: none; border-radius: 27px; min-height: 46px; padding: 8px 16px; gap: 8px;
+  background: linear-gradient(122deg,#fffbed,#f5da9d); color: #172744; border: 1px solid #a38047;
+  box-shadow: inset 0 0 0 2px #fff7da, inset 0 0 0 3px #c49b5c,0 4px 14px #11244c5c;
+}
+.stellar-lab .amami-training-feature .amami-training-launch strong { font-weight: 750; transform: none; }
+.stellar-lab .training-scope { --scope-padding: 9px; --scope-top: 9px; --scope-bottom: max(9px,var(--bp-safe-bottom,0px)); --scope-rail: 42px; }
+.stellar-lab .training-scope button {
+  clip-path: none; color: #fff0d0; background: #142642e3; font-size: 13px; box-shadow: none;
+  border-radius: 22px; border: 1px solid #d8ba858e; height: 42px; padding: 0 10px; gap: 5px;
+}
+.stellar-lab .scope-header h2 { font-size: 23px; transform: none; color: #fff0d0; text-shadow: 0 2px 5px #0a133a; }
+.stellar-lab .scope-tools { position: absolute; right: calc(max(9px,var(--bp-safe-right,0px)) + 84px); top: var(--scope-top); }
+.stellar-lab .training-scope .scope-bodies {
+  width: min(96%, 395px); max-width: none; gap: 6px; justify-content: center;
+  left: 50%; transform: translateX(-50%); bottom: var(--scope-bottom);
+}
+.stellar-lab .training-scope .scope-bodies button { flex: 1; height: 48px; padding: 0 5px; }
+.stellar-lab .training-scope button:is([aria-pressed=true],[aria-expanded=true]) { color: #14213b; background: #ffebbb; }
+.stellar-lab .training-scope .scope-bodies .amami-training-emblem { width: 32px; height: 32px; }
+.stellar-lab .scope-help { display: none; }
+.stellar-lab .training-scope:not(.tools-open) :is(.scope-instruments,.scope-phase) { display: none; }
+.stellar-lab .scope-instruments, .stellar-lab .scope-phase {
+  display: flex; flex-direction: row; justify-content: center; gap: 5px; align-items: center; top: auto; right: auto;
+  left: 50%; transform: translateX(-50%); width: min(96%, 355px); padding: 6px; background: #09172bd9;
+  border: 1px solid #c1a97a; border-radius: 25px; color: #fff1ca; font-size: 13px;
+}
+.stellar-lab .scope-instruments { bottom: calc(var(--scope-bottom) + 55px); }
+.stellar-lab .scope-instruments .scope-reset { margin: 0 auto 0 0; }
+.stellar-lab .scope-instruments output { display: grid; width: 5em; place-items: center; height: 40px; font-size: 14px; }
+.stellar-lab .scope-phase { bottom: calc(var(--scope-bottom) + 117px); padding-inline: 14px; }
+.stellar-lab .scope-phase svg { width: 18px; height: 18px; }
+.stellar-lab .scope-phase input { flex: 1; min-width: 0; height: 35px; accent-color: #ffdd98; }
+@container amami-training (width < 355px) {
+  .stellar-lab .amami-training-header { gap: 4px; padding-inline: 6px; }
+  .stellar-lab .amami-training-header h1 { font-size: 14px; }
+  .stellar-lab .amami-training-header .amami-training-back, .stellar-lab .amami-training-modes button { padding-inline: 8px; }
+  .stellar-lab .scope-header { gap: 6px; }
+  .stellar-lab .scope-header h2 { font-size: 18px; }
+  .stellar-lab .amami-training-stage { --orb-size: 12cqw; }
+}
+@container amami-training (orientation: landscape) {
+  .stellar-lab .amami-training-header { height: 46px; }
+  .stellar-lab .amami-training-header h1 { font-size: 18px; }
+  .stellar-lab .amami-training-header .amami-training-back, .stellar-lab .amami-training-modes button { height: 38px; min-height: 38px; }
+  .stellar-lab .amami-training-character-caption { top: 55px; }
+  .stellar-lab .amami-training-stages { top: 52px; bottom: 8px; width: min(31cqw,259px); gap: 5px; }
+  .stellar-lab .amami-training-stage-list { flex: 1; height: auto; max-height: 64cqh; gap: 6px; }
+  .stellar-lab .amami-training-stage { --orb-size: min(8cqw,15cqh); }
+  .stellar-lab .amami-training-stage-copy strong { font-size: clamp(14px,4.9cqh,19px); }
+  .stellar-lab .amami-training-stage-copy small { font-size: 11px; }
+  .stellar-lab .amami-training-closed { padding-block: 4px; }
+  .stellar-lab .amami-training-character img { top: 12%; height: 138%; }
+  .stellar-lab .amami-training-feature h2 { font-size: clamp(29px,10cqh,55px); }
+  .stellar-lab .amami-training-feature .amami-training-launch { min-height: 41px; font-size: 14px; }
+  .stellar-lab .scope-instruments { inset: 59px 10px auto auto; transform: none; width: 215px; padding: 4px; }
+  .stellar-lab .scope-instruments button { padding-inline: 7px; min-width: 37px; height: 38px; }
+  .stellar-lab .scope-instruments output { width: 3.6em; font-size: 12px; }
+  .stellar-lab .scope-phase { inset: 113px 10px auto auto; transform: none; width: 215px; padding-block: 3px; }
+  .stellar-lab .training-scope .scope-bodies { width: min(56%,359px); }
+  .stellar-lab .training-scope .scope-bodies button { height: 42px; }
+}

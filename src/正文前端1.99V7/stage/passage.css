@@ -1,0 +1,772 @@
+.amami-stage .tide-dialogue {
+  --text-inset: max(5cqw, var(--bp-safe-left, 0px));
+  --tide-rail: clamp(30px, 3.5cqw, 56px);
+  --line-top: clamp(38px, 8cqh, 84px);
+  --rail-space: calc(var(--tide-rail) + 4.5cqh);
+  --line-size: calc(clamp(16px, min(1.93cqw, 3.52cqh), 30px) * var(--bp-reading-scale, 1));
+  position: absolute;
+  z-index: 5;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  min-height: clamp(142px, 32cqh, 350px);
+  padding: var(--line-top) 0 var(--rail-space);
+  color: #fff;
+  font-family: var(--tide-face);
+  isolation: isolate;
+  pointer-events: none;
+}
+.tide-underlay {
+  position: absolute;
+  inset: 0;
+  background: var(--tide-navy);
+  z-index: -1;
+}
+.tide-dialogue:has(.tide-ink) .tide-underlay {
+  display: none;
+}
+.tide-ink,
+.tide-film {
+  position: absolute;
+  z-index: -2;
+  inset: auto 0 0;
+  height: 119%;
+  width: 100%;
+  pointer-events: none;
+}
+.tide-film {
+  z-index: -1;
+  clip-path: var(--tide-cut);
+  contain: layout;
+}
+.tide-projection {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 54%;
+  height: 100%;
+  mask-image: linear-gradient(90deg, transparent 0%, #0003 32%, #000 45%);
+}
+.tide-projection video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: 35% 55%;
+  mask-image: linear-gradient(180deg, #0009, #000 28%, #000d 62%, #0001 94%);
+}
+.is-midnight-ui .tide-projection video {
+  filter: hue-rotate(14deg) brightness(0.79);
+}
+.tide-edge,
+.tide-location,
+.tide-aperture {
+  display: none;
+}
+.tide-film.is-crossing .tide-edge {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.tide-wake,
+.tide-wake > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.tide-wake {
+  overflow: hidden;
+  opacity: 0.64;
+}
+.tide-glint {
+  overflow: visible;
+  opacity: 0;
+}
+.tide-film.is-crossing .tide-wake {
+  display: none;
+}
+.amami-stage .sky-header {
+  transition: opacity 0.26s ease-out;
+}
+.amami-stage:has(.tide-film.is-crossing) .sky-header {
+  opacity: 0;
+  transition-duration: 0.1s;
+}
+.tide-film.is-crossing {
+  z-index: 10;
+  height: 100cqh;
+  background: #060e4d;
+}
+.tide-film.is-crossing .tide-projection {
+  height: 100%;
+  width: 100%;
+  top: 0;
+  mask-image: none;
+}
+.tide-film.is-crossing video {
+  object-position: 53% 50%;
+  mask-image: none;
+  animation: tide-travel 1.6s var(--tide-ease) both;
+}
+.tide-film.is-crossing .tide-aperture {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: tide-arrival 0.75s var(--tide-ease) both;
+}
+.tide-film.is-crossing .tide-location {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  width: 33%;
+  top: 51%;
+  left: 21%;
+  gap: 1cqh;
+  transform: translate(-50%, -50%) rotate(-6deg);
+  filter: drop-shadow(1px 4px 3px #03165766);
+  animation: tide-rise 0.62s var(--tide-ease) backwards;
+}
+.tide-orbit {
+  width: 88%;
+  position: absolute;
+  overflow: visible;
+  opacity: 0.85;
+  animation: tide-turn 1.4s var(--tide-ease) both;
+}
+.tide-location strong {
+  font-size: clamp(20px, 4.1cqw, 86px);
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  text-wrap: balance;
+  text-align: center;
+  transform: skew(-9deg);
+}
+.tide-location strong.is-long {
+  font-size: clamp(17px, 2.83cqw, 55px);
+}
+.tide-location span {
+  font: 850 clamp(11px, 1.34cqw, 24px)/1.2 var(--tide-face);
+  color: #a5ffff;
+}
+@keyframes tide-travel {
+  from {
+    scale: 1.125;
+  }
+  to {
+    scale: 1;
+  }
+}
+@keyframes tide-arrival {
+  from {
+    scale: 1.39;
+    opacity: 0.1;
+  }
+  to {
+    scale: 1;
+    opacity: 1;
+  }
+}
+@keyframes tide-turn {
+  from {
+    rotate: -70deg;
+    scale: 1.7;
+  }
+  to {
+    rotate: 6deg;
+    scale: 1;
+  }
+}
+@keyframes tide-rise {
+  from {
+    translate: -10% 28%;
+    opacity: 0;
+  }
+}
+[data-fallback] > [data-mood-sheet],
+.is-starlit .tide-name > [data-mood-sheet] + .tide-compass {
+  display: none;
+}
+.tide-name {
+  --tide-marker: var(--tide-gold);
+  position: absolute;
+  top: -7%;
+  left: calc(var(--text-inset) - 1.7cqw);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  padding: 0 1.12em 0.13em 0.94em;
+  height: clamp(38px, 5.1cqw, 80px);
+  max-width: 56%;
+  font-size: clamp(21px, 2.88cqw, 46px);
+  line-height: 1.2;
+  transform: rotate(-3deg);
+  isolation: isolate;
+  color: var(--tide-dark);
+  filter: drop-shadow(0 3px 3px #00094836);
+}
+.is-user-line .tide-name {
+  --tide-marker: #69fcf7;
+}
+.is-narrator .tide-name {
+  --tide-marker: #73f5ff;
+  font-size: clamp(16px, 2.1cqw, 34px);
+  height: clamp(30px, 4.1cqw, 60px);
+}
+.tide-name strong {
+  font-weight: 950;
+  letter-spacing: 0.025em;
+  transform: skew(-11deg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tide-name > svg,
+.tide-steps .tide-tab,
+.tide-advance svg:first-child {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+.tide-club {
+  display: block;
+  position: absolute;
+  left: 95%;
+  bottom: 9%;
+  isolation: isolate;
+  transform: rotate(2deg) skew(-7deg);
+  font-size: clamp(12px, 1.26cqw, 20px);
+  padding: 0.33em 1.12em;
+  color: #05184d;
+  white-space: nowrap;
+  font-weight: 900;
+  max-width: 24cqw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.27;
+}
+.has-route .tide-name:not(:has(.tide-sign)) {
+  background: #041136;
+  color: white;
+}
+.has-route .tide-name:not(:has(.tide-sign)) .tide-club {
+  background: var(--tide-marker);
+}
+.tide-dialogue .tide-line {
+  position: relative;
+  margin: 0 34% 0 var(--text-inset);
+  padding: 0 0.4em 0 0;
+  /* Fit whole lines between the name and the navigation even with enlarged type. */
+  max-height: max(1lh, round(down, 42cqh - var(--line-top) - var(--rail-space), 1lh));
+  font-size: var(--line-size);
+  line-height: 1.65;
+  letter-spacing: 0.035em;
+  font-weight: 580;
+  text-shadow: 0 2px 4px #031242;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-break: strict;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #6bcffe99 transparent;
+  pointer-events: auto;
+  touch-action: pan-y;
+}
+.tide-bottom {
+  position: absolute;
+  height: var(--tide-rail);
+  bottom: 1.9cqh;
+  left: var(--text-inset);
+  right: max(3.62cqw, var(--bp-safe-right, 0px));
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 1.4cqw;
+  pointer-events: auto;
+}
+.tide-progress {
+  position: absolute;
+  overflow: clip;
+  overflow-clip-margin: 12px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  top: -1.4cqh;
+  pointer-events: none;
+}
+.tide-progress > svg,
+.tide-cursor {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.tide-fill,
+.tide-cursor {
+  transform-origin: left;
+  transition: transform 0.45s var(--tide-ease);
+}
+.tide-needle {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translate(-72%, -50%);
+  width: clamp(15px, 1.83cqw, 30px);
+}
+.tide-steps {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
+  padding-right: 18px;
+}
+.tide-dialogue button {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  cursor: pointer;
+  transition:
+    color 0.2s,
+    transform 0.2s var(--tide-ease);
+}
+.tide-steps button {
+  position: relative;
+  isolation: isolate;
+  color: #c1d8fc;
+  white-space: nowrap;
+  height: 96%;
+  font-size: clamp(12px, 1.17cqw, 19px);
+  font-weight: 700;
+  line-height: 1;
+  padding: 0 0.91em;
+  flex: none;
+}
+.tide-steps button span {
+  display: block;
+  max-width: 8em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.5;
+}
+.tide-steps button[aria-current] {
+  color: #06265e;
+  font-weight: 950;
+}
+.tide-pages {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.6cqw;
+  font-size: clamp(13px, 1.34cqw, 22px);
+  font-weight: 900;
+}
+.tide-pages button {
+  height: 100%;
+  min-width: 2.12em;
+  display: grid;
+  place-items: center;
+}
+.tide-pages button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+.tide-pages button > svg:last-child {
+  width: 1.32em;
+  height: 1.32em;
+}
+.tide-pages .tide-advance {
+  isolation: isolate;
+  position: relative;
+  color: white;
+  display: flex;
+  justify-content: center;
+  gap: 0.27em;
+  font-weight: 950;
+  padding: 0 1.2em 0.22em;
+  margin-left: 0.22em;
+  white-space: nowrap;
+}
+.tide-advance span,
+.tide-advance svg:last-child {
+  color: #051748;
+  transform: skewX(-8deg);
+}
+.tide-counter {
+  font: 400 1.06em/1 var(--tide-numbers);
+  color: #b4ceff;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  transform: skew(-8deg);
+}
+.tide-counter b {
+  color: white;
+  font-weight: 400;
+  font-size: 1.48em;
+  display: inline-block;
+  min-width: 1em;
+}
+.tide-dialogue button:active:not(:disabled) {
+  transform: scale(0.94);
+}
+@media (hover: hover) {
+  .tide-dialogue button:hover:not(:disabled, [aria-current]) {
+    transform: translateY(-2px);
+    color: var(--tide-gold);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tide-film:not(.is-crossing) .tide-projection {
+    animation: tide-return 0.49s var(--tide-ease);
+  }
+  @keyframes tide-return {
+    from {
+      opacity: 0;
+      translate: 12% 2%;
+    }
+  }
+  .tide-dialogue {
+    animation: tide-enter 0.58s var(--tide-ease) backwards;
+  }
+  .tide-name {
+    animation: tide-stamp 0.4s var(--tide-ease) both;
+  }
+  .tide-club {
+    animation: tide-stamp 0.28s 0.07s var(--tide-ease) backwards;
+  }
+  .tide-counter b {
+    animation: tide-page 0.28s var(--tide-ease);
+  }
+  .tide-line {
+    animation: tide-type 0.26s ease-out;
+  }
+  .tide-steps .tide-tab {
+    animation: tide-stamp 0.28s var(--tide-ease);
+  }
+  @keyframes tide-enter {
+    from {
+      translate: 0 22%;
+      opacity: 0;
+    }
+  }
+  @keyframes tide-stamp {
+    from {
+      translate: -1.4em 0;
+      scale: 1.1;
+      opacity: 0;
+    }
+    65% {
+      translate: 0.12em 0;
+      scale: 1;
+    }
+  }
+  @keyframes tide-type {
+    from {
+      opacity: 0.18;
+      translate: 0 5px;
+    }
+  }
+  @keyframes tide-page {
+    from {
+      opacity: 0;
+      translate: 0 -42%;
+    }
+  }
+}
+.tide-track,
+.tide-stop,
+.tide-peek {
+  display: none;
+}
+@container theatre (aspect-ratio > 6/5) {
+  .amami-stage .tide-dialogue.has-route {
+    --tide-rail: clamp(30px, 4.35cqh, 46px);
+    --line-top: max(30px, 5cqh);
+    --rail-space: calc(var(--tide-rail) + 2.2cqh);
+    --line-size: calc(clamp(15px, min(1.47cqw, 2.31cqh), 22px) * var(--bp-reading-scale, 1));
+    --text-inset: max(3.8cqw, var(--bp-safe-left, 0px));
+    min-height: 27cqh;
+  }
+  .has-route .tide-ink,
+  .has-route .tide-film:not(.is-crossing) {
+    height: 117%;
+  }
+  .has-route .tide-film:not(.is-crossing) .tide-projection {
+    width: 36%;
+    opacity: .84;
+    height: 87%;
+    top: 13%;
+  }
+  .has-route .tide-film:not(.is-crossing) video {
+    object-position: 79% 53%;
+  }
+  [data-portrait-size='100'] .has-pair .has-route .tide-film:not(.is-crossing) .tide-projection {
+    top: 24%;
+    width: 27%;
+    height: 65%;
+  }
+  [data-portrait-size='100'] .has-pair .has-route .tide-film:not(.is-crossing) video {
+    object-position: 46% 42%;
+  }
+  .has-route .tide-name {
+    left: calc(var(--text-inset) - 1.45cqw);
+    top: -11%;
+    font-size: clamp(19px, 3.32cqh, 35px);
+    height: clamp(40px, 6.4cqh, 70px);
+    padding: 0 1.33em .15em .9em;
+    color: white;
+    --tide-marker: #ffea54;
+  }
+  .has-route.is-user-line .tide-name { --tide-marker: #5affeb; }
+  .has-route.is-narrator .tide-name {
+    --tide-marker: #4beeff;
+    color: #071336;
+    top: -8%;
+    font-size: clamp(16px, 2.6cqh, 27px);
+    height: clamp(34px, 5.25cqh, 56px);
+  }
+  .has-route .tide-club {
+    font-size: clamp(11px, 1.6cqh, 16px);
+  }
+  .has-route .tide-line {
+    margin-right: 31%;
+    line-height: 1.5;
+    max-height: max(2lh, round(down, 29cqh - var(--line-top) - var(--rail-space), 1lh));
+  }
+  [data-portrait-size='100'] .has-route .tide-line {
+    margin-right: 44%;
+  }
+  [data-portrait-size='100'] .has-pair .has-route .tide-line {
+    margin-right: 50%;
+  }
+  .has-route .tide-bottom {
+    bottom: .75cqh;
+    right: max(2.2cqw, var(--bp-safe-right, 0px));
+  }
+  .has-route .tide-pages {
+    font-size: clamp(13px, 1.75cqh, 18px);
+  }
+  .has-route .tide-progress,
+  .has-route .tide-tab,
+  .has-route .tide-steps button:not([aria-current], .is-near) span {
+    display: none;
+  }
+  .has-route .tide-steps {
+    mask-image: linear-gradient(90deg, transparent, black 1.3%, black 98.7%, transparent);
+    padding-right: 0;
+  }
+  .has-route .tide-steps button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1 0 auto;
+    min-width: 28px;
+    font-size: clamp(12px, 1.54cqh, 16px);
+    padding: 0;
+    color: #a2c7f5;
+    transform: none;
+  }
+  .has-route .tide-steps button:hover:not(:disabled, [aria-current]) { transform: none; }
+  .has-route .tide-track {
+    display: block;
+    position: absolute;
+    width: 100%;
+    height: 2px;
+    top: calc(50% - 1px);
+    left: 0;
+    color: #97cfff54;
+    z-index: -1;
+  }
+  .has-route .is-past .tide-track,
+  .has-route .is-past .tide-stop {
+    color: var(--tide-marker);
+  }
+  .has-route .tide-stop {
+    display: block;
+    width: 21px;
+    height: 16px;
+    flex: none;
+  }
+  .has-route .tide-steps button span {
+    background: linear-gradient(90deg, transparent, var(--tide-navy) 9% 88%, transparent);
+    padding: 0 0.55em 0 0.2em;
+    max-width: 7em;
+  }
+  .has-route .tide-steps button[aria-current] {
+    color: var(--tide-marker);
+  }
+  .has-route .tide-steps button[aria-current] .tide-stop {
+    width: 2em;
+    height: 1.5em;
+  }
+  .has-route .tide-steps button:is(:hover, :focus-visible) .tide-stop {
+    color: #fff;
+    scale: 1.24;
+  }
+  .has-route .tide-peek {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    position: absolute;
+    bottom: calc(100% + 6px);
+    --peek-width: min(320px, 42cqw);
+    width: var(--peek-width);
+    left: clamp(0px, var(--peek-left) - var(--peek-width) / 2, 100% - var(--peek-width));
+    z-index: 1;
+    isolation: isolate;
+    padding: 10px 16px;
+    pointer-events: none;
+    font: 550 clamp(13px, 1.5cqh, 16px)/1.55 var(--tide-face);
+  }
+  .tide-peek svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+  }
+  .tide-peek strong {
+    color: var(--tide-marker);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .tide-peek span {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+}
+@container theatre (max-height:470px) {
+  .amami-stage .tide-dialogue.has-route {
+    min-height: 31cqh;
+    --line-top: max(24px, 6.9cqh);
+    --line-size: calc(14px * var(--bp-reading-scale, 1));
+    --tide-rail: 26px;
+  }
+  .has-route .tide-name {
+    height: 32px;
+    font-size: 16px;
+  }
+  .has-route.is-narrator .tide-name {
+    height: 28px;
+    font-size: 15px;
+  }
+  .has-route .tide-line {
+    max-height: max(2lh, round(down, 34cqh - var(--line-top) - var(--rail-space), 1lh));
+  }
+  .has-route .tide-steps button {
+    font-size: 11px;
+    min-width: 24px;
+  }
+  .has-route .tide-pages {
+    font-size: 12px;
+  }
+}
+@container theatre (max-aspect-ratio: 6/5) {
+  [data-portrait-size='100'] .bp-galgame-screen .tide-line {
+    margin-right: 46%;
+  }
+  [data-portrait-size='100'] .bp-galgame-screen.has-pair .tide-line {
+    margin-right: 54%;
+  }
+  .has-route .tide-film:not(.is-crossing) .tide-projection { width: 38%; }
+  .amami-stage .tide-dialogue {
+    min-height: 32cqh;
+    --line-top: clamp(43px, 9.3cqh, 78px);
+    --line-size: calc(clamp(15.5px, 4.3cqw, 22px) * var(--bp-reading-scale, 1));
+    --tide-rail: 36px;
+  }
+  .tide-projection {
+    width: 65%;
+    height: min(44%, 16.8cqh);
+    right: -2%;
+    top: 1%;
+    mask-image: linear-gradient(105deg, transparent 19%, #000 46%);
+  }
+  .tide-projection video {
+    mask-image: linear-gradient(180deg, black 50%, #000a 68%, transparent 98%);
+  }
+  .tide-dialogue .tide-line {
+    margin-right: 4%;
+    padding-right: 0;
+    font-weight: 600;
+    line-height: 1.6;
+  }
+  .tide-name {
+    font-size: 22px;
+    height: 40px;
+    top: -4%;
+  }
+  .tide-club {
+    font-size: 11px;
+  }
+  .tide-steps button {
+    font-size: 12px;
+    padding: 0 0.72em;
+  }
+  .tide-steps {
+    mask-image: none;
+    padding: 0;
+  }
+  .tide-pages {
+    font-size: 13px;
+  }
+  .tide-pages button {
+    min-width: 2.4em;
+  }
+  .tide-pages .tide-advance {
+    padding-inline: 0.88em;
+  }
+  .tide-film.is-crossing .tide-location {
+    left: 50%;
+    width: 74%;
+    top: 73%;
+  }
+  .tide-film.is-crossing .tide-orbit {
+    width: 63%;
+  }
+  .tide-film.is-crossing video {
+    object-position: 48% 50%;
+  }
+  .tide-film.is-crossing .tide-projection {
+    right: 0;
+  }
+  .tide-location strong {
+    font-size: 7.6cqw;
+  }
+}
+@container theatre (max-height:315px) {
+  .amami-stage .tide-dialogue {
+    min-height: 39cqh;
+    --tide-rail: 24px;
+  }
+  .tide-dialogue .tide-line {
+    font-size: calc(13px * var(--bp-reading-scale, 1));
+  }
+  .tide-name {
+    height: 27px;
+    font-size: 15px;
+  }
+  .tide-club {
+    font-size: 10px;
+  }
+}

@@ -1,0 +1,270 @@
+.amami-map-entrance {
+  --survey: #64efff;
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  isolation: isolate;
+  container: amami-entrance / size;
+  outline: none;
+  color: white;
+  font: 700 14px/1.35 var(--font-body);
+  user-select: none;
+}
+.pocket-atlas .amami-map-entrance {
+  --survey: #ffe2aa;
+}
+.amami-map-entrance.is-tearing {
+  pointer-events: none;
+}
+.amami-map-entrance :is(.survey-field, .amami-map-entrance-3d, .survey-plan) {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.amami-map-entrance .survey-field {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 45%, #085297 0%, #072866 38%, #060f36 76%);
+  color: var(--survey);
+}
+.survey-field .survey-city {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: none;
+  max-height: none;
+  transform-origin: 0 0;
+  image-rendering: pixelated;
+  opacity: 0;
+}
+.survey-city.is-ready {
+  opacity: 1;
+}
+.survey-field .survey-mesh {
+  position: absolute;
+  inset: 0;
+  opacity: 0.63;
+  background-image:
+    linear-gradient(#77eefe22 1px, transparent 1px), linear-gradient(90deg, #77eefe22 1px, transparent 1px),
+    radial-gradient(ellipse at center, transparent 26%, #070e47ba 94%);
+  background-size:
+    clamp(20px, 5cqh, 65px) clamp(20px, 5cqh, 65px),
+    clamp(20px, 5cqh, 65px) clamp(20px, 5cqh, 65px),
+    100% 100%;
+  mask-image: linear-gradient(0deg, transparent, #fff 22%, #fff 78%, transparent);
+}
+.amami-map-entrance.is-tracing .survey-field {
+  display: none;
+}
+.survey-plan {
+  background: var(--sea-1);
+  overflow: hidden;
+  transition: opacity 0.23s;
+}
+.survey-sheet {
+  position: absolute;
+  opacity: 0;
+}
+.survey-sheet canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.survey-sheet i {
+  position: absolute;
+  width: clamp(45px, 13cqh, 145px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border: 1px solid var(--survey);
+  box-shadow: 0 0 22px #66edff88;
+  border-radius: 50%;
+  outline: 1px dashed var(--survey);
+  outline-offset: 5px;
+}
+.survey-sheet i::after {
+  content: '';
+  position: absolute;
+  inset: 43%;
+  background: #fff5dc;
+  rotate: 45deg;
+  box-shadow: 0 0 12px #59d2ff;
+}
+.is-tearing .survey-plan {
+  opacity: 0;
+}
+.amami-map-entrance .chart-name {
+  position: absolute;
+  left: 0;
+  bottom: 5.5%;
+  width: clamp(229px, min(39cqw, 68cqh), 600px);
+  aspect-ratio: 540/203;
+  pointer-events: none;
+  transition:
+    translate 0.22s ease-in,
+    opacity 0.2s ease-in;
+}
+.amami-map-entrance.is-tearing .chart-name {
+  translate: -61% 28%;
+  opacity: 0;
+}
+.chart-name > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.chart-name strong {
+  position: absolute;
+  left: 7%;
+  bottom: 27%;
+  font: 1000 clamp(33px, min(5.69cqw, 9.9cqh), 87px)/1.05 var(--font-body);
+  letter-spacing: 0.016em;
+  color: white;
+  transform: rotate(-9deg) skew(-16deg);
+  text-shadow:
+    0.045em 0.06em #071453,
+    0.07em 0.085em #1851ff;
+}
+.pocket-atlas .amami-map-entrance .chart-seal {
+  width: min(74cqw, 337px);
+  bottom: 8%;
+}
+.pocket-atlas .amami-map-entrance .chart-seal strong {
+  font-size: min(8.4cqw, 37px);
+}
+@container amami-entrance (max-height:460px) {
+  .pocket-atlas .amami-map-entrance .chart-seal {
+    width: min(35cqw, 68cqh);
+    bottom: 5%;
+  }
+  .pocket-atlas .amami-map-entrance .chart-seal strong {
+    font-size: min(3.8cqw, 7.3cqh);
+  }
+}
+.amami-map-entrance .corner-actions {
+  position: absolute;
+  top: clamp(12px, 3cqh, 32px);
+  right: clamp(12px, 2.4cqw, 42px);
+  display: flex;
+  gap: 9px;
+}
+.amami-map-entrance :is(.corner-actions, .status) button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 18px;
+  min-height: 36px;
+  background: #081b59ec;
+  border: 0;
+  box-shadow: inset 0 -3px var(--survey);
+  color: white;
+  clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+  font: 850 clamp(13px, 1.08cqw, 17px)/1.2 var(--font-body);
+  cursor: pointer;
+}
+.amami-map-entrance :is(.corner-actions, .status) button:disabled {
+  cursor: wait;
+}
+.amami-map-entrance .corner-actions svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-linecap: round;
+  stroke-width: 2.6;
+}
+.amami-map-entrance :is(.corner-actions, .status) button:is(:hover, :focus-visible) {
+  background: var(--survey);
+  color: #061451;
+}
+.amami-map-entrance .status {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  display: flex;
+  align-items: center;
+  background: #08193dee;
+  border: 1px solid #76bcd6;
+  padding: 10px 14px;
+  gap: 12px;
+  white-space: nowrap;
+}
+.amami-map-entrance .spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid #87ebff52;
+  border-top-color: white;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .amami-map-entrance:not(.is-cut) .survey-field {
+    animation: surveyOpen 0.27s cubic-bezier(0.21, 0.6, 0.29, 1) both;
+  }
+  .amami-map-entrance .spinner {
+    animation: surveySpin 2.7s linear infinite;
+  }
+  .survey-city.is-ready {
+    animation: surveyUnfold 0.43s cubic-bezier(0.15, 0.61, 0.28, 1) both;
+  }
+  .amami-map-entrance .chart-fin {
+    animation: atlas-fin 0.36s var(--ease) backwards;
+  }
+  .amami-map-entrance .chart-plane {
+    animation: atlas-takeoff 0.52s var(--ease) backwards;
+  }
+  .amami-map-entrance .chart-name strong {
+    animation: atlas-title 0.43s 0.05s var(--ease) backwards;
+  }
+  .amami-map-entrance.is-tearing .chart-plane {
+    animation: atlas-depart 0.22s ease-in forwards;
+  }
+  @keyframes surveyOpen {
+    from {
+      clip-path: circle(0 at var(--launch-x) var(--launch-y));
+    }
+    to {
+      clip-path: circle(148% at var(--launch-x) var(--launch-y));
+    }
+  }
+  @keyframes surveySpin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes surveyUnfold {
+    from {
+      clip-path: inset(80% 0 0);
+      opacity: 0.45;
+    }
+    to {
+      clip-path: inset(0);
+      opacity: 1;
+    }
+  }
+  @keyframes atlas-fin {
+    from {
+      transform: translateX(-82%);
+    }
+  }
+  @keyframes atlas-title {
+    from {
+      opacity: 0;
+      translate: -23% 22%;
+    }
+  }
+  @keyframes atlas-takeoff {
+    from {
+      opacity: 0;
+      transform: translate(-300px, 124px);
+    }
+  }
+  @keyframes atlas-depart {
+    to {
+      transform: translate(190px, -65px);
+    }
+  }
+}

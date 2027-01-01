@@ -1,0 +1,144 @@
+.file-data {
+  container:file-meters / inline-size;
+  grid-area:readings; display:flex; min-height:0; flex-direction:column; position:relative;
+  color:#dde9fc; font:550 14px/1.25 var(--hh-face);
+}
+.file-rule { display:flex; flex:none; align-items:center; gap:5px; height:clamp(18px,4.7cqh,31px); color:#f3d49c; }
+.file-rule svg { width:9px; height:9px; }
+.file-rule::before,.file-rule::after { content:''; height:1px; flex:1; background:linear-gradient(90deg,transparent,#ceb98ca6); }
+.file-rule::after { transform:rotate(180deg); }
+.file-caps { display:grid; flex:none; gap:3px; margin-bottom:6px; }
+.file-caps>div {
+  display:flex; align-items:center; gap:7px; padding:0 9px 0 6px; height:clamp(31px,6.9cqh,45px);
+  color:#e2f0ff; border-left:2px solid #86d4db; background:linear-gradient(98deg,#2d6e8169,#648abc0b);
+}
+.file-caps>div+div { border-color:#eda7b9; background:linear-gradient(98deg,#8b4a6f63,#cb94ac0a); }
+.file-caps>div:first-child svg { color:#8ededc; }
+.file-caps>div+div svg { color:#ffa4bb; }
+.file-caps b { margin-left:auto; font:600 19px/1 var(--index-face); letter-spacing:.035em; color:#fff; }
+.file-switch { flex:none; order:3; display:flex; align-items:center; justify-content:center; gap:10px; }
+.file-switch strong { display:none; font:650 14px/1.25 var(--hh-face); color:#ffe0a0; letter-spacing:.05em; }
+.file-attributes {
+  flex:1; min-height:0; display:grid; align-items:safe center; grid-template-columns:minmax(0,1fr);
+  scrollbar-width:thin; scrollbar-gutter:auto; padding-bottom:6px;
+}
+.file-attributes :deep(.parameter-body) {
+  position:relative; grid-template-columns:minmax(0,1fr); gap:0; padding:0;
+  clip-path:none; border:0; background:none;
+}
+.file-attributes :deep(.gauges) {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:0; color:#dde9fc;
+}
+.file-attributes :deep(.gauges div) {
+  display:flex; align-items:center; justify-content:space-between; gap:4px; flex-wrap:nowrap;
+  position:relative; height:clamp(25px,6.4cqh,44px); padding:0 9px 0 6px;
+  color:#dde9fc; font:550 14px/1.25 var(--hh-face);
+}
+.file-attributes :deep(.gauges div:nth-child(odd)) { background:linear-gradient(90deg,#bce1ff0b,#bce1ff1c); }
+.file-attributes :deep(.gauges div:not(:last-child)::after) {
+  content:''; position:absolute; left:7px; right:0; bottom:0; height:1px; background:#dee5f015;
+}
+.file-attributes :deep(.gauges dt) { display:flex; align-items:center; gap:7px; }
+.file-attributes :deep(.gauges dt svg) { color:#c8ddf7; }
+.file-attributes :deep(.gauges dd) { color:white; letter-spacing:.035em; font:600 18px/1 var(--index-face); }
+.file-attributes :deep(.parameter-empty) { color:#dce5f3; font-size:13px; }
+
+/* Six axes stay on their original scales. On the narrow rail the legend wraps around the plot. */
+.plotting .file-attributes :deep(.shittim-parameter-svg) { display:block; width:100%; height:100%; margin:auto; }
+.plotting .file-attributes :deep(.gauges .is-lit),.plotting .file-attributes :deep(.gauges .is-lit dd) { color:#ffe3a6; }
+.plotting .file-attributes :deep(.gauges div) { background:none; }
+.plotting .file-attributes :deep(.gauges div::after) { display:none; }
+@container file-meters (width < 236px) {
+  .plotting:not(.closeup) .file-attributes :deep(.parameter-body) {
+    height:clamp(165px,37cqh,274px); justify-items:center;
+  }
+  .plotting:not(.closeup) .file-attributes :deep(.shittim-parameter-svg) { width:60%; height:67%; }
+  .plotting:not(.closeup) .file-attributes :deep(.gauges) { display:contents; }
+  .plotting:not(.closeup) .file-attributes :deep(.gauges div) {
+    position:absolute; height:auto; padding:0; flex-direction:column; gap:1px; font-size:11px;
+  }
+  .plotting:not(.closeup) .file-attributes :deep(.gauges dd) { font-size:15px; }
+  .plotting:not(.closeup) .file-attributes :deep(.gauges div:nth-child(1)) { top:0; }
+  .plotting:not(.closeup) .file-attributes :deep(.gauges div:nth-child(4)) { bottom:0; }
+  .plotting:not(.closeup) .file-attributes :deep(.gauges div:is(:nth-child(2),:nth-child(6))) { bottom:55%; }
+  .plotting:not(.closeup) .file-attributes :deep(.gauges div:is(:nth-child(3),:nth-child(5))) { top:55%; }
+  .plotting:not(.closeup) .file-attributes :deep(.gauges div:is(:nth-child(2),:nth-child(3))) { right:2px; }
+  .plotting:not(.closeup) .file-attributes :deep(.gauges div:is(:nth-child(5),:nth-child(6))) { left:2px; }
+}
+@container shittim-panel (orientation:portrait) or (width < 560px) {
+  .closeup .file-data {
+    padding:clamp(10px,2.8cqh,22px) max(16px,var(--bp-safe-right,0px)) 7px max(16px,var(--bp-safe-left,0px));
+    background:linear-gradient(137deg,#25334a 0%,#182438 44%,#101b30 90%);
+    box-shadow:0 -8px 15px #060f2433;
+  }
+  .closeup .file-rule {
+    position:absolute; left:0; right:0; top:-9px; height:10px; justify-content:center;
+    background:#e6c991; clip-path:polygon(0 90%,38% 90%,41% 0,59% 0,62% 90%,100% 90%,100% 100%,0 100%);
+  }
+  .closeup .file-rule::before { position:absolute; inset:1px 0 0; height:auto; clip-path:inherit; background:#202e44; }
+  .closeup .file-rule::after { display:none; }
+  .closeup .file-rule svg { position:relative; }
+}
+/* The near camera uses the same two-column ledger as the landscape side panel. */
+@container shittim-panel (min-width:560px) and (orientation:landscape) {
+  .file-data {
+    padding:clamp(8px,3cqh,22px) max(14px,var(--bp-safe-right,0px)) 8px 14px;
+    border-left:1px solid #daba8099; background:linear-gradient(114deg,#121f349e,#11182dd1);
+  }
+  .file-rule { display:none; }
+}
+@container file-meters (min-width:236px) {
+.file-data .file-caps { grid-template-columns:repeat(2,minmax(0,1fr)); gap:5%; margin-bottom:0; }
+.file-data .file-caps>div {
+  height:clamp(32px,7.7cqh,49px); padding:0 7px 5px; gap:7px; position:relative;
+  background:none; border:0; font-size:13px;
+}
+.file-data .file-caps>div::after {
+  content:''; position:absolute; bottom:0; left:0; right:0; height:2px; background:linear-gradient(90deg,#86e0e4,#86e0e46b);
+}
+.file-data .file-caps>div+div::after { background:linear-gradient(90deg,#ffa3b9,#f9a1b942); }
+.file-data .file-caps svg { width:19px; height:19px; }
+.file-data .file-caps b { font-size:22px; }
+.file-data .file-switch { order:0; height:clamp(41px,9.4cqh,62px); }
+.file-data .file-switch strong { display:block; order:-1; }
+.file-data .file-switch::before { content:''; flex:1; height:1px; background:linear-gradient(90deg,#dcc99d88,#decaa433); }
+.file-data .file-switch button { min-width:0; height:32px; font-size:12px; }
+.file-data .file-attributes { padding-bottom:0; }
+.file-data .file-attributes :deep(.gauges) { grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px 5%; }
+.file-data .file-attributes :deep(.gauges div) { background:none; height:clamp(28px,6.45cqh,42px); }
+.file-data .file-attributes :deep(.gauges div::after) { display:none; }
+.file-data .file-attributes :deep(.gauges div:is(:nth-child(4n+1),:nth-child(4n+2))) {
+  background:linear-gradient(90deg,#e0eeff06,#d7e6ff12);
+}
+.plotting .file-data .file-attributes :deep(.parameter-body) { grid-template-columns:32% minmax(0,1fr); gap:2%; }
+.plotting .file-data .file-attributes :deep(.gauges) { gap:0 5%; }
+.plotting .file-data .file-attributes :deep(.shittim-parameter-svg) { max-height:clamp(94px,20cqh,140px); }
+.plotting .file-data .file-attributes :deep(.gauges div) { padding-inline:3px; font-size:12px; height:clamp(26px,5.9cqh,37px); }
+.plotting .file-data .file-attributes :deep(.gauges dd) { font-size:15px; }
+}
+@container dossier (width < 358px) {
+  .file-data .file-caps>div,.file-attributes :deep(.gauges div) { gap:5px; font-size:12px; padding-inline:4px; }
+  .closeup .file-data { padding-inline:10px; }
+  .file-data .file-caps>div { padding-inline:3px; gap:4px; font-size:12px; }
+  .file-data .file-caps b { font-size:18px; }
+  .file-data .file-caps svg { width:16px; height:16px; }
+  .file-attributes :deep(.gauges dd) { font-size:16px; }
+}
+@container shittim-panel (min-width:560px) and (orientation:landscape) {
+  .file-data .file-switch { height:clamp(40px,15cqh,66px); }
+  .file-data .file-caps>div { height:clamp(34px,17cqh,68px); }
+  .file-data .file-attributes :deep(.gauges div) { height:clamp(28px,15cqh,55px); }
+  .plotting .file-data .file-attributes :deep(.shittim-parameter-svg) { max-height:clamp(85px,48cqh,170px); }
+  .plotting .file-data .file-attributes :deep(.gauges div) { height:clamp(28px,14cqh,46px); }
+}
+@container shittim-panel (min-width:560px) and (max-width:715px) and (orientation:landscape) {
+  .file-data { padding-inline:8px; }
+}
+@container file-meters (min-width:236px) and (max-width:307px) {
+  .file-data .file-caps>div,.file-data .file-attributes :deep(.gauges div) { font-size:12px; padding-inline:3px; gap:4px; }
+  .file-data .file-caps svg,.file-data .file-attributes :deep(dt svg) { width:14px; height:14px; }
+  .file-data .file-caps b { font-size:17px; }
+  .file-data .file-attributes :deep(.gauges dd) { font-size:15px; }
+  .plotting .file-data .file-attributes :deep(.gauges div) { padding-inline:2px; font-size:11.5px; gap:2px; }
+  .plotting .file-data .file-attributes :deep(.gauges dd) { font-size:14px; }
+}

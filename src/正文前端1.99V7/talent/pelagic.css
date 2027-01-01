@@ -1,0 +1,1493 @@
+.amami-talent-view {
+  --pelagic-blue: #124eea;
+  --pelagic-sea: #6ffaff;
+  --pelagic-gold: #ffd681;
+  --pelagic-light: #f2fbff;
+  --pelagic-ink: #071443;
+  isolation: isolate;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: #050c2e;
+}
+.amami-talent-view .pelagic-film {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  display: block;
+  max-width: none;
+  object-fit: cover;
+}
+.amami-talent-view .pelagic-chart {
+  --gold: var(--pelagic-gold);
+  --ice: #e0f6ff;
+  --sans: MiSans, 'Microsoft YaHei UI', sans-serif;
+  --serif: 'Source Han Serif SC', 'STSong', 'SimSun', serif;
+  --small: clamp(12px, min(1.16cqw, 2.1cqh), 18px);
+  --read: clamp(14px, min(1.41cqw, 2.6cqh), 22px);
+  --num: 'Bahnschrift', Arial, sans-serif;
+  --cut: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  background: radial-gradient(ellipse at center, #040d2c72 8%, #06123921 65%, #00133832 80%);
+  color: #e4f8ff;
+  text-rendering: geometricPrecision;
+}
+.pelagic-chart .astro-header {
+  height: clamp(60px, 9.5cqh, 92px);
+  align-items: center;
+  padding: 0 max(2cqw, var(--bp-safe-right, 0px)) 0 max(1.4cqw, var(--bp-safe-left, 0px));
+  background: linear-gradient(177deg, #030c31e8 13%, #05113e66 54%, transparent 83%);
+  gap: 1.25cqw;
+}
+.pelagic-chart .astro-header:before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -4% 0;
+  z-index: -1;
+  background: linear-gradient(98deg, #082eae 4%, #145efa 27%, #2ed4f7 32%, #b6ffff 78%);
+  clip-path: polygon(0 0, 33% 0, 27% 77%, 18% 86%, 20% 80%, 0 100%);
+}
+.pelagic-chart .astro-header:after {
+  content: '';
+  display: block;
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  background: linear-gradient(105deg, #092ab5 0 21%, #136afb 21% 23%, #bdfdff 30% 35%, transparent 35%);
+  clip-path: polygon(0 0, 31% 0, 24% 79%, 26% 67%, 0 94%);
+}
+.pelagic-chart .astro-header .astro-brand {
+  color: white;
+  letter-spacing: 0.04em;
+  margin-right: auto;
+  gap: 8px;
+  padding-bottom: 0.3em;
+}
+.pelagic-chart .astro-brand h1 {
+  margin: 0;
+  font: italic 1000 clamp(19px, min(2.52cqw, 4.4cqh), 42px)/1.04 var(--sans);
+  color: white;
+  letter-spacing: 0.02em;
+  text-shadow: 0.07em 0.08em #083393;
+  transform: rotate(-3deg);
+}
+.pelagic-chart .astro-return {
+  color: #061743;
+  background: #e7fcff;
+  border: 0;
+  clip-path: var(--cut);
+  font: 900 var(--small) var(--sans);
+  min-height: 36px;
+  padding: 0 1.19em 0 0.79em;
+  transform: skewX(-6deg);
+  margin-bottom: 0.3em;
+}
+.pelagic-chart .astro-return:hover {
+  background: var(--pelagic-sea);
+}
+.pelagic-chart .astro-brand .brand-seal {
+  display: none;
+}
+.pelagic-chart .astro-tree-switch {
+  position: absolute;
+  left: 48.5%;
+  translate: -50%;
+  background: #020c32b9;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  clip-path: var(--cut);
+  gap: 0;
+}
+.pelagic-chart .astro-tree-switch button {
+  padding-inline: 1.33em;
+  min-height: clamp(37px, 5.36cqh, 56px);
+  color: #b5cfef;
+  font: 900 var(--read) var(--sans);
+  border: none;
+}
+.pelagic-chart .astro-tree-switch button:hover {
+  background: #1740a7;
+  color: white;
+}
+.pelagic-chart .astro-tree-switch button[aria-pressed='true'] {
+  background: #b7faff;
+  color: var(--pelagic-ink);
+  box-shadow: inset 0 -4px #2ed8ff;
+  clip-path: var(--cut);
+}
+.pelagic-chart .astro-tree-switch:has(> button:only-child) {
+  display: none;
+}
+.pelagic-chart .header-actions {
+  margin-left: auto;
+  gap: 0.9cqw;
+}
+.pelagic-chart .progression-trigger {
+  background: linear-gradient(100deg, #081848ed, #08153bbc);
+  border: 0;
+  height: clamp(38px, 5.49cqh, 57px);
+  border-bottom: 2px solid #6cfaff;
+  gap: 0.6em;
+  font-size: var(--read);
+  padding: 0 1em;
+  clip-path: var(--cut);
+  border-radius: 0;
+}
+.pelagic-chart .progression-trigger:hover {
+  background: #0b44be;
+}
+.pelagic-chart .progression-level,
+.pelagic-chart .progression-level b,
+.pelagic-chart .progression-rank,
+.pelagic-chart .progression-quota,
+.pelagic-chart .progression-quota small {
+  font-family: var(--num), var(--sans);
+  color: #e2f8ff;
+  font-weight: 850;
+}
+.pelagic-chart .progression-rank {
+  font-size: 1em;
+  font-weight: 900;
+  color: var(--pelagic-gold);
+  border: none;
+  background: transparent;
+}
+.pelagic-chart .progression-level b,
+.pelagic-chart .progression-quota b {
+  font-size: 1.46em;
+}
+.pelagic-chart .progression-quota.is-full b {
+  color: var(--pelagic-gold);
+}
+.pelagic-chart .point-counter {
+  border: none;
+  gap: 6px;
+  padding-left: 0;
+}
+.pelagic-chart .point-counter span {
+  font: 900 var(--small) var(--sans);
+  color: #e4efff;
+}
+.pelagic-chart .point-counter strong {
+  color: var(--pelagic-gold);
+  font: italic 1000 clamp(26px, 4cqh, 56px)/1 var(--num);
+}
+.pelagic-chart .settings-trigger {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  background: #031045ae;
+  border-radius: 50%;
+  color: #c0f5ff;
+}
+.pelagic-chart .settings-trigger svg {
+  width: 21px;
+  height: 21px;
+}
+.pelagic-chart .reference-field {
+  --drawer: clamp(282px, 26cqw, 382px);
+  background: transparent;
+}
+.pelagic-chart .reference-field .star-viewport {
+  inset: clamp(49px, 8.45cqh, 84px) 0 clamp(55px, 9cqh, 89px);
+}
+.pelagic-chart .astro-workspace:not(.with-collapsed-detail) .reference-field .star-viewport {
+  right: calc(var(--drawer) + 1.8cqw);
+}
+.pelagic-chart .star-network {
+  overflow: visible;
+}
+.pelagic-chart .reference-edge .track-blue {
+  stroke: var(--track);
+  stroke-width: 2.55;
+  opacity: 0.51;
+}
+.pelagic-chart .reference-edge .track-white {
+  stroke: #072446;
+  stroke-width: 1;
+  stroke-dasharray: 3 5;
+  opacity: 0.76;
+}
+.pelagic-chart .reference-edge.route .track-blue {
+  stroke: #ffe3a4;
+  stroke-width: 4;
+  opacity: 0.92;
+}
+.pelagic-chart .reference-edge.frontier .track-blue {
+  stroke: var(--track);
+  stroke-width: 3.6;
+  opacity: 0.82;
+}
+.pelagic-chart .reference-edge.learned .track-blue {
+  stroke: #54d2ff;
+  stroke-width: 5;
+  opacity: 1;
+}
+.pelagic-chart .reference-edge.learned .track-white {
+  stroke: #ddfcff;
+  opacity: 1;
+  stroke-width: 2;
+}
+.pelagic-chart .reference-edge .allocated-halo {
+  stroke: var(--track);
+  stroke-width: 10;
+}
+.pelagic-chart [data-branch='offense'] {
+  --track: #ffa974;
+  --gem: #ffcf90;
+  --deep: #893e3a;
+}
+.pelagic-chart [data-branch='defense'] {
+  --track: #73b3ff;
+  --gem: #a4e4ff;
+  --deep: #1d499a;
+}
+.pelagic-chart [data-branch='rhythm'] {
+  --track: #39f1db;
+  --gem: #92fff3;
+  --deep: #09757e;
+}
+.pelagic-chart [data-branch='campus'] {
+  --track: #c19aff;
+  --gem: #e2ceff;
+  --deep: #663a9c;
+}
+.pelagic-chart [data-branch='apex'] {
+  --track: #8ce2ff;
+  --gem: #9ff2ff;
+  --deep: #115faf;
+}
+.pelagic-chart .vector-node-art {
+  --branch: var(--track);
+  color: #c0edff;
+  transition: opacity 0.18s;
+}
+.pelagic-chart .reference-field[data-track='offense'] .vector-node-art:not([data-branch='offense']),
+.pelagic-chart .reference-field[data-track='rhythm'] .vector-node-art:not([data-branch='rhythm']),
+.pelagic-chart .reference-field[data-track='defense'] .vector-node-art:not([data-branch='defense']),
+.pelagic-chart .reference-field[data-track='campus'] .vector-node-art:not([data-branch='campus']) {
+  opacity: 0.68;
+}
+.pelagic-chart .vector-node-art .badge-frame {
+  fill: #0b194c;
+  stroke: var(--track);
+  opacity: 0.98;
+}
+.pelagic-chart .vector-node-art .badge-face {
+  fill: #071531;
+  stroke: #8baccb;
+}
+.pelagic-chart .vector-node-art .property-glyph {
+  color: var(--gem);
+  opacity: 0.93;
+}
+.pelagic-chart .vector-node-art .major-face {
+  stroke: var(--gem);
+  fill: #0b1945;
+}
+.pelagic-chart .vector-node-art .major-facet,
+.pelagic-chart .vector-node-art .major-lock {
+  opacity: 0.89;
+}
+.pelagic-chart .vector-node-art.art-available .badge-frame {
+  stroke: #fffbd9;
+  stroke-width: 2.4;
+  fill: var(--deep);
+}
+.pelagic-chart .vector-node-art.art-available .badge-face {
+  fill: var(--deep);
+  stroke: var(--track);
+}
+.pelagic-chart .vector-node-art.art-available .property-glyph {
+  color: white;
+  opacity: 1;
+}
+.pelagic-chart .vector-node-art.art-available .major-face {
+  fill: #244d87;
+  stroke: #fffdac;
+  stroke-width: 2.8;
+}
+.pelagic-chart .vector-node-art.art-available .major-lock {
+  display: none;
+}
+.pelagic-chart .vector-node-art.art-available .major-aura {
+  opacity: 0.69;
+}
+.pelagic-chart .vector-node-art.art-available .badge-aura {
+  opacity: 0.86;
+}
+.pelagic-chart .vector-node-art .frontier-glint {
+  stroke: #49141d;
+  stroke-width: 0.8;
+}
+.pelagic-chart .vector-node-art.art-learned .badge-frame {
+  fill: #c7ffff;
+  stroke: #e8feff;
+  stroke-width: 3;
+}
+.pelagic-chart .vector-node-art.art-learned .badge-face {
+  fill: var(--track);
+  stroke: white;
+}
+.pelagic-chart .vector-node-art.art-learned .property-glyph {
+  color: #071238;
+  opacity: 1;
+}
+.pelagic-chart .vector-node-art.art-learned .major-face {
+  fill: var(--gem);
+  stroke: white;
+  stroke-width: 2.6;
+}
+.pelagic-chart .vector-node-art.is-hovered .badge-frame,
+.pelagic-chart .vector-node-art.is-hovered .major-face {
+  stroke: white;
+  stroke-width: 3.5;
+}
+.pelagic-chart .reference-node.is-selected .reference-selection {
+  width: 69px;
+  height: 69px;
+  border: 2px dashed #ffdb83;
+  box-shadow: 0 0 14px #ffd77b72;
+}
+.pelagic-chart .reference-node.kind-passive.is-selected .reference-selection {
+  width: 83px;
+  height: 83px;
+}
+.pelagic-chart .reference-node.is-selected .reference-selection:after,
+.pelagic-chart .reference-node.is-selected .reference-selection:before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -7px;
+  width: 10px;
+  height: 10px;
+  rotate: 45deg;
+  translate: 0 -50%;
+  background: var(--pelagic-gold);
+}
+.pelagic-chart .reference-node.is-selected .reference-selection:after {
+  left: auto;
+  right: -7px;
+}
+.pelagic-chart .reference-tooltip {
+  border: none;
+  border-left: 3px solid var(--pelagic-sea);
+  color: white;
+  font: 850 var(--read) var(--sans);
+  padding: 0.6em 0.9em;
+}
+.pelagic-chart .reference-tooltip small {
+  font-size: var(--small);
+}
+.pelagic-chart .core-emblem {
+  filter: drop-shadow(0 0 12px #56edffb3);
+}
+.pelagic-chart .core-emblem-sigil {
+  color: white;
+}
+.pelagic-chart .star-world {
+  animation: pelagic-surface 0.54s cubic-bezier(0.21, 0.81, 0.13, 1) backwards;
+}
+.pelagic-chart .star-world .tidal-compass {
+  pointer-events: none;
+}
+.tide-blossom {
+  position: absolute;
+  translate: -50% -50%;
+  pointer-events: none;
+  z-index: 8;
+  display: grid;
+  place-items: center;
+}
+.tide-blossom svg {
+  width: 330px;
+  height: 330px;
+  position: absolute;
+  animation: pelagic-burst 0.92s cubic-bezier(0.14, 0.91, 0.34, 1) both;
+}
+@keyframes pelagic-burst {
+  from {
+    opacity: 0;
+    scale: 0.04;
+    rotate: -30deg;
+  }
+  20% {
+    opacity: 1;
+  }
+  to {
+    scale: 1;
+    opacity: 0;
+    rotate: 30deg;
+  }
+}
+@keyframes pelagic-surface {
+  from {
+    opacity: 0.1;
+    translate: 0 4%;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+.pelagic-chart .pelagic-track-picker {
+  position: absolute;
+  left: 50%;
+  bottom: 2.5cqh;
+  translate: -50% 0;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  z-index: 10;
+  font: 900 var(--read) var(--sans);
+  filter: drop-shadow(0 3px 9px #000e34ad);
+}
+.pelagic-track-picker button {
+  display: flex;
+  align-items: center;
+  gap: 0.46em;
+  white-space: nowrap;
+  justify-content: center;
+  background: #08143ae6;
+  color: var(--gem);
+  clip-path: var(--cut);
+  min-height: clamp(39px, 5.6cqh, 59px);
+  min-width: clamp(80px, 8.8cqw, 155px);
+  box-shadow: inset 0 -2px var(--track);
+  padding: 0 0.8em;
+  font: inherit;
+}
+.pelagic-track-picker button svg {
+  width: 1.24em;
+  height: 1.24em;
+}
+.pelagic-track-picker button[aria-pressed='true'],
+.pelagic-track-picker button:hover {
+  background: var(--track);
+  color: var(--pelagic-ink);
+  box-shadow: inset 0 -3px #f6ffff;
+}
+.pelagic-chart .bonus-overview-dock {
+  left: 2cqw;
+  bottom: 2.5cqh;
+}
+.pelagic-chart .bonus-overview-trigger {
+  min-width: 0;
+  padding: 0 1.32em;
+  font: 900 var(--read) var(--sans);
+  letter-spacing: 0;
+  height: clamp(39px, 5.6cqh, 59px);
+  clip-path: var(--cut);
+  border: 0;
+  gap: 0.48em;
+  color: #07143e;
+  background: var(--pelagic-sea);
+}
+.pelagic-chart .bonus-overview-trigger:before {
+  display: none;
+}
+.pelagic-chart .bonus-overview-trigger small,
+.pelagic-chart .bonus-overview-trigger svg {
+  border: none;
+  background: none;
+  color: inherit;
+  min-width: 0;
+  font: 900 1.1em var(--num);
+}
+.pelagic-chart .reference-field .map-controls {
+  right: 2cqw;
+  bottom: 2.5cqh;
+  clip-path: var(--cut);
+  height: clamp(39px, 5.6cqh, 59px);
+  background: #061437f2;
+  border: none;
+  padding-inline: 6px;
+}
+.pelagic-chart .reference-field .map-controls > span {
+  font: 800 var(--read) var(--num);
+}
+.pelagic-chart .reference-field .map-controls button {
+  width: clamp(31px, 3.5cqw, 50px);
+  height: 100%;
+  color: #ecf6ff;
+}
+.pelagic-chart .reference-field .map-controls svg {
+  width: 1.23em;
+  height: 1.23em;
+}
+.pelagic-chart .node-detail:not(.detail-collapsed),
+.pelagic-chart .career-node-detail {
+  --corner-gold: #ffdc93;
+  top: clamp(64px, 10.2cqh, 104px);
+  right: 1.7cqw;
+  bottom: clamp(62px, 10.3cqh, 107px);
+  width: clamp(282px, 26cqw, 382px);
+  min-width: 0;
+  max-height: none;
+  overflow: hidden;
+  border: none;
+  border-radius: 0;
+  background:
+    linear-gradient(145deg, #1a57b3a3 0 18%, transparent 18.2%),
+    linear-gradient(12deg, #091b56fa, #031140f8 43%, #0a3388f8);
+  color: var(--pelagic-light);
+  box-shadow:
+    inset 0 2px 0 #99fbff,
+    inset 0 -3px 0 #235fd0,
+    0 17px 38px #010636b5;
+  clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 23px, 100% 100%, 22px 100%, 0 calc(100% - 23px));
+}
+.pelagic-chart .node-detail:not(.detail-collapsed) {
+  display: flex;
+  flex-direction: column;
+}
+.pelagic-chart .detail-topline,
+.pelagic-chart .career-detail-heading {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #92bbff45;
+  padding: 0.36em 1.38em 0.36em 1.06em;
+  font: 900 var(--read) var(--sans);
+}
+.pelagic-chart .detail-topline > span,
+.pelagic-chart .career-detail-heading > span {
+  font: inherit;
+  letter-spacing: 0.04em;
+}
+.pelagic-chart .detail-topline button,
+.pelagic-chart .career-detail-heading button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 34px;
+  color: #061650;
+  background: #cedfff;
+  border: 0;
+  clip-path: var(--cut);
+}
+.pelagic-chart .detail-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  overflow: auto;
+  color: #e1f5ff;
+  scrollbar-width: thin;
+  scrollbar-color: #478bd4 transparent;
+}
+.pelagic-chart .detail-content {
+  padding: 1.08em clamp(15px, 1.8cqw, 31px);
+}
+.pelagic-chart .detail-emblem {
+  height: clamp(103px, 15.8cqh, 145px);
+}
+.pelagic-chart .detail-emblem > svg {
+  color: #fcfeff;
+  filter: drop-shadow(0 0 7px #44dfffaa);
+}
+.pelagic-chart .detail-emblem .emblem-diamond {
+  background: #0e5ddb69;
+  border-color: #ffcb76;
+}
+.pelagic-chart .detail-kind {
+  display: flex;
+  align-items: center;
+  gap: 0.52em;
+  font: 740 var(--small) var(--sans);
+  margin-bottom: 0.5em;
+  color: #a7cfff;
+}
+.pelagic-chart .detail-kind .status-available {
+  color: #87fff7;
+}
+.pelagic-chart .node-detail h2,
+.pelagic-chart .career-detail-title h3 {
+  margin: 0 0 0.48em;
+  font: italic 1000 clamp(24px, 2.33cqw, 43px)/1.18 var(--sans);
+  letter-spacing: 0.025em;
+  color: white;
+  text-shadow: 0.07em 0.08em #0a3891;
+}
+.pelagic-chart .effect-description {
+  padding: 0.84em 0;
+  gap: 0.68em;
+  display: flex;
+  align-items: flex-start;
+  border-color: #9fbfff44;
+  font-size: var(--read);
+}
+.pelagic-chart .effect-description > svg {
+  width: 1.29em;
+  height: 1.29em;
+  margin-top: 0.24em;
+  flex: none;
+  color: #75fbff;
+}
+.pelagic-chart .effect-description p,
+.pelagic-chart .career-detail-body p {
+  font: 550 var(--read)/1.62 var(--sans);
+  color: #ecfaff;
+}
+.pelagic-chart .node-requirements {
+  margin-top: 1.14em;
+}
+.pelagic-chart .node-requirements button {
+  font: 780 var(--small) var(--sans);
+  padding: 0.68em 0.86em;
+  color: #e8f3ff;
+  background: #031436a3;
+  border: 0;
+  border-left: 3px solid #498ce2;
+}
+.pelagic-chart .node-requirements h3 {
+  font-size: var(--small);
+  color: #aacffe;
+}
+.pelagic-chart .node-requirements button:hover {
+  background: #1a54b7;
+}
+.pelagic-chart .node-requirements button.requirement-done {
+  color: #90ffe6;
+  border-color: #3cf0da;
+}
+.pelagic-chart .node-major-gate {
+  margin-top: 0.72em;
+}
+.pelagic-chart .node-rank-threshold strong,
+.pelagic-chart .node-rank-current > span,
+.pelagic-chart .node-major-gate p {
+  font-size: var(--small);
+}
+.pelagic-chart .detail-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  padding: 1.12em 1.3em;
+  background: #060f36cc;
+  border-top: 1px solid #56b3ff55;
+}
+.pelagic-chart .cost-line {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  align-items: flex-start;
+  gap: 0.18em;
+  font: 780 var(--small) var(--sans);
+  color: #eaf9ff;
+}
+.pelagic-chart .cost-line strong,
+.pelagic-chart .career-detail-action > strong {
+  font: italic 1000 clamp(21px, 2.1cqw, 32px)/1 var(--num);
+  color: var(--pelagic-gold);
+}
+.pelagic-chart .cost-line strong small,
+.pelagic-chart .career-detail-action > strong small {
+  font: 750 11px var(--sans);
+  letter-spacing: 0;
+  color: inherit;
+}
+.pelagic-chart .detail-actions button,
+.pelagic-chart .career-detail-action button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  max-width: none;
+  min-height: 48px;
+  padding: 0.4em 0.75em;
+  gap: 0.45em;
+  background: #72fdff;
+  color: #061645;
+  border: none;
+  border-radius: 0;
+  clip-path: var(--cut);
+  font: 900 var(--read)/1.2 var(--sans);
+  box-shadow: inset 0 -3px #358aff;
+}
+.pelagic-chart .detail-actions button:not(:disabled):hover,
+.pelagic-chart .career-detail-action button:not(:disabled):hover {
+  background: white;
+}
+.pelagic-chart .detail-actions button.refund-button,
+.pelagic-chart .career-detail-action button.career-refund {
+  background: var(--pelagic-gold);
+  box-shadow: inset 0 -3px #c67555;
+}
+.pelagic-chart .detail-actions button:disabled,
+.pelagic-chart .career-detail-action button:disabled {
+  color: #f2f9ff;
+  background: #394e82;
+  opacity: 1;
+  box-shadow: inset 0 -3px #112459;
+  font-size: var(--small);
+}
+.pelagic-chart .detail-actions button svg {
+  width: 1.28em;
+  height: 1.28em;
+  flex: none;
+}
+.pelagic-chart .preview-settings {
+  z-index: 15;
+  right: 2cqw;
+  top: calc(100% + 5px);
+  width: min(360px, 94cqw);
+  background: #04184cf9;
+  box-shadow: 0 17px 47px #0c1237a4;
+  border: none;
+  border-top: 4px solid var(--pelagic-sea);
+  color: #e2fcff;
+}
+.pelagic-chart .preview-settings h2 {
+  font: 950 italic 23px var(--sans);
+}
+.pelagic-chart .star-toast {
+  border: none;
+  border-bottom: 3px solid var(--pelagic-gold);
+  padding: 0.8em 1.7em;
+  background: #062674;
+  clip-path: var(--cut);
+  font: 900 var(--read) var(--sans);
+  bottom: 12cqh;
+  z-index: 26;
+  pointer-events: none;
+}
+.pelagic-chart .is-interacting .tidal-compass *,
+.amami-talent-view.is-resting * {
+  animation-play-state: paused !important;
+}
+.pelagic-chart .career-screen {
+  background: linear-gradient(102deg, #11084654, transparent 59%);
+}
+.pelagic-chart .career-vignette {
+  background: linear-gradient(105deg, #00134300, #0d123466);
+}
+.pelagic-chart .career-screen .portrait-index,
+.pelagic-chart .career-chart-caption > span,
+.pelagic-chart .career-screen .identity-kicker {
+  display: none;
+}
+.pelagic-chart .career-screen .portrait-bottom-fade {
+  background: linear-gradient(transparent, #030929d9 86%);
+}
+.pelagic-chart .career-identity h2 {
+  font: italic 1000 clamp(27px, 3.6cqw, 65px)/1.12 var(--sans);
+  letter-spacing: 0.016em;
+  text-shadow: 3px 4px #1239ac;
+}
+.pelagic-chart .career-profession strong {
+  font: 900 var(--read) var(--sans);
+  color: var(--pelagic-gold);
+}
+.pelagic-chart .career-profession > span {
+  font: 720 var(--small) var(--sans);
+  color: #e6f8ff;
+}
+.pelagic-chart .career-identity .identity-rule {
+  height: 3px;
+  background: linear-gradient(to right, #50ffff, transparent);
+}
+.pelagic-chart .career-chart-caption strong {
+  font: italic 970 clamp(17px, 2cqw, 30px) var(--sans);
+  color: #c6faff;
+}
+.pelagic-chart .career-chart-caption small {
+  font:
+    900 var(--small) var(--num),
+    var(--sans);
+  color: #ffe093;
+}
+.pelagic-chart .career-node .career-rank {
+  color: white;
+  font-weight: 900;
+  background: #061b58;
+  border-color: #78cdff;
+}
+.pelagic-chart .career-node.is-learned .career-rank {
+  color: var(--pelagic-ink);
+  background: var(--pelagic-gold);
+  border-color: #fffbc8;
+}
+.pelagic-chart .career-node-detail {
+  top: 8%;
+  bottom: auto;
+  transform: none;
+  width: min(33%, 420px);
+  max-height: 84%;
+}
+.pelagic-chart .career-detail-title h3 {
+  margin-bottom: 0;
+  font-size: clamp(19px, 2.1cqw, 30px);
+}
+.pelagic-chart .career-detail-body {
+  padding: 1em 1.31em;
+}
+@container astrolabe (max-height:655px) and (min-width:601px) {
+  .pelagic-chart .detail-emblem {
+    display: none;
+  }
+  .pelagic-chart .detail-content {
+    padding: 0.68em 1.1em;
+  }
+  .pelagic-chart .detail-actions {
+    padding: 0.75em 1.16em;
+  }
+  .pelagic-chart .detail-topline {
+    padding: 0.17em 1.45em 0.17em 0.9em;
+  }
+  .pelagic-chart .detail-actions button {
+    min-height: 42px;
+  }
+  .pelagic-chart .detail-kind {
+    margin-bottom: 0.3em;
+  }
+  .pelagic-chart .effect-description {
+    padding: 0.56em 0;
+  }
+  .pelagic-chart .node-requirements {
+    margin-top: 0.61em;
+  }
+  .pelagic-chart .node-requirements button {
+    padding: 0.54em 0.69em;
+  }
+}
+@container astrolabe (max-width:941px) {
+  .pelagic-chart .astro-header {
+    gap: 7px;
+  }
+  .pelagic-chart .astro-tree-switch {
+    left: 46%;
+    font-size: 13px;
+  }
+  .pelagic-chart .astro-tree-switch button {
+    font-size: 12px;
+    padding: 0 1em;
+  }
+  .pelagic-chart .progression-trigger {
+    font-size: 13px;
+    padding-inline: 0.65em;
+    gap: 0.44em;
+  }
+  .pelagic-chart .bonus-overview-trigger {
+    padding-inline: 1.14em;
+    font-size: 13px;
+  }
+  .pelagic-chart .pelagic-track-picker button {
+    min-width: 0;
+    width: 9.5cqw;
+    padding: 0 4px;
+    gap: 0.26em;
+    font-size: 13px;
+  }
+}
+@container astrolabe (min-width:601px) and (max-width:800px) {
+  .pelagic-chart .astro-header {
+    height: 54px;
+  }
+  .pelagic-chart .astro-tree-switch {
+    left: 45%;
+  }
+  .pelagic-chart .astro-tree-switch svg {
+    display: none;
+  }
+  .pelagic-chart .progression-trigger {
+    min-height: 34px;
+  }
+  .pelagic-chart .point-counter span,
+  .pelagic-chart .bonus-overview-trigger svg:last-child {
+    display: none;
+  }
+  .pelagic-chart .pelagic-track-picker button {
+    font-size: 12px;
+    width: 8.7cqw;
+  }
+  .pelagic-chart .astro-brand h1 {
+    font-size: 17px;
+  }
+  .pelagic-chart .bonus-overview-trigger {
+    font-size: 12px;
+    padding-inline: 1em;
+  }
+}
+@container astrolabe (max-width:600px) {
+  .pelagic-chart .astro-header {
+    height: 54px;
+    padding: 4px 10px;
+    gap: 4px;
+  }
+  .pelagic-chart .astro-header:before {
+    clip-path: polygon(0 0, 31% 0, 19% 88%, 0 100%);
+  }
+  .pelagic-chart .astro-header:after {
+    clip-path: polygon(0 0, 27% 0, 18% 78%, 0 94%);
+  }
+  .pelagic-chart .astro-header .astro-return {
+    min-width: 56px;
+    min-height: 37px;
+    font-size: 13px;
+    gap: 3px;
+    margin-bottom: 5px;
+    padding-inline: 6px;
+  }
+  .pelagic-chart .astro-header .astro-brand {
+    display: none;
+  }
+  .pelagic-chart .astro-tree-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    top: 53px;
+    left: 12px;
+    right: 12px;
+    translate: none;
+  }
+  .pelagic-chart .astro-tree-switch button {
+    min-height: 34px;
+    font-size: 13px;
+  }
+  .pelagic-chart .header-actions {
+    gap: 6px;
+  }
+  .pelagic-chart .settings-trigger {
+    width: 33px;
+    height: 34px;
+  }
+  .pelagic-chart .point-counter span {
+    display: none;
+  }
+  .pelagic-chart .progression-trigger {
+    font-size: 12px;
+    gap: 0.4em;
+    height: 36px;
+  }
+  .pelagic-chart .progression-quota {
+    font-size: 13px;
+  }
+  .pelagic-chart .progression-level b,
+  .pelagic-chart .progression-quota b {
+    font-size: 17px;
+  }
+  .pelagic-chart .preview-settings {
+    top: 48px;
+    right: 3cqw;
+    max-height: calc(100cqh - 54px);
+  }
+  .pelagic-chart .reference-field .star-viewport {
+    inset: 52px 0 106px;
+  }
+  .pelagic-chart:has(.astro-tree-switch button:nth-child(2)) .reference-field .star-viewport {
+    top: 89px;
+  }
+  .pelagic-chart .pelagic-track-picker {
+    width: 96%;
+    bottom: 58px;
+    justify-content: space-between;
+  }
+  .pelagic-chart .pelagic-track-picker button {
+    width: 25%;
+    min-height: 41px;
+    font-size: 13px;
+    gap: 0.32em;
+  }
+  .pelagic-chart .bonus-overview-dock,
+  .pelagic-chart.is-career-view .bonus-overview-dock {
+    bottom: 8px;
+    left: 2.7cqw;
+  }
+  .pelagic-chart .bonus-overview-trigger {
+    height: 44px;
+    padding-inline: 1em;
+    gap: 0.34em;
+    font-size: 13px;
+  }
+  .pelagic-chart .bonus-overview-trigger svg:last-child {
+    display: none;
+  }
+  .pelagic-chart .reference-field .map-controls {
+    bottom: 8px;
+    right: 2.7cqw;
+    height: 44px;
+  }
+  .pelagic-chart .reference-field .map-controls button {
+    width: 39px;
+  }
+  .pelagic-chart .reference-field .map-controls > span {
+    font-size: 13px;
+  }
+  .pelagic-chart .astro-workspace:not(.with-collapsed-detail) .reference-field .star-viewport {
+    bottom: calc(46cqh + 58px);
+    right: 0;
+  }
+  .pelagic-chart .astro-workspace:not(.with-collapsed-detail) .pelagic-track-picker {
+    display: none;
+  }
+  .pelagic-chart .node-detail:not(.detail-collapsed) {
+    width: auto;
+    left: 2.7cqw;
+    right: 2.7cqw;
+    top: auto;
+    bottom: 59px;
+    height: 46cqh;
+    max-height: none;
+  }
+  .pelagic-chart .detail-emblem {
+    display: none;
+  }
+  .pelagic-chart .detail-content {
+    padding: 0.61em 1.08em 1em;
+  }
+  .pelagic-chart .detail-topline {
+    padding: 0.16em 1.4em 0.16em 1em;
+    font-size: 13px;
+  }
+  .pelagic-chart .detail-kind {
+    margin-bottom: 0.31em;
+  }
+  .pelagic-chart .node-detail h2 {
+    font-size: 21px;
+  }
+  .pelagic-chart .detail-actions {
+    padding: 0.59em 1.11em;
+  }
+  .pelagic-chart .detail-actions button {
+    min-height: 43px;
+  }
+  .pelagic-chart .effect-description {
+    padding: 0.57em 0;
+  }
+  .pelagic-chart .node-requirements {
+    margin-top: 0.7em;
+  }
+  .pelagic-chart .node-requirements button {
+    min-height: 38px;
+  }
+  .pelagic-chart .star-toast {
+    bottom: 55cqh;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .pelagic-chart .career-layout {
+    top: 91px;
+  }
+  .pelagic-chart .career-node-detail {
+    left: 2.7cqw;
+    right: 2.7cqw;
+    top: auto;
+    bottom: 57px;
+    width: auto;
+    max-height: 66cqh;
+  }
+}
+@container astrolabe (max-width:359px) {
+  .pelagic-chart .bonus-overview-trigger > svg,
+  .pelagic-chart .pelagic-track-picker button svg {
+    display: none;
+  }
+  .pelagic-chart .reference-field .map-controls button {
+    width: 34px;
+  }
+}
+.pelagic-chart .astro-workspace:has(.node-detail:not(.detail-collapsed)) .reference-field .map-controls {
+  right: max(2cqw, var(--bp-safe-right, 0px));
+}
+.pelagic-chart .astro-workspace .detail-actions {
+  flex-direction: row;
+  align-items: center;
+}
+.pelagic-chart .astro-workspace .detail-actions .cost-line {
+  align-items: flex-start;
+}
+.pelagic-chart .career-screen .career-chart-caption strong {
+  display: none;
+}
+.pelagic-chart .career-screen .career-chart-caption small {
+  padding: 0.34em 1.2em;
+  font:
+    860 var(--small)/1.2 var(--num),
+    var(--sans);
+  color: var(--pelagic-gold);
+  background: #041337e5;
+  clip-path: var(--cut);
+}
+.pelagic-chart .career-screen .career-node-detail {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.pelagic-chart .career-screen .career-detail-heading {
+  margin: 0;
+  padding: 0.28em 1.5em 0.28em 1em;
+}
+.pelagic-chart .career-screen .career-detail-body {
+  display: block;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0.9em 1em;
+  scrollbar-width: thin;
+  scrollbar-color: #498ce2 transparent;
+}
+.pelagic-chart .career-screen .career-detail-action {
+  padding: 0.72em 1.1em;
+  gap: 1.35em;
+  flex: none;
+  margin: 0;
+  border-top: 1px solid #92bbff45;
+  background: #071849;
+}
+.pelagic-chart .career-screen .career-required span {
+  font-size: var(--small);
+  color: #b3d0fb;
+}
+.pelagic-chart .career-screen .career-detail-title h3 {
+  font-size: clamp(18px, 2.34cqw, 25px);
+  line-height: 1.24;
+}
+.pelagic-chart .career-screen .career-detail-title {
+  flex-wrap: wrap;
+  gap: 0.45em;
+}
+.pelagic-chart .career-screen .career-node-detail .career-detail-title > span {
+  margin-left: auto;
+}
+@container astrolabe (min-width:601px) {
+  .pelagic-chart .career-screen .career-identity {
+    bottom: clamp(68px, 13.5cqh, 145px);
+  }
+  .pelagic-chart .career-screen .career-node-detail {
+    left: 2cqw;
+    top: auto;
+    bottom: clamp(68px, 10.5cqh, 110px);
+    right: auto;
+    width: clamp(263px, 35cqw, 458px);
+    max-height: 67%;
+  }
+  .pelagic-chart .career-layout:has(.career-node-detail) .career-identity {
+    visibility: hidden;
+  }
+  .pelagic-chart .career-layout:has(.career-node-detail) .career-canvas {
+    margin: 0;
+  }
+  .pelagic-chart .career-layout:has(.career-node-detail) .career-chart {
+    top: 50%;
+    left: 50%;
+    width: min(97cqw, 98cqh);
+  }
+  .pelagic-chart .career-layout:has(.career-node-detail) {
+    grid-template-columns: max(270px, 39%) 1fr;
+  }
+  .pelagic-chart .career-screen .career-chart {
+    width: min(100cqw, 98cqh);
+  }
+}
+@container astrolabe (max-width:600px) and (min-height:521px) {
+  .pelagic-chart .astro-tree-switch button {
+    min-height: 40px;
+  }
+  .pelagic-chart:has(.astro-tree-switch button:nth-child(2)) .reference-field .star-viewport {
+    top: 98px;
+  }
+  .pelagic-chart .career-screen .career-layout {
+    --band: clamp(90px, 21cqh, 175px);
+    top: 101px;
+    bottom: 60px;
+  }
+  .pelagic-chart .career-screen .career-portrait {
+    inset: 0 0 auto;
+    height: var(--band);
+    opacity: 1;
+    overflow: hidden;
+    background: linear-gradient(116deg, #144baaad 20%, #124bf088 47%, #010c36c9 47.4%);
+    clip-path: polygon(0 0, 100% 0, 100% 81%, 0 100%);
+  }
+  .pelagic-chart .career-screen[data-career] .career-portrait > img.is-loaded {
+    height: 344%;
+    width: auto;
+    top: -41%;
+    left: 24%;
+    bottom: auto;
+    opacity: 1;
+  }
+  .pelagic-chart .career-screen[data-career='torako'] .career-portrait > img.is-loaded {
+    height: 230%;
+    top: -11%;
+    left: 23%;
+  }
+  .pelagic-chart .career-screen .portrait-bottom-fade {
+    display: none;
+  }
+  .pelagic-chart .career-screen .career-identity {
+    bottom: auto;
+    top: 40%;
+    translate: 0 -50%;
+    left: auto;
+    right: 5cqw;
+    display: grid;
+    justify-items: end;
+  }
+  .pelagic-chart .career-screen .career-identity h2 {
+    margin: 0 0 0.23em;
+    font-size: clamp(21px, 7.3cqw, 32px);
+  }
+  .pelagic-chart .career-screen .career-identity .identity-rule {
+    width: 85%;
+    margin: 0 0 0.35em;
+    background: linear-gradient(90deg, transparent, #60ffff);
+  }
+  .pelagic-chart .career-screen .career-canvas {
+    inset: calc(var(--band) - 10px) 0 0;
+  }
+  .pelagic-chart .career-screen .career-chart {
+    top: 53%;
+    left: 50%;
+    width: min(97cqw, 100cqh);
+  }
+  .pelagic-chart .career-screen .career-chart-caption {
+    top: 0;
+    right: 1.5cqw;
+    gap: 0;
+  }
+  .pelagic-chart .career-screen .career-node-detail {
+    bottom: 0;
+    height: auto;
+    max-height: 80%;
+    width: auto;
+    left: 2.5cqw;
+    right: 2.5cqw;
+  }
+  .pelagic-chart .career-screen .career-detail-action button {
+    min-height: 43px;
+  }
+}
+@container astrolabe (min-width:480px) and (max-height:520px) {
+  .pelagic-chart .astro-header {
+    height: 42px;
+    min-height: 0;
+    padding: 0 1.2cqw;
+    gap: 5px;
+  }
+  .pelagic-chart .astro-header .astro-return,
+  .pelagic-chart .astro-header .astro-tree-switch button,
+  .pelagic-chart .astro-header .progression-trigger,
+  .pelagic-chart .astro-header .settings-trigger {
+    margin: 0;
+    min-height: 32px;
+    height: 32px;
+  }
+  .pelagic-chart .astro-header .astro-tree-switch {
+    top: 5px;
+    left: 45%;
+    right: auto;
+    translate: -50% 0;
+  }
+  .pelagic-chart .astro-header .astro-tree-switch:has(> button:only-child) {
+    display: none;
+  }
+  .pelagic-chart .astro-header .astro-tree-switch button {
+    font-size: 12px;
+  }
+  .pelagic-chart .astro-workspace .reference-field .star-viewport,
+  .pelagic-chart:has(.astro-tree-switch button:nth-child(2)) .astro-workspace .reference-field .star-viewport {
+    inset: 43px 0 45px;
+  }
+  .pelagic-chart .astro-workspace:not(.with-collapsed-detail) .reference-field .star-viewport,
+  .pelagic-chart:has(.astro-tree-switch button:nth-child(2))
+    .astro-workspace:not(.with-collapsed-detail)
+    .reference-field
+    .star-viewport {
+    right: calc(min(282px, 45cqw) + 1.8cqw);
+    bottom: 45px;
+  }
+  .pelagic-chart .pelagic-track-picker,
+  .pelagic-chart .astro-workspace:not(.with-collapsed-detail) .pelagic-track-picker {
+    display: flex;
+    width: auto;
+    bottom: 7px;
+  }
+  .pelagic-chart .pelagic-track-picker button {
+    min-height: 33px;
+    width: 9cqw;
+    gap: 0.16em;
+  }
+  .pelagic-chart .reference-field .map-controls,
+  .pelagic-chart .bonus-overview-trigger {
+    height: 33px;
+    min-height: 33px;
+  }
+  .pelagic-chart .bonus-overview-dock,
+  .pelagic-chart.is-career-view .bonus-overview-dock,
+  .pelagic-chart .reference-field .map-controls {
+    bottom: 7px;
+  }
+  .pelagic-chart .astro-workspace .node-detail:not(.detail-collapsed) {
+    left: auto;
+    right: 1.5cqw;
+    top: 45px;
+    bottom: 45px;
+    width: min(282px, 45cqw);
+    height: auto;
+    max-height: none;
+  }
+  .pelagic-chart .astro-workspace .detail-topline {
+    padding: 0.1em 1.38em 0.1em 0.78em;
+  }
+  .pelagic-chart .astro-workspace .detail-topline button {
+    width: 36px;
+    height: 30px;
+    min-height: 30px;
+  }
+  .pelagic-chart .astro-workspace .detail-actions {
+    padding: 0.45em 0.72em;
+    gap: 0.55em;
+  }
+  .pelagic-chart .astro-workspace .detail-actions button {
+    min-height: 37px;
+  }
+  .pelagic-chart .astro-workspace .detail-actions .cost-line span {
+    font-size: 11px;
+  }
+  .pelagic-chart .astro-workspace .detail-content {
+    padding: 0.72em;
+  }
+  .pelagic-chart .astro-workspace .detail-content h2 {
+    font-size: 20px;
+  }
+  .pelagic-chart .career-screen .career-layout {
+    display: grid;
+    inset: 43px 0 0;
+    grid-template-columns: 36% 1fr;
+  }
+  .pelagic-chart .career-screen .career-portrait,
+  .pelagic-chart .career-screen .career-canvas {
+    position: relative;
+    inset: auto;
+    opacity: 1;
+  }
+  .pelagic-chart .career-screen .career-identity {
+    left: 6%;
+    bottom: 51px;
+    right: auto;
+  }
+  .pelagic-chart .career-screen .career-identity h2 {
+    margin-bottom: 0.15em;
+    font-size: clamp(20px, 3.2cqw, 28px);
+  }
+  .pelagic-chart .career-screen .career-identity .identity-rule {
+    margin-bottom: 0.24em;
+  }
+  .pelagic-chart .career-screen .career-identity .career-profession > span {
+    display: none;
+  }
+  .pelagic-chart .career-screen[data-career] .career-portrait > img.is-loaded {
+    top: 0;
+    left: 50%;
+    width: auto;
+    height: 100%;
+    max-width: none;
+    bottom: auto;
+  }
+  .pelagic-chart .career-screen[data-career='torako'] .career-portrait > img.is-loaded {
+    width: 148%;
+    height: auto;
+  }
+  .pelagic-chart .career-screen .career-layout:has(.career-node-detail) .career-identity {
+    visibility: hidden;
+  }
+  .pelagic-chart .career-screen .career-layout:has(.career-node-detail) {
+    grid-template-columns: max(42%, 236px) 1fr;
+  }
+  .pelagic-chart .career-screen .career-layout:has(.career-node-detail) .career-canvas {
+    margin: 0;
+  }
+  .pelagic-chart .career-screen .career-layout .career-chart {
+    width: min(97cqw, 97cqh);
+    left: 50%;
+    top: 50%;
+  }
+  .pelagic-chart .career-screen .career-node-detail {
+    inset: auto auto 44px 1.6cqw;
+    width: max(39%, 221px);
+    height: auto;
+    max-height: calc(100% - 112px);
+  }
+  .pelagic-chart .career-screen .career-layout:has(.career-node-detail) .career-portrait > img.is-loaded {
+    top: -16%;
+  }
+  .pelagic-chart .career-screen .career-layout:has(.career-node-detail) .career-portrait {
+    overflow: hidden;
+  }
+  .pelagic-chart .career-screen .career-detail-body {
+    padding: 0.65em 1em;
+  }
+  .pelagic-chart .career-screen .career-detail-body p {
+    margin: 0.4em 0;
+  }
+  .pelagic-chart .career-screen .career-detail-heading {
+    padding-block: 0.13em;
+  }
+  .pelagic-chart .career-screen .career-detail-heading button {
+    height: 30px;
+  }
+  .pelagic-chart .career-screen .career-detail-action {
+    padding: 0.35em 0.8em;
+    gap: 0.7em;
+  }
+  .pelagic-chart .career-screen .career-detail-action button {
+    min-height: 36px;
+  }
+}
+@container astrolabe (min-width:480px) and (max-width:690px) and (max-height:520px) {
+  .pelagic-chart .astro-header .astro-brand,
+  .pelagic-chart .astro-header .astro-tree-switch svg,
+  .pelagic-chart .bonus-overview-trigger > svg,
+  .pelagic-chart .pelagic-track-picker button svg,
+  .pelagic-chart .point-counter > svg {
+    display: none;
+  }
+  .pelagic-chart .astro-header .astro-tree-switch {
+    left: 37%;
+  }
+  .pelagic-chart .astro-header .astro-tree-switch button {
+    padding-inline: 10px;
+  }
+  .pelagic-chart .astro-header .header-actions {
+    gap: 4px;
+  }
+  .pelagic-chart .astro-header .progression-trigger {
+    padding-inline: 0.5em;
+    gap: 0.32em;
+  }
+  .pelagic-chart .reference-field .map-controls {
+    padding-inline: 3px;
+  }
+  .pelagic-chart .reference-field .map-controls button {
+    width: 29px;
+  }
+  .pelagic-chart .reference-field .map-controls > span {
+    width: 33px;
+    font-size: 12px;
+  }
+  .pelagic-chart .pelagic-track-picker button {
+    font-size: 12px;
+  }
+  .pelagic-chart .bonus-overview-trigger {
+    font-size: 12px;
+    padding-inline: 0.93em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pelagic-chart * {
+    animation-duration: 0.001ms !important;
+    transition: none !important;
+  }
+}

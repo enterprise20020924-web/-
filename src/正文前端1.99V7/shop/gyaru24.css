@@ -1,0 +1,1223 @@
+.gyaru24-store {
+  --ink: #1a124a;
+  --secondary: #60527d;
+  --panel: #fff4e1;
+  --paper: #fffef3;
+  --print: #edcbbf;
+  --rim: #c196ad;
+  --tile: #fff;
+  --splash: #fff0cc;
+  --raspberry: #c90b52;
+  --pink: #f21562;
+  --navy: #170f43;
+  --cut: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+  --figures: 'Bahnschrift', 'Segoe UI', sans-serif;
+  position: absolute;
+  inset: 0;
+  container: gyaru24 / size;
+  overflow: hidden;
+  background: var(--panel);
+  color: var(--ink);
+  color-scheme: light;
+  font:
+    600 15px/1.45 'MiSans',
+    'Noto Sans SC',
+    'Microsoft YaHei',
+    sans-serif;
+  isolation: isolate;
+}
+.gyaru24-store *,
+.gyaru24-store *::before,
+.gyaru24-store *::after {
+  box-sizing: border-box;
+}
+.gyaru24-store :is(button, input, select) {
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.gyaru24-store :is(button, select) {
+  cursor: pointer;
+}
+.gyaru24-store button {
+  transition:
+    transform 0.16s,
+    background 0.16s,
+    box-shadow 0.16s;
+}
+.gyaru24-store button:disabled {
+  cursor: default;
+}
+.gyaru24-store button:enabled:active {
+  transform: scale(0.96);
+}
+.gyaru24-store :focus-visible {
+  outline: 3px solid #08b4ef;
+  outline-offset: -4px;
+}
+.gyaru24-store .amami-map-icon {
+  width: 1.25em;
+  height: 1.25em;
+  flex: none;
+}
+.gyaru24-background {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 68% 28%;
+  user-select: none;
+}
+.gyaru24-header {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(clamp(54px, 8.6cqh, 99px) + var(--bp-safe-top, 0px));
+  padding: var(--bp-safe-top, 0px) max(1.9cqw, var(--bp-safe-right, 0px)) 1.35cqh max(1.25cqw, var(--bp-safe-left, 0px));
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 1.1cqw;
+}
+.gyaru24-canopy,
+.gyaru24-board,
+.gyaru24-ticket {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+.gyaru24-back {
+  display: grid;
+  place-items: center;
+  width: clamp(50px, 5cqw, 94px);
+  height: 76%;
+  flex: none;
+  clip-path: var(--cut);
+  color: white !important;
+  background: var(--navy) !important;
+}
+.gyaru24-back:hover {
+  color: #ffe841 !important;
+}
+.gyaru24-back .amami-map-icon {
+  width: 57%;
+  height: 65%;
+  stroke-width: 2.5;
+}
+.gyaru24-sign {
+  width: min(23cqw, 30cqh);
+  height: 115%;
+  position: relative;
+  top: 8%;
+  overflow: visible;
+  flex: none;
+  animation: gyaru-sign 0.49s cubic-bezier(0.21, 0.94, 0.21, 1.42) both;
+}
+.gyaru24-allpass {
+  padding: 4px 13px;
+  white-space: nowrap;
+  font-size: clamp(12px, 1.1cqw, 17px);
+  font-weight: 950;
+  color: var(--navy);
+  background: #ffe94a;
+  clip-path: var(--cut);
+}
+.gyaru24-wallet {
+  margin-left: auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.48em;
+  padding: 4px 1.3em;
+  background: var(--navy);
+  color: white;
+  box-shadow: inset 0 -3px #ffe651;
+  clip-path: var(--cut);
+  font: italic 850 clamp(15px, 1.4cqw, 22px)/1.2 var(--figures);
+}
+.gyaru24-wallet .kisaragi-moon {
+  width: 1.8em;
+  height: 1.8em;
+  flex: none;
+}
+.gyaru24-wallet strong {
+  font-size: 1.44em;
+  color: #ffec71;
+  animation: gyaru-price 0.33s both;
+}
+.gyaru24-layout {
+  position: absolute;
+  inset: 0;
+  padding-right: max(2.35cqw, var(--bp-safe-right, 0px));
+  display: grid;
+  grid-template: minmax(0, 1fr) / 56% minmax(0, 1fr);
+  gap: 1.2cqw;
+  align-items: end;
+}
+.gyaru24-catalog {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+  padding: calc(clamp(61px, 9.6cqh, 110px) + var(--bp-safe-top, 0px)) 5.2cqw max(2.3cqh, var(--bp-safe-bottom, 0px))
+    max(1.4cqw, var(--bp-safe-left, 0px));
+}
+.gyaru24-catalog-tools {
+  padding: 0 0.45cqw 0.95cqh;
+  flex: none;
+}
+.gyaru24-categories,
+.gyaru24-filters,
+.gyaru24-search,
+.gyaru24-equipment,
+.gyaru24-sort {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 0.55cqw, 14px);
+}
+.gyaru24-categories {
+  gap: 0;
+}
+.gyaru24-categories button {
+  flex: 1 1 0;
+  padding: clamp(6px, 1cqh, 14px) 2px;
+  font-size: clamp(13px, 1.27cqw, 22px);
+  font-weight: 1000;
+  clip-path: var(--cut);
+  color: #fff;
+  background: var(--navy);
+  box-shadow: inset 0 -3px #6d5082;
+}
+.gyaru24-categories button.active {
+  color: #fff;
+  background: var(--raspberry);
+  box-shadow: inset 0 -4px #ffca30;
+  transform: rotate(-3deg) scale(1.08);
+  z-index: 1;
+}
+.gyaru24-categories button:hover:not(.active) {
+  color: #ffdf3d;
+}
+.gyaru24-filters {
+  margin-top: clamp(8px, 1.4cqh, 18px);
+  height: clamp(35px, 4.4cqh, 56px);
+  font-size: clamp(12px, 1cqw, 18px);
+}
+.gyaru24-search {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 1em;
+  color: var(--secondary);
+  background: var(--tile);
+  border: 1px solid var(--rim);
+  border-bottom-width: 2px;
+}
+.gyaru24-search:focus-within {
+  border-color: var(--raspberry);
+}
+.gyaru24-search input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--ink);
+  outline: none !important;
+}
+.gyaru24-search input::placeholder {
+  color: var(--secondary);
+}
+.gyaru24-search span {
+  flex: none;
+  font-size: 0.92em;
+  font-variant-numeric: tabular-nums;
+}
+.gyaru24-equipment {
+  height: 100%;
+}
+.gyaru24-equipment select,
+.gyaru24-filters .gyaru24-sort {
+  background: var(--paper);
+  padding: 0 0.65em;
+  height: 100%;
+  font-weight: 800;
+  border-bottom: 2px solid var(--rim);
+  font-size: inherit;
+}
+.gyaru24-filters .gyaru24-sort {
+  gap: 0.25em;
+  flex: none;
+}
+.gyaru24-sort svg {
+  width: 1.2em;
+  height: 1.2em;
+  fill: var(--raspberry);
+}
+.gyaru24-product-scroll {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--raspberry) transparent;
+  padding: 0.8cqh 0.54cqw 1.6cqh;
+}
+.gyaru24-product-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(10px, 1.8cqh, 22px) clamp(9px, 1.05cqw, 27px);
+}
+.gyaru24-store .gyaru24-product {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  align-items: stretch;
+  background: var(--tile);
+  border: 1.5px solid var(--rim);
+  box-shadow: 2px 3px 0 var(--rim);
+  text-align: left;
+  font-size: clamp(13px, 1.19cqw, 22px);
+  line-height: 1.28;
+  cursor: pointer;
+  isolation: isolate;
+}
+.gyaru24-product:nth-child(-n + 12) {
+  animation: gyaru-stock 0.29s calc(var(--order) * 28ms) cubic-bezier(0.23, 0.74, 0.19, 1.11) backwards;
+}
+.gyaru24-product:enabled:hover,
+.gyaru24-product.selected {
+  border-color: var(--pink);
+  box-shadow:
+    2px 3px var(--navy),
+    inset 0 0 0 2px var(--pink);
+}
+.gyaru24-product-picture {
+  position: relative;
+  height: clamp(86px, min(12.1cqh, 9.5cqw), 184px);
+  overflow: hidden;
+  margin: 4px 4px 0;
+  background: var(--splash);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+}
+.gyaru24-product-picture::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(0 0, 58% 0, 19% 100%, 0 100%, 0 0, 64% 0, 81% 0, 43% 100%, 25% 100%, 64% 0);
+  background: var(--tile);
+  opacity: 0.47;
+}
+.gyaru24-product:nth-child(3n + 2) .gyaru24-product-picture {
+  --splash: var(--splash2, #ffe2ea);
+}
+.gyaru24-product:nth-child(3n + 3) .gyaru24-product-picture {
+  --splash: var(--splash3, #d6f7f9);
+}
+.gyaru24-product-glyph {
+  display: block;
+  pointer-events: none;
+  user-select: none;
+}
+.gyaru24-product-picture > .gyaru24-product-glyph {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.31s cubic-bezier(0.3, 0.78, 0.27, 1.46);
+  filter: drop-shadow(1px 3px 0 #3b116425);
+}
+.gyaru24-product:is(:hover, :focus-visible, .selected) .gyaru24-product-glyph {
+  transform: rotate(-7deg) scale(1.08);
+}
+.gyaru24-grade,
+.gyaru24-owned,
+.gyaru24-selected-mark {
+  position: absolute;
+  z-index: 1;
+  background: var(--navy);
+  color: white;
+  line-height: 1.3;
+}
+.gyaru24-grade {
+  left: 0.16em;
+  top: 0.16em;
+  min-width: 1.6em;
+  padding: 2px 0.45em;
+  font: italic 950 1.1em var(--figures);
+  text-align: center;
+  clip-path: polygon(10% 0, 100% 0, 90% 100%, 0 100%);
+}
+.gyaru24-grade[data-grade='B'] {
+  background: #176ed2;
+}
+.gyaru24-grade[data-grade='A'] {
+  background: #7437ba;
+}
+.gyaru24-grade[data-grade='S'] {
+  background: #c20b4f;
+}
+.gyaru24-grade[data-grade='SS'] {
+  background: #ffcf2f;
+  color: #5c1e05;
+}
+.gyaru24-owned {
+  right: 0;
+  bottom: 0;
+  padding: 3px 0.5em;
+  font-size: 0.72em;
+}
+.gyaru24-selected-mark {
+  display: grid;
+  place-items: center;
+  top: 0;
+  right: 0;
+  width: 1.6em;
+  height: 1.6em;
+  background: var(--raspberry);
+}
+.gyaru24-selected-mark svg {
+  stroke-width: 3;
+}
+.gyaru24-product-name,
+.gyaru24-product-effect {
+  display: block;
+  padding: 0 5.5%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  max-width: 100%;
+}
+.gyaru24-product-name {
+  font-weight: 950;
+  margin-top: 0.38em;
+}
+.gyaru24-product-effect {
+  color: var(--secondary);
+  font-size: max(11px, 0.78em);
+  margin: 0.14em 0 0.55em;
+}
+.gyaru24-product-price {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  background: var(--navy);
+  color: white;
+  gap: 0.33em;
+  padding-left: 5.5%;
+  min-height: 1.7em;
+  font: italic 920 1.14em/1 var(--figures);
+}
+.gyaru24-product:hover .gyaru24-product-price,
+.gyaru24-product.selected .gyaru24-product-price {
+  background: var(--raspberry);
+}
+.gyaru24-product-price small {
+  font-size: 0.65em;
+  color: #ffe866;
+}
+.gyaru24-product-price del {
+  font: 600 0.65em/1 var(--figures);
+  opacity: 0.8;
+  white-space: nowrap;
+}
+.gyaru24-product-price:has(del) .amami-map-icon {
+  display: none;
+}
+.gyaru24-product-price .amami-map-icon {
+  margin-left: auto;
+  height: 1.7em;
+  width: 2em;
+  padding: 0.29em 0.25em 0.28em 0.5em;
+  stroke-width: 3;
+  background: #ffdf40;
+  color: var(--navy);
+  clip-path: polygon(22% 0, 100% 0, 100% 100%, 0 100%);
+}
+.gyaru24-no-products {
+  display: grid;
+  justify-items: center;
+  gap: 13px;
+  padding-top: 8cqh;
+}
+.gyaru24-no-products > .amami-map-icon {
+  width: 40px;
+  height: 40px;
+  color: var(--secondary);
+}
+.gyaru24-no-products button {
+  background: var(--navy);
+  color: white;
+  padding: 9px 20px;
+  clip-path: var(--cut);
+}
+.gyaru24-checkout {
+  position: relative;
+  z-index: 1;
+  align-self: end;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(18px, 2.4cqh, 30px) 2.95cqw clamp(23px, 3.5cqh, 45px);
+  margin-bottom: max(3cqh, var(--bp-safe-bottom, 0px));
+  max-height: 49cqh;
+  font-size: clamp(13px, 1.12cqw, 20px);
+  animation: gyaru-print 0.33s cubic-bezier(0.25, 0.82, 0.27, 1.25) backwards;
+}
+.gyaru24-checkout.is-idle {
+  padding: 0;
+  justify-self: center;
+  width: min(100%, 640px);
+  margin-bottom: max(5cqh, var(--bp-safe-bottom, 0px));
+}
+.gyaru24-empty-selection {
+  position: relative;
+  isolation: isolate;
+  min-height: clamp(115px, 11cqw, 184px);
+  display: flex;
+  align-items: center;
+  transform: rotate(-2deg);
+  text-align: left;
+  padding: 1% 5% 1% 34%;
+}
+.gyaru24-empty-selection > svg:first-child {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+.gyaru24-basket {
+  position: absolute;
+  width: 40%;
+  left: -6%;
+  top: -7%;
+  height: 100%;
+  animation: gyaru-sign 0.46s 0.17s cubic-bezier(0.31, 1.1, 0.29, 1.44) backwards;
+}
+.gyaru24-empty-selection > div {
+  transform: rotate(-1.5deg);
+  padding-bottom: 0.65em;
+}
+.gyaru24-empty-selection strong,
+.gyaru24-empty-selection span {
+  display: block;
+}
+.gyaru24-empty-selection strong {
+  font-size: clamp(20px, 2.27cqw, 36px);
+  font-weight: 1000;
+  transform: skew(-8deg);
+}
+.gyaru24-empty-selection span {
+  color: var(--secondary);
+  font-size: clamp(12px, 1.11cqw, 20px);
+  margin-top: 0.18em;
+}
+.gyaru24-checkout-heading,
+.gyaru24-units,
+.gyaru24-checkout-footer,
+.gyaru24-quantity,
+.gyaru24-purchased,
+.gyaru24-selection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65em;
+}
+.gyaru24-checkout-heading {
+  flex: none;
+  padding-bottom: 0.4em;
+  border-bottom: 1.5px dashed var(--rim);
+}
+.gyaru24-checkout-heading h2 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.43em;
+  color: var(--raspberry);
+  font-size: 1.34em;
+  line-height: 1.25;
+  font-weight: 1000;
+  transform: skewX(-7deg);
+}
+.gyaru24-checkout-heading .amami-map-icon {
+  stroke-width: 2.3;
+}
+.gyaru24-barcode {
+  color: var(--ink);
+  width: 6.5em;
+  height: auto;
+}
+.gyaru24-scan {
+  animation: gyaru-scan 0.64s ease both;
+}
+.gyaru24-browse {
+  display: none;
+}
+.gyaru24-selection {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 0.45em 0.25em 0.45em 0;
+  gap: 1em;
+}
+.gyaru24-selection-art {
+  flex: none;
+  width: min(24%, 13cqh);
+  align-self: center;
+  background: var(--splash);
+  clip-path: polygon(7% 3%, 100% 0, 96% 96%, 0 100%);
+}
+.gyaru24-selection-art svg {
+  width: 100%;
+  animation: gyaru-stock 0.32s cubic-bezier(0.2, 0.96, 0.3, 1.36) both;
+}
+.gyaru24-selection-copy {
+  flex: 1;
+  align-self: flex-start;
+  margin-block: auto;
+  min-width: 0;
+}
+.gyaru24-selection-copy > strong,
+.gyaru24-purchased strong {
+  font-size: 1.32em;
+  line-height: 1.3;
+  font-weight: 1000;
+  display: block;
+}
+.gyaru24-selection-copy p {
+  color: var(--secondary);
+  font-size: 0.88em;
+  margin: 0.2em 0;
+}
+.gyaru24-selection-copy b,
+.gyaru24-purchased b {
+  color: var(--raspberry);
+  font-weight: 850;
+}
+.gyaru24-selection-copy > b {
+  font-size: 0.92em;
+}
+.gyaru24-bonuses {
+  display: flex;
+  gap: 0.18em 0.78em;
+  flex-wrap: wrap;
+  font-size: max(0.8em, 11px);
+}
+.gyaru24-bonuses span {
+  white-space: nowrap;
+}
+.gyaru24-units {
+  min-height: 2.5em;
+  padding-bottom: 0.44em;
+  border-bottom: 1.5px dashed var(--rim);
+  font-size: 0.96em;
+  color: var(--secondary);
+}
+.gyaru24-quantity {
+  gap: 0;
+  flex: none;
+  font: 850 1.18em var(--figures);
+  color: var(--ink);
+  background: var(--panel);
+}
+.gyaru24-quantity button {
+  display: grid;
+  place-items: center;
+  width: clamp(34px, 4.1cqh, 52px);
+  aspect-ratio: 1;
+  color: white;
+  background: var(--navy);
+}
+.gyaru24-quantity button:enabled:hover {
+  background: #c91457;
+}
+.gyaru24-quantity button:disabled {
+  opacity: 0.42;
+}
+.gyaru24-quantity span {
+  min-width: 2.8em;
+  text-align: center;
+}
+.gyaru24-checkout-footer {
+  flex: none;
+  padding-top: 0.65em;
+}
+.gyaru24-checkout-footer > div {
+  display: flex;
+  align-items: center;
+  gap: 0.54em;
+  flex-wrap: wrap;
+}
+.gyaru24-checkout-footer > div > span {
+  font-size: 0.83em;
+  color: var(--secondary);
+}
+.gyaru24-checkout-footer strong {
+  color: var(--ink);
+  white-space: nowrap;
+  font: italic 950 1.95em/1 var(--figures);
+  animation: gyaru-price 0.22s both;
+}
+.gyaru24-checkout-footer strong small {
+  font-size: 0.57em;
+}
+.gyaru24-checkout-footer .gyaru24-buy {
+  flex: none;
+  min-width: 46%;
+  padding: 0.6em 0.78em 0.68em 1em;
+  color: white;
+  background: #cf0a53;
+  box-shadow: inset 0 -4px #ffce3f;
+  clip-path: var(--cut);
+  font-size: 1.18em;
+  font-weight: 950;
+  display: flex;
+  align-items: center;
+  gap: 0.72em;
+  justify-content: center;
+  line-height: 1.2;
+}
+.gyaru24-buy:disabled {
+  background: #564769;
+  color: #f9eaf8;
+  box-shadow: none;
+}
+.gyaru24-buy:enabled:hover {
+  background: #ed165b;
+}
+.gyaru24-buy .amami-map-icon {
+  color: #ffeb6f;
+  stroke-width: 3;
+}
+.gyaru24-purchased {
+  justify-content: flex-start;
+  gap: 1em;
+  padding: 0.85em 0;
+  min-height: 0;
+}
+.gyaru24-purchased .gyaru24-product-glyph {
+  width: 23%;
+  max-height: 16cqh;
+  flex: none;
+}
+.gyaru24-purchased span,
+.gyaru24-purchased b {
+  display: block;
+  margin-top: 0.21em;
+}
+.gyaru24-purchased span {
+  color: var(--secondary);
+}
+.gyaru24-stamp {
+  width: 24%;
+  max-height: 14cqh;
+  margin-left: auto;
+  flex: none;
+  color: var(--raspberry);
+  transform: rotate(-16deg);
+  animation: gyaru-stamp 0.44s cubic-bezier(0.32, 0.79, 0.63, 1.42) backwards;
+}
+@keyframes gyaru-price {
+  from {
+    transform: scale(1.2) rotate(-4deg);
+  }
+}
+@keyframes gyaru-sign {
+  from {
+    opacity: 0;
+    transform: translateY(-35%) rotate(-9deg) scale(0.68);
+  }
+}
+@keyframes gyaru-stock {
+  from {
+    opacity: 0;
+    transform: translateY(14px) rotate(4deg) scale(0.94);
+  }
+}
+@keyframes gyaru-print {
+  from {
+    opacity: 0;
+    transform: translateY(30px) rotate(3deg);
+  }
+}
+@keyframes gyaru-scan {
+  0% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+  16%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(122px);
+    opacity: 0;
+  }
+}
+@keyframes gyaru-stamp {
+  0%,
+  16% {
+    opacity: 0;
+    transform: rotate(-8deg) scale(1.7);
+  }
+  61% {
+    opacity: 0.98;
+    transform: rotate(-17deg) scale(0.8);
+  }
+}
+@container gyaru24 (width < 1050px) {
+  .gyaru24-catalog {
+    padding-left: max(10px, var(--bp-safe-left, 0px));
+    padding-right: 4.7cqw;
+  }
+  .gyaru24-product-grid {
+    gap: 10px 8px;
+  }
+  .gyaru24-filters {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .gyaru24-search {
+    padding: 0 0.5em;
+  }
+  .gyaru24-equipment select,
+  .gyaru24-filters .gyaru24-sort {
+    padding: 0 0.35em;
+  }
+  .gyaru24-selection {
+    gap: 0.6em;
+  }
+  .gyaru24-quantity button {
+    width: 32px;
+  }
+  .gyaru24-checkout-footer > div > span {
+    display: none;
+  }
+  .gyaru24-checkout-footer strong {
+    font-size: 1.78em;
+  }
+  .gyaru24-checkout-footer .gyaru24-buy {
+    gap: 0.35em;
+    font-size: 1.06em;
+  }
+}
+@container gyaru24 (width < 760px) and ((width < 560px) or (height > 500px)) {
+  .gyaru24-header {
+    height: calc(54px + var(--bp-safe-top, 0px));
+    gap: 5px;
+    padding-inline: 8px;
+    padding-bottom: 7px;
+  }
+  .gyaru24-header .gyaru24-back {
+    width: 44px;
+    height: 40px;
+  }
+  .gyaru24-sign {
+    width: min(38cqw, 157px);
+  }
+  .gyaru24-wallet {
+    padding: 4px 9px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .gyaru24-wallet strong {
+    font-size: clamp(13px, 4.55cqw, 20px);
+  }
+  .gyaru24-allpass {
+    position: absolute;
+    right: 9px;
+    top: calc(49px + var(--bp-safe-top, 0px));
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+  .gyaru24-background {
+    top: calc(var(--bp-safe-top, 0px) + 31px);
+    height: clamp(152px, 30cqh, 320px);
+    object-position: 72% 30%;
+  }
+  .gyaru24-layout {
+    padding: calc(var(--bp-safe-top, 0px) + clamp(137px, 27cqh, 280px)) 0 0;
+    display: flex;
+    align-items: stretch;
+  }
+  .gyaru24-catalog {
+    width: 100%;
+    padding: 14px 9px max(8px, var(--bp-safe-bottom, 0px));
+    background: var(--panel);
+    border-top: 4px solid var(--navy);
+    box-shadow: 0 -5px var(--pink);
+  }
+  .gyaru24-board {
+    display: none;
+  }
+  .gyaru24-catalog-tools {
+    padding: 0 1px 6px;
+  }
+  .gyaru24-categories button {
+    font-size: clamp(12px, 3.5cqw, 16px);
+    padding: 0;
+    min-height: 39px;
+    --cut: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+  }
+  .gyaru24-filters {
+    height: auto;
+    flex-wrap: wrap;
+    margin-top: 8px;
+    gap: 5px;
+  }
+  .gyaru24-filters > .gyaru24-search,
+  .gyaru24-filters > .gyaru24-sort {
+    height: 38px;
+    padding: 0 10px;
+  }
+  .gyaru24-search input {
+    font-size: 15px;
+  }
+  .gyaru24-equipment {
+    order: 3;
+    width: 100%;
+    height: 34px;
+  }
+  .gyaru24-equipment select {
+    flex: 1;
+  }
+  .gyaru24-product-scroll {
+    padding: 5px 4px 9px 2px;
+  }
+  .gyaru24-product-grid {
+    gap: 11px 9px;
+  }
+  .gyaru24-store .gyaru24-product {
+    font-size: clamp(13px, 3.8cqw, 17px);
+  }
+  .gyaru24-product-picture {
+    height: clamp(76px, 11cqh, 120px);
+  }
+  .gyaru24-checkout {
+    display: none;
+  }
+  .is-reviewing .gyaru24-catalog {
+    display: none;
+  }
+  .is-reviewing .gyaru24-checkout {
+    display: flex;
+    width: 100%;
+    margin: 0;
+    max-height: 100%;
+    padding: 22px 7cqw max(27px, var(--bp-safe-bottom, 0px));
+    align-self: center;
+    font-size: clamp(14px, 3.7cqw, 18px);
+  }
+  .gyaru24-checkout-heading h2 {
+    font-size: 1.23em;
+  }
+  .gyaru24-barcode {
+    display: none;
+  }
+  .gyaru24-checkout-heading .gyaru24-browse {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 42px;
+    padding: 0 13px;
+    background: var(--navy);
+    color: white;
+    font-size: 13px;
+    font-weight: 850;
+    clip-path: var(--cut);
+  }
+  .gyaru24-quantity button {
+    width: 42px;
+  }
+  .gyaru24-selection {
+    padding-block: 1em;
+  }
+  .gyaru24-selection-art {
+    width: 33%;
+  }
+  .gyaru24-layout:has(.gyaru24-checkout:not(.is-idle)) {
+    background: linear-gradient(
+      168deg,
+      transparent 0 48%,
+      var(--panel) 48% 86%,
+      #ef1763 86% 88%,
+      var(--navy) 88% 94%,
+      #ffe052 94% 96%,
+      var(--navy) 96%
+    );
+  }
+  .gyaru24-checkout-footer .gyaru24-buy {
+    min-height: 46px;
+  }
+  .gyaru24-purchased {
+    gap: 6px;
+  }
+  .gyaru24-purchased strong {
+    font-size: 1.13em;
+  }
+  .gyaru24-purchased span {
+    font-size: 12px;
+  }
+}
+@container gyaru24 (width < 480px) {
+  .gyaru24-product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container gyaru24 (width <= 360px) {
+  .gyaru24-sign {
+    width: 33cqw;
+  }
+  .gyaru24-categories button {
+    font-size: 11px;
+  }
+  .gyaru24-quantity button {
+    width: 38px;
+  }
+}
+@container gyaru24 (width >= 760px) and (height < 740px) {
+  .gyaru24-checkout {
+    max-height: 54cqh;
+  }
+  .gyaru24-catalog-tools {
+    padding-bottom: 5px;
+  }
+  .gyaru24-catalog {
+    padding-top: calc(59px + var(--bp-safe-top, 0px));
+  }
+  .gyaru24-product-picture {
+    height: clamp(72px, 11.8cqh, 92px);
+  }
+  .gyaru24-store .gyaru24-product {
+    font-size: clamp(13px, 1.12cqw, 15px);
+  }
+  .gyaru24-checkout {
+    padding-block: 16px 23px;
+  }
+  .gyaru24-checkout:not(.is-idle) {
+    margin-bottom: max(12px, var(--bp-safe-bottom, 0px));
+  }
+  .gyaru24-checkout-heading {
+    padding-bottom: 0.25em;
+  }
+  .gyaru24-selection-copy > strong {
+    font-size: 1.21em;
+  }
+}
+@container gyaru24 (height <= 500px) and (width >= 560px) {
+  .gyaru24-header {
+    height: calc(43px + var(--bp-safe-top, 0px));
+    padding-bottom: 6px;
+  }
+  .gyaru24-sign {
+    width: 125px;
+  }
+  .gyaru24-back {
+    width: 40px;
+    height: 32px;
+  }
+  .gyaru24-wallet {
+    padding: 0 13px;
+    font-size: 14px;
+  }
+  .gyaru24-background {
+    object-position: 72% 19%;
+  }
+  .is-reviewing:not(:has(.gyaru24-purchased)) .gyaru24-background {
+    inset: var(--bp-safe-top, 0px) 0 0 auto;
+    width: 74%;
+    height: 80%;
+    object-position: 66% 72%;
+  }
+  .gyaru24-layout {
+    padding-right: max(7px, var(--bp-safe-right, 0px));
+    gap: 0;
+  }
+  .gyaru24-catalog {
+    padding: calc(46px + var(--bp-safe-top, 0px)) 4.9cqw max(6px, var(--bp-safe-bottom, 0px))
+      max(8px, var(--bp-safe-left, 0px));
+  }
+  .gyaru24-catalog-tools {
+    padding-bottom: 1px;
+  }
+  .gyaru24-categories button {
+    font-size: 12px;
+    padding-block: 6px;
+  }
+  .gyaru24-filters {
+    height: 29px;
+    margin-top: 6px;
+    font-size: 11px;
+  }
+  .gyaru24-search {
+    gap: 4px;
+  }
+  .gyaru24-search:has(+ .gyaru24-equipment) span {
+    display: none;
+  }
+  .gyaru24-product-grid {
+    gap: 7px;
+  }
+  .gyaru24-product-scroll {
+    padding: 5px 4px 8px 1px;
+  }
+  .gyaru24-product-picture {
+    height: clamp(51px, 14cqh, 74px);
+    margin: 2px 2px 0;
+  }
+  .gyaru24-store .gyaru24-product {
+    font-size: 12px;
+    box-shadow: 1px 2px var(--rim);
+  }
+  .gyaru24-product-name {
+    margin-top: 0.2em;
+  }
+  .gyaru24-product-effect {
+    margin: 2px 0 4px;
+    font-size: 10px;
+  }
+  .gyaru24-product-price {
+    min-height: 24px;
+  }
+  .gyaru24-checkout:not(.is-idle) {
+    max-height: calc(61cqh - var(--bp-safe-top, 0px) - max(4px, var(--bp-safe-bottom, 0px)));
+    margin-bottom: max(4px, var(--bp-safe-bottom, 0px));
+    font-size: 13px;
+    padding: 15px 3cqw 19px;
+  }
+  .gyaru24-selection {
+    padding: 4px 0;
+  }
+  .gyaru24-checkout-heading {
+    font-size: 11px;
+    padding-bottom: 4px;
+  }
+  .gyaru24-checkout:not(.is-idle) {
+    padding-block: 11px 17px;
+  }
+  .gyaru24-selection-art {
+    width: 18%;
+  }
+  .gyaru24-selection-copy > strong {
+    font-size: 15px;
+  }
+  .gyaru24-selection-copy p {
+    font-size: 12px;
+  }
+  .gyaru24-quantity button {
+    width: 32px;
+  }
+  .gyaru24-units {
+    padding-bottom: 4px;
+  }
+  .gyaru24-checkout-footer {
+    padding-top: 6px;
+  }
+  .gyaru24-checkout-footer .gyaru24-buy {
+    min-height: 36px;
+  }
+  .gyaru24-empty-selection {
+    min-height: clamp(88px, 13cqw, 121px);
+  }
+  .gyaru24-empty-selection strong {
+    font-size: clamp(16px, 2.5cqw, 24px);
+  }
+  .gyaru24-empty-selection span {
+    font-size: clamp(10px, 1.55cqw, 14px);
+  }
+}
+@container gyaru24 (height <= 500px) and (560px <= width < 740px) {
+  .gyaru24-categories button {
+    font-size: 11px;
+  }
+  .gyaru24-product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gyaru24-equipment {
+    gap: 2px;
+  }
+  .gyaru24-equipment select,
+  .gyaru24-filters .gyaru24-sort {
+    padding-inline: 1px;
+  }
+  .gyaru24-search:has(+ .gyaru24-equipment) svg {
+    display: none;
+  }
+  .gyaru24-checkout-footer strong {
+    font-size: 1.38em;
+  }
+  .gyaru24-checkout-footer .gyaru24-buy {
+    font-size: 12px;
+    padding-inline: 9px;
+  }
+  .gyaru24-buy svg {
+    display: none;
+  }
+  .gyaru24-purchased {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .gyaru24-purchased strong {
+    font-size: 1.12em;
+  }
+}
+@container gyaru24 (height <= 370px) and (width >= 560px) {
+  .gyaru24-checkout-heading {
+    display: none;
+  }
+  .gyaru24-selection-copy > strong {
+    font-size: 14px;
+  }
+  .gyaru24-quantity button {
+    width: 30px;
+  }
+}
+:is(.is-midnight-ui, .theme-midnight) .gyaru24-store {
+  --ink: #fff8ed;
+  --secondary: #dbd2f9;
+  --panel: #231641;
+  --paper: #271953;
+  --tile: #30225f;
+  --splash: #514064;
+  --splash2: #632b57;
+  --splash3: #154461;
+  --rim: #775585;
+  --print: #40245a;
+  --raspberry: #ff86b8;
+  --pink: #fe4485;
+  color-scheme: dark;
+}
+:is(.is-midnight-ui, .theme-midnight) .gyaru24-background {
+  filter: brightness(0.78) saturate(0.93);
+}
+:is(.is-midnight-ui, .theme-midnight) .gyaru24-categories button.active,
+:is(.is-midnight-ui, .theme-midnight) .gyaru24-selected-mark,
+:is(.is-midnight-ui, .theme-midnight) .gyaru24-product:is(:hover, .selected) .gyaru24-product-price {
+  background: #cb0757;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gyaru24-store * {
+    animation: none !important;
+    transition: none !important;
+  }
+  .gyaru24-scan {
+    display: none;
+  }
+}

@@ -1,0 +1,779 @@
+.shittim-dossier {
+  --sheet: #f6feff;
+  --ink: #031246;
+  --ui: #06164ff5;
+  --cyan: #50f7ff;
+  --red: #ff365d;
+  --num: 'Bahnschrift','DIN Alternate','Arial Narrow','Microsoft YaHei UI',sans-serif;
+  --snap: cubic-bezier(.17,.91,.24,1);
+  --font: 'MiSans','HarmonyOS Sans SC','Microsoft YaHei UI','PingFang SC',sans-serif;
+  --pad: clamp(13px, 2.9cqw, 52px);
+  --left: 49%;
+  --skew: polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);
+  --card: polygon(9px 0,100% 0,100% calc(100% - 15px),calc(100% - 15px) 100%,0 100%,0 9px);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: auto minmax(0,1fr) auto;
+  grid-template-columns: minmax(0,1fr);
+  height: 100%;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  color: #fff;
+  font: 650 clamp(13px,1.23cqw,20px)/1.46 var(--font);
+  text-align: left;
+}
+.shittim-dossier, .shittim-dossier *, .shittim-dossier *::before, .shittim-dossier *::after { box-sizing: border-box; }
+.shittim-dossier :where(h3,h4,h5,p,dl,dd,button) {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  border-radius: 0;
+  text-shadow: none;
+  box-shadow: none;
+}
+.shittim-dossier button {
+  display: inline-flex;
+  justify-content: center;
+  position: relative;
+  isolation: isolate;
+  align-items: center;
+  cursor: pointer;
+  transition: transform .23s var(--snap), background .2s, color .2s;
+}
+.shittim-dossier button:hover { transform: translateY(-2px); }
+.shittim-dossier button:active { transform: scale(.97); }
+.shittim-dossier button:disabled { opacity: .66; cursor: wait; }
+.shittim-dossier button:focus-visible { outline: 2px solid #ffe86d; outline-offset: -3px; }
+.shittim-dossier :is(.shittim-skill-list, .shittim-skill-analysis-scroll, .shittim-stats-layout, .shittim-skills-layout, .shittim-skill-overview) {
+  scrollbar-width: thin;
+  scrollbar-color: #55eafb99 #030e5533;
+  overscroll-behavior: contain;
+}
+.shittim-topline, .shittim-dossier-footer {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  padding: clamp(6px,1.3cqh,18px) var(--pad);
+  gap: 1.3em;
+  align-items: center;
+  justify-content: space-between;
+}
+.shittim-brand {
+  display: flex;
+  align-items: center;
+  gap: .42em;
+  padding: .27em 1.04em;
+  font-size: clamp(14px,1.52cqw,24px);
+  font-weight: 900;
+  transform: rotate(-2deg) skewX(-9deg);
+  border-left: 4px solid var(--cyan);
+  background: #0a38b8;
+  box-shadow: 3px 3px #001351;
+}
+.shittim-brand svg { width: 2.46em; height: 1.48em; }
+.shittim-brand-sep { color: var(--cyan); }
+.shittim-brand-page { color: var(--cyan); font-weight: 950; }
+.shittim-close, .shittim-back {
+  height: clamp(36px, 5.4cqh, 57px);
+  padding: 0 1.17em;
+  gap: .32em;
+  font-weight: 850;
+  clip-path: var(--skew);
+  color: #041252;
+  background: #fff;
+  box-shadow: inset 0 -3px #02acff;
+  flex: none;
+}
+.shittim-close:hover, .shittim-back:hover { background: var(--cyan); }
+.shittim-close svg, .shittim-back svg {
+  width: 1.37em;
+  height: 1.37em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+}
+.shittim-dossier-stage {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  grid-template-columns: minmax(0,1fr);
+  display: grid;
+  grid-template-rows: clamp(111px,21.5cqh,262px) minmax(0,1fr);
+  margin: 1.45cqh var(--pad) 0;
+  gap: 2cqh;
+}
+.shittim-portrait {
+  position: absolute;
+  z-index: -1;
+  inset: -5cqh calc(-1 * var(--pad)) -10cqh 44%;
+  pointer-events: none;
+  overflow: hidden;
+}
+.portrait-disc { position: absolute; top: 1%; left: 2%; width: 96%; }
+.shittim-portrait img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 142%;
+  object-fit: contain;
+  object-position: top center;
+  max-height: none;
+  opacity: 0;
+  filter: drop-shadow(2px 3px 2px #00103d) drop-shadow(6px 5px 0 #6cf7ffad);
+  transition: height .6s var(--snap);
+}
+.shittim-portrait img.is-visible { opacity: 1; animation: opponent-open .45s var(--snap); }
+.is-skills .shittim-portrait img { height: 116%; }
+@container shittim-panel (min-aspect-ratio: 9/8) and (min-width: 566px) {
+  .shittim-dossier:not(.show-art) .shittim-portrait { mask-image: linear-gradient(#000 62%, transparent 84%); }
+  .show-art .shittim-portrait img { height: 83%; }
+}
+.shittim-portrait-fallback {
+  position: absolute;
+  inset: 6% 6% auto;
+  width: 88%;
+  height: 74%;
+  mask-image: linear-gradient(#000 68%, transparent);
+}
+.shittim-identity-ribbon {
+  position: relative;
+  isolation: isolate;
+  width: 67%;
+  margin-left: calc(-1 * var(--pad));
+  color: var(--ink);
+  transform: rotate(-4deg);
+  animation: docket .42s var(--snap);
+}
+.shittim-ribbon-shape, .shittim-xp-paper, .shittim-overview-paper, .shittim-analysis-paper,
+.shittim-skill-selection, .shittim-detail-tabs svg, .shittim-launch > svg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.shittim-identity-copy {
+  width: 77%;
+  height: 100%;
+  padding-inline: var(--pad) 1%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: .42cqh;
+  transform: skewX(-7deg);
+}
+.shittim-affiliation {
+  margin-top: -1.1cqh;
+  color: #021242;
+  background: var(--cyan);
+  width: fit-content;
+  max-width: 98%;
+  padding: .07em .75em;
+  box-shadow: 2px 2px #0b32cc;
+  font-size: clamp(12px,1.15cqw,21px);
+  font-weight: 900;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.shittim-identity-copy h4 {
+  font: 1000 clamp(31px,min(4.47cqw,6.9cqh),92px)/1.1 var(--font);
+  letter-spacing: .02em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  max-width: 100%;
+}
+.shittim-identity-copy h4.is-long { font-size: clamp(21px,min(3.7cqw,6.1cqh),60px); }
+.shittim-identity-values {
+  display: flex;
+  gap: 2.35cqw;
+  align-items: baseline;
+  padding-bottom: 1.45cqh;
+}
+.shittim-level, .shittim-capacity {
+  display: inline-flex;
+  white-space: nowrap;
+  align-items: baseline;
+  gap: .5em;
+  font-size: clamp(12px,1.23cqw,20px);
+  font-weight: 850;
+}
+.shittim-level strong { font: 950 clamp(30px,min(3.8cqw, 5.2cqh),67px)/1 var(--num); }
+.shittim-capacity { border-bottom: .28em solid #08d6ee; }
+.shittim-capacity.is-pleasure { border-color: #ff3975; }
+.shittim-capacity b { font: 950 clamp(20px,min(2.59cqw,3.62cqh),49px)/1 var(--num); }
+.shittim-intelligence {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  min-width: 0;
+  grid-template-rows: auto minmax(0,1fr);
+  min-height: 0;
+  gap: 1.6cqh;
+}
+.shittim-detail-tabs { display: flex; width: var(--left); }
+.shittim-detail-tabs button {
+  flex: 1;
+  padding: .48em 1.1em;
+  gap: .55em;
+  font-size: clamp(15px,1.56cqw,25px);
+  font-weight: 950;
+  color: #bbfcff;
+}
+.shittim-detail-tabs .tab-paper { fill: #061951f0; }
+.shittim-detail-tabs .tab-edge { fill: none; stroke: #55eeff76; stroke-width: 2.2; }
+.shittim-detail-tabs .is-active { color: #05154c; }
+.shittim-detail-tabs .is-active .tab-paper { fill: #fff; }
+.shittim-detail-tabs .is-active .tab-edge { stroke: var(--red); stroke-width: 4; }
+.shittim-detail-tabs small { color: #54ebfd; font: italic 900 1.13em/1 var(--num); }
+.shittim-detail-tabs .is-active small { color: #1035ee; }
+.shittim-detail-tabs button b { margin-left: auto; font: 900 1em/1 var(--num); }
+.shittim-page-enter { animation: book-open .35s var(--snap); }
+.shittim-stats-layout, .shittim-skills-layout {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--left) minmax(0,1fr);
+  column-gap: 3%;
+}
+.shittim-stats-layout { grid-template-rows: auto minmax(0,1fr); row-gap: 1.55cqh; }
+.shittim-parameters {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  align-self: end;
+  transform: rotate(-3deg);
+  transform-origin: left bottom;
+  max-height: 98%;
+  width: 97%;
+  min-width: 0;
+}
+.shittim-profile-record {
+  min-width: 0;
+  padding: .6em .95em;
+  background: #021452d4;
+  border-left: 4px solid var(--cyan);
+  display: grid;
+  gap: .35em;
+}
+.shittim-profile-record p {
+  color: #d0e8ff;
+  font-size: .94em;
+  line-height: 1.45;
+  max-height: 3em;
+  overflow-y: auto;
+}
+.shittim-relation-line, .shittim-xp-bounty, .shittim-xp-badge, .shittim-xp-values { display: flex; align-items: center; flex-wrap: wrap; gap: .68em; }
+.shittim-relation-line > span { color: var(--cyan); }
+.shittim-relation-line b { color: #ffccdd; margin-left: auto; }
+.shittim-relation-line em { font: italic 900 1.45em/1 var(--num); color: #fff28f; }
+.shittim-xp-bounty { position: relative; isolation: isolate; font-size: .89em; padding: .4em .9em; }
+.shittim-xp-badge { color: #ffec70; }
+.shittim-xp-badge svg { width: 1.33em; height: 1.33em; }
+.shittim-xp-bounty.is-cleared .shittim-xp-badge { color: var(--cyan); }
+.shittim-xp-values em { font-style: normal; color: #a6eaff; }
+.shittim-skill-overview, .shittim-skill-analysis {
+  position: relative;
+  display: grid;
+  isolation: isolate;
+  min-height: 0;
+  gap: clamp(6px,1cqh,14px);
+  padding: clamp(11px,1.6cqh,20px) 4% clamp(10px,1.5cqh,18px);
+}
+.shittim-skill-overview {
+  grid-template-rows: auto minmax(min-content,1fr) auto;
+  overflow-y: auto;
+  clip-path: var(--card);
+  background: var(--ui);
+}
+.shittim-overview-paper { height: 100%; }
+.shittim-skill-catalog header, .shittim-skill-overview header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .56em;
+  color: var(--cyan);
+}
+.shittim-skill-overview h5, .shittim-skill-catalog h5 {
+  font: 950 clamp(17px,1.82cqw,29px)/1.1 var(--font);
+  transform: skewX(-9deg);
+  color: #fff;
+}
+.shittim-skill-slots {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  grid-auto-rows: minmax(2.05em,1fr);
+  gap: clamp(4px,.8cqh,10px);
+}
+.shittim-skill-slots button, .shittim-skill-overview .shittim-all-skills {
+  min-width: 0;
+  justify-content: flex-start;
+  background: #1b45c45e;
+  border: 1px solid #6bbfff60;
+  color: white;
+  font-size: clamp(13px,1.17cqw,18px);
+  text-align: left;
+  gap: .34em;
+  padding: .16em .55em .16em .22em;
+}
+.shittim-skill-slots button > svg { width: 2.52em; flex: none; }
+.shittim-skill-slots button > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.shittim-skill-slots button b { margin-left: auto; color: var(--cyan); }
+.shittim-skill-overview .shittim-all-skills {
+  padding: .3em .67em;
+  color: var(--cyan);
+  background: #00052275;
+  justify-content: space-between;
+}
+.shittim-skill-overview button:hover { background: #164de5; border-color: var(--cyan); }
+.shittim-skill-catalog {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: .7em;
+  padding-top: .42em;
+}
+.shittim-skill-catalog header { padding: 0 1em 0 .4em; text-shadow: 0 2px 4px #001133; }
+.shittim-catalog-swipe-label { display: none; }
+.shittim-skill-list {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  gap: .4em;
+  padding: 2px .6em 3px .2em;
+}
+.shittim-skill-list button {
+  flex: none;
+  min-height: clamp(52px,7.1cqh,80px);
+  justify-content: flex-start;
+  padding: .38em 1.3em;
+  gap: .8em;
+  text-align: left;
+  color: #fff;
+}
+.selection-paper { fill: #06154fef; }
+.selection-edge { stroke: #79faff80; fill: none; stroke-width: 1.45; }
+.shittim-skill-list button:is(.is-active,:hover) { color: #031254; }
+.shittim-skill-list button:is(.is-active,:hover) .selection-paper { fill: #fff; }
+.shittim-skill-list button:is(.is-active,:hover) .selection-edge { stroke: var(--red); stroke-width: 4; }
+.shittim-skill-order { font: italic 900 1.24em/1 var(--num); color: var(--cyan); }
+.shittim-skill-glyph { width: 3.2em; flex: none; }
+.shittim-skill-name { display: grid; gap: .05em; min-width: 0; }
+.shittim-skill-name strong { font-size: 1.1em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shittim-skill-name small { opacity: .76; }
+.shittim-skill-cost { margin-left: auto; color: #fff07a; font: italic 900 1.48em/1 var(--num); }
+.shittim-skill-list button:is(.is-active,:hover) :is(.shittim-skill-order,.shittim-skill-cost) { color: #dc1452; }
+.shittim-skill-analysis {
+  min-width: 0;
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: auto minmax(0,1fr);
+  max-height: 100%;
+  padding: 2.4cqh 5% 2cqh;
+  animation: book-open .3s var(--snap);
+}
+.shittim-skill-analysis header { display: grid; grid-template-columns: 1fr 4em; align-items: center; }
+.shittim-skill-analysis header svg { width: 4em; grid-row: span 2; }
+.shittim-skill-analysis header span { color: var(--cyan); font-size: .94em; }
+.shittim-skill-analysis h5 { font-size: clamp(19px,2.1cqw,34px); font-weight: 950; transform: skewX(-7deg); }
+.shittim-skill-analysis-scroll { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1em; padding-right: 6px; }
+.shittim-skill-analysis-scroll > * { flex: none; }
+.shittim-skill-metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .6em; }
+.shittim-skill-metrics > div { display: grid; padding: .32em .7em; background: #3f73e73b; border-left: 2px solid #43e0ff9c; }
+.shittim-skill-metrics dt, .shittim-skill-formula span { color: var(--cyan); font-size: .92em; }
+.shittim-skill-metrics dd { font: 900 1.27em/1.33 var(--num); }
+.shittim-skill-formula { padding: .45em .76em; border-top: 1px solid #54c8ff61; background: #02154291; overflow-wrap: anywhere; }
+.shittim-empty { align-self: center; padding: 1.4em; color: white; width: fit-content; background: #061350cb; }
+.shittim-dossier-footer {
+  gap: 1em;
+  padding-block: 1.55cqh;
+  background: #000b3799;
+  margin-top: 1.45cqh;
+}
+.shittim-dossier-footer .shittim-back { background: #0b3bcc; color: white; min-width: 115px; }
+.shittim-dossier-footer .shittim-back:hover { background: #2053fe; }
+.shittim-guide, .shittim-launch-notice { margin-right: auto; color: #a0f8ff; }
+.shittim-launch-notice { color: #ffed9b; font-size: .89em; }
+.shittim-launch {
+  flex: none;
+  width: min(28%,29cqh);
+  min-width: 165px;
+  height: clamp(44px,7.5cqh,90px);
+  color: var(--cyan);
+  filter: drop-shadow(-4px 4px #ea175d66);
+}
+.shittim-launch span {
+  color: #03104b;
+  transform: skewX(-10deg);
+  font-size: clamp(20px,2cqw,37px);
+  font-weight: 950;
+  padding-right: 10%;
+}
+.shittim-launch:enabled:hover { color: #f0ffff; }
+.shittim-dossier .shittim-launch.is-locked,
+.report-footer .hh-main.is-locked { cursor: not-allowed; opacity: .88; filter: saturate(.22); transform: none; }
+.shittim-launch.is-locked { container-type: inline-size; }
+.shittim-launch.is-locked span { font-size: clamp(13px, 11.5cqw, 32px); padding-right: 14%; white-space: nowrap; }
+.launch-arrow { transition: translate .3s var(--snap); }
+.shittim-launch:hover .launch-arrow { translate: 8px 0; }
+@keyframes opponent-open {
+  from { opacity: 0; clip-path: inset(0 50% 0 50%); }
+  to { opacity: 1; clip-path: inset(0 0 0 0); }
+}
+@keyframes docket { from { translate: -35% 0; opacity: .25; } }
+@keyframes book-open { from { translate: 0 16px; opacity: 0; } }
+:global(:is(.is-midnight-ui,.theme-midnight) .shittim-dossier.shittim-dossier) {
+  --sheet: #081c61;
+  --ink: white;
+  --ui: #040f3cf5;
+}
+@container shittim-panel (max-width: 980px) {
+  .shittim-dossier { --left: 51%; --pad: clamp(12px,2.2cqw,20px); }
+  .shittim-identity-values { gap: 2cqw; }
+  .shittim-skill-overview { padding-inline: 2.6%; }
+  .shittim-capacity { flex-direction: column; gap: 1px; }
+  .shittim-skill-slots button { font-size: 12.5px; }
+  .shittim-skill-slots button > svg { width: 2.1em; }
+}
+@container shittim-panel (max-height: 530px) and (min-aspect-ratio: 9/8) {
+  .shittim-dossier { font-size: 12px; }
+  .shittim-topline { padding-block: 5px; }
+  .shittim-dossier-stage { margin-top: 0; grid-template-rows: 21cqh minmax(0,1fr); gap: 1.5cqh; }
+  .shittim-close, .shittim-dossier-footer .shittim-back { height: 30px; }
+  .shittim-brand { font-size: 12px; }
+  .shittim-identity-ribbon { transform: rotate(-2.7deg); width: 72%; }
+  .shittim-identity-copy { gap: 2px; }
+  .shittim-identity-copy h4 { font-size: 24px; }
+  .shittim-affiliation { font-size: 11px; }
+  .shittim-level strong { font-size: 23px; }
+  .shittim-capacity { flex-direction: row; gap: 4px; font-size: 11px; border-bottom-width: 2px; }
+  .shittim-capacity b { font-size: 16px; }
+  .shittim-detail-tabs button { font-size: 13px; padding-block: .42em; }
+  .shittim-stats-layout { overflow-y: auto; grid-template-rows: auto minmax(170px,1fr); }
+  .shittim-parameters { position: sticky; bottom: 0; align-self: end; max-height: unset; transform: none; }
+  .shittim-skill-list button { min-height: 43px; }
+  .shittim-dossier-footer { padding-block: 1cqh; }
+  .shittim-launch { height: 36px; min-width: 136px; }
+  .shittim-launch span { font-size: 17px; }
+}
+@container shittim-panel (max-aspect-ratio: 9/8) or (max-width: 565px) {
+  .shittim-dossier { font-size: 13px; --pad: 11px; --left: 100%; }
+  .shittim-topline { padding: calc(6px + var(--bp-safe-top, 0px)) 10px 3px; gap: 5px; }
+  .shittim-brand { font-size: 13px; }
+  .shittim-close { height: 32px; }
+  .shittim-dossier-stage { grid-template-rows: clamp(92px,20cqh,225px) minmax(0,1fr); gap: 1cqh; margin-top: 0; }
+  .shittim-portrait { inset: 0 -3% auto auto; width: 54%; height: 25cqh; min-height: 116px; }
+  .shittim-portrait img, .is-skills .shittim-portrait img { height: 203%; object-position: 50% 0; }
+  .show-art .shittim-portrait img { height: 85%; }
+  .shittim-identity-ribbon { width: 73%; transform: rotate(-3deg); }
+  .shittim-identity-copy { padding-inline-start: 14px; gap: 3px; }
+  .shittim-identity-copy h4 { font-size: clamp(20px,6.5cqw,34px); max-width: 85%; }
+  .shittim-identity-copy h4.is-long { font-size: 17px; }
+  .shittim-affiliation { font-size: 11px; }
+  .shittim-identity-values { gap: 4.6cqw; align-items: end; }
+  .shittim-capacity { font-size: 10px; line-height: 1.2; }
+  .shittim-level { font-size: 11px; gap: 2px; }
+  .shittim-level strong { font-size: 23px; }
+  .shittim-capacity b { font-size: 18px; }
+  .shittim-detail-tabs button { font-size: 14px; padding-block: .52em; }
+  .shittim-stats-layout { display: flex; flex-direction: column; overflow-y: auto; padding: 0 3px 10px; }
+  .shittim-stats-layout > * { flex: none; }
+  .shittim-profile-record { order: 0; }
+  .shittim-parameters { order: 1; align-self: stretch; width: 100%; transform: none; }
+  .shittim-skill-overview { order: 2; overflow: visible; min-height: 192px; }
+  .shittim-skill-slots button > svg { width: 1.8em; }
+  .shittim-skill-slots button b { display: none; }
+  .shittim-skills-layout { display: grid; grid-template-columns: 100%; grid-template-rows: auto minmax(0,1fr); row-gap: 10px; }
+  .shittim-skill-catalog { padding: 0; gap: 7px; }
+  .shittim-catalog-swipe-label { display: block; }
+  .shittim-catalog-cost-label { display: none; }
+  .shittim-skill-list { flex-direction: row; overflow-y: hidden; overflow-x: auto; scroll-snap-type: x proximity; }
+  .shittim-skill-list button { min-height: 44px; padding-inline: 13px; gap: .45em; scroll-snap-align: center; }
+  .shittim-skill-name strong { font-size: 14px; }
+  .shittim-skill-order { font-size: 13px; }
+  .shittim-skill-glyph { width: 2em; }
+  .shittim-skill-cost { font-size: 16px; }
+  .shittim-skill-analysis { padding: 12px; }
+  .shittim-skill-analysis header { grid-template-columns: minmax(0,1fr) 3em; }
+  .shittim-skill-analysis header svg { width: 3em; }
+  .shittim-skill-analysis h5 { font-size: 17px; }
+  .shittim-skill-metrics { gap: 5px; }
+  .shittim-skill-metrics > div { padding: 4px 8px; }
+  .shittim-skill-catalog header { font-size: 12px; }
+  .shittim-skill-analysis-scroll { gap: 9px; }
+  .shittim-guide { font-size: 11px; }
+  .shittim-dossier-footer { padding-block: 4px max(6px, var(--bp-safe-bottom,0px)); gap: 6px; }
+  .shittim-dossier-footer .shittim-back { min-width: 95px; }
+  .shittim-launch { width: 38%; min-width: 115px; height: 41px; }
+  .shittim-launch span { font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shittim-dossier * { animation: none !important; transition: none !important; }
+}
+
+.shittim-note-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(3, 9, 36, 0.72);
+  backdrop-filter: blur(8px);
+}
+.shittim-note-dialog {
+  position: relative;
+  width: min(500px, 100%);
+  max-height: calc(100% - 8px);
+  overflow-y: auto;
+  padding: 18px 20px 16px;
+  border: 1.5px solid rgba(76, 232, 248, 0.52);
+  border-top: 4px solid #2dece9;
+  border-radius: 6px;
+  background: linear-gradient(155deg, rgba(8, 22, 108, 0.96) 0%, rgba(4, 10, 56, 0.97) 100%);
+  box-shadow: 0 18px 42px rgba(2, 6, 30, 0.65), -4px 4px 0 rgba(255, 53, 79, 0.82);
+  color: #edf9ff;
+}
+.shittim-note-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.shittim-note-heading {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.shittim-note-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(76, 232, 248, 0.42);
+  background: rgba(16, 62, 152, 0.52);
+  color: #8df6ff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.shittim-note-status.is-present {
+  border-color: rgba(245, 250, 136, 0.55);
+  background: rgba(74, 88, 22, 0.45);
+  color: #f5fa88;
+}
+.shittim-note-status svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+.shittim-note-heading h4 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.35;
+  font-weight: 800;
+  color: #ffffff;
+}
+.shittim-note-close {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(110, 228, 252, 0.35);
+  border-radius: 6px;
+  background: rgba(6, 20, 76, 0.72);
+  color: #b7f0ff;
+  cursor: pointer;
+}
+.shittim-note-close:hover {
+  border-color: #ff5871;
+  color: #ffffff;
+}
+.shittim-note-close svg {
+  width: 16px;
+  height: 16px;
+}
+.shittim-note-hint {
+  margin: 10px 0 12px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: rgba(214, 242, 255, 0.86);
+}
+.shittim-note-field {
+  position: relative;
+}
+.shittim-note-field textarea {
+  width: 100%;
+  min-height: 76px;
+  padding: 10px 12px 24px;
+  box-sizing: border-box;
+  resize: vertical;
+  border: 1.5px solid rgba(76, 232, 248, 0.4);
+  border-radius: 6px;
+  background: rgba(3, 10, 44, 0.84);
+  color: #f5fcff;
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.shittim-note-field textarea::placeholder {
+  color: rgba(162, 209, 238, 0.56);
+}
+.shittim-note-field textarea:focus {
+  outline: none;
+  border-color: #42f3ee;
+  box-shadow: 0 0 0 2px rgba(66, 243, 238, 0.2);
+}
+.shittim-note-count {
+  position: absolute;
+  right: 10px;
+  bottom: 7px;
+  font-size: 11px;
+  color: rgba(164, 214, 240, 0.7);
+  pointer-events: none;
+}
+.shittim-note-actions {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.shittim-note-secondary-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.shittim-note-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 5px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.14s ease, filter 0.14s ease, border-color 0.14s ease;
+}
+.shittim-note-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.shittim-note-btn svg {
+  width: 16px;
+  height: 16px;
+}
+.shittim-note-btn.is-primary {
+  border: 0;
+  background: linear-gradient(100deg, #3cf2ef 0%, #7ffbf6 100%);
+  color: #041251;
+  box-shadow: -3px 3px 0 #ff354f;
+}
+.shittim-note-btn.is-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+.shittim-note-btn.is-secondary {
+  border: 1.5px solid rgba(98, 224, 250, 0.48);
+  background: rgba(12, 42, 128, 0.65);
+  color: #e8f8ff;
+}
+.shittim-note-btn.is-secondary:hover:not(:disabled) {
+  border-color: #42f3ee;
+  background: rgba(20, 62, 168, 0.8);
+}
+.shittim-note-btn.is-muted {
+  border: 1px solid rgba(154, 198, 232, 0.34);
+  background: rgba(5, 16, 62, 0.6);
+  color: rgba(196, 226, 248, 0.85);
+}
+.shittim-note-btn.is-muted:hover:not(:disabled) {
+  border-color: rgba(255, 114, 134, 0.68);
+  color: #ffd0d8;
+}
+@container shittim-panel (max-height: 500px) and (min-width: 560px) {
+  .shittim-note-backdrop {
+    padding: 8px 14px;
+  }
+  .shittim-note-dialog {
+    width: min(560px, 100%);
+    padding: 12px 14px;
+  }
+  .shittim-note-hint {
+    margin: 6px 0 8px;
+    font-size: 11.5px;
+  }
+  .shittim-note-field textarea {
+    min-height: 52px;
+    padding: 7px 10px 20px;
+    font-size: 12.5px;
+  }
+  .shittim-note-actions {
+    margin-top: 9px;
+    flex-direction: row;
+    align-items: center;
+  }
+  .shittim-note-btn {
+    min-height: 34px;
+    font-size: 12px;
+  }
+  .shittim-note-btn.is-primary {
+    flex: 1 1 42%;
+  }
+  .shittim-note-secondary-row {
+    flex: 1 1 58%;
+  }
+}
+@container shittim-panel (max-width: 720px) {
+  .shittim-note-dialog {
+    padding: 14px 14px 12px;
+  }
+  .shittim-note-heading h4 {
+    font-size: 15px;
+  }
+  .shittim-note-btn {
+    min-height: 38px;
+    font-size: 12.5px;
+  }
+}
+:global(:is(.theme-midnight, .is-midnight-ui) .shittim-note-backdrop) {
+  background: rgba(2, 6, 20, 0.8);
+}
+:global(:is(.theme-midnight, .is-midnight-ui) .shittim-note-dialog) {
+  border-color: rgba(88, 214, 245, 0.42);
+  border-top-color: #36e2ea;
+  background: linear-gradient(155deg, rgba(10, 18, 48, 0.98) 0%, rgba(5, 9, 28, 0.98) 100%);
+  color: #e6f4ff;
+}
+:global(:is(.theme-midnight, .is-midnight-ui) .shittim-note-field textarea) {
+  background: rgba(4, 8, 24, 0.92);
+  border-color: rgba(88, 214, 245, 0.34);
+  color: #edf7ff;
+}
+:global(:is(.theme-midnight, .is-midnight-ui) .shittim-note-btn.is-secondary) {
+  background: rgba(16, 36, 92, 0.78);
+  color: #e8f5ff;
+}
+:global(:is(.theme-midnight, .is-midnight-ui) .shittim-note-btn.is-muted) {
+  background: rgba(8, 16, 44, 0.78);
+  color: rgba(198, 222, 244, 0.86);
+}

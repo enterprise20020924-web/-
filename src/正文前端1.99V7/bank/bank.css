@@ -1,0 +1,493 @@
+.kisaragi-bank {
+  --bank-ink: #0b1c4e;
+  --bank-muted: #3a5680;
+  --bank-gold: #ffdc79;
+  --bank-crimson: #b91142;
+  --bank-key: #a4103c;
+  --bank-paper: #fff9ed;
+  --bank-field: #fff;
+  --bank-line: #e0c8b0;
+  --bank-edge: #f2dbb9;
+  --bank-cut: polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);
+  --bank-face: 'MiSans','HarmonyOS Sans SC','Microsoft YaHei',sans-serif;
+  --bank-number: 'Bahnschrift','Arial Narrow',var(--bank-face);
+  --bank-head: clamp(52px,8.4cqh,86px);
+  --bank-gap: clamp(8px,1.35cqh,16px);
+  --bank-side: 2.45cqw;
+  position:absolute;
+  inset:0;
+  z-index:6;
+  isolation:isolate;
+  overflow:hidden;
+  container: kisaragi-bank / size;
+  background:#bd8553;
+  color:var(--bank-ink);
+  font:650 15px/1.45 var(--bank-face);
+  color-scheme:light;
+}
+.is-midnight-ui .kisaragi-bank, .theme-midnight .kisaragi-bank {
+  --bank-paper:#121c4b;
+  --bank-edge:#22366d;
+  --bank-field:#1a2d63;
+  --bank-ink:#f5faff;
+  --bank-key:#ffe592;
+  --bank-line:#526299;
+  --bank-muted:#bdc9f1;
+  color-scheme:dark;
+}
+.kisaragi-bank *, .kisaragi-bank *::before, .kisaragi-bank *::after { box-sizing:border-box; }
+.kisaragi-bank :where(button, input, select) { font:inherit; color:inherit; }
+.kisaragi-bank :where(button) {
+  border:none; border-radius:0; padding:0; background:none;
+  cursor:pointer; transition:background-color .18s, color .18s,translate .17s;
+  display:flex; justify-content:center; align-items:center;
+  gap:.38em;
+}
+.kisaragi-bank .amami-map-icon { width:1.3em; height:1.3em; flex:none; stroke-width:2; }
+.kisaragi-bank button:disabled { opacity:.45; cursor:default; }
+.kisaragi-bank button:active:not(:disabled) { translate:0 2px; }
+.kisaragi-bank :focus-visible { outline:2px solid #259dfc; outline-offset:-3px; }
+.kisaragi-bank :where(h2,h3,dl,dd,p) { margin:0; }
+.kisaragi-bank small { font-size:.8em; }
+.kisaragi-bank-background {
+  position:absolute; top:5cqh; left:16%;
+  width:106%; height:95%; max-width:none;
+  object-fit:cover; object-position:50% 8%;
+  pointer-events:none; user-select:none;
+  z-index:-3;
+}
+.kisaragi-curtain,.kisaragi-crown,.kisaragi-panel-art {
+  position:absolute; inset:0; width:100%; height:100%; pointer-events:none;
+}
+.kisaragi-curtain { z-index:-2; }
+.kisaragi-bank-header {
+  display:flex; align-items:center; position:relative; isolation:isolate; gap:1.7cqw;
+  height:var(--bank-head);
+  padding: max(0px,var(--bp-safe-top,0px)) max(2cqw,var(--bp-safe-right,0px)) 1.5cqh max(1.3cqw,var(--bp-safe-left,0px));
+  color:white;
+}
+.kisaragi-crown { z-index:-1; }
+.kisaragi-back {
+  height:65%; min-height:34px; width:clamp(46px,5cqw,76px); font-size:19px;
+  background:#071948; color:white; clip-path:var(--bank-cut);
+}
+.kisaragi-back:is(:hover,:focus-visible) { background:var(--bank-gold); color:#071948; }
+.kisaragi-bank-brand { transform:rotate(-5deg) skewX(-11deg); }
+.kisaragi-bank-brand strong {
+  font-size:clamp(22px,2.55cqw,44px); font-weight:1000; line-height:1;
+  text-shadow:2px 3px #660830;
+}
+.kisaragi-wallet {
+  position:relative; display:flex; align-items:baseline; gap:7px;
+  margin-left:auto;
+  background:#071849;
+  padding:.24em 1.1em;
+  transform:skew(-8deg);
+  box-shadow:inset -3px 0 var(--bank-gold);
+  font-size:clamp(12px,1.1cqw,16px);
+}
+.kisaragi-wallet strong {
+  font:900 clamp(19px,1.95cqw,34px)/1 var(--bank-number);
+  color:var(--bank-gold);
+}
+.kisaragi-wallet .kisaragi-moon { width:2em; height:2em; align-self:center; }
+.kisaragi-bank-layout {
+  position:absolute;
+  inset: calc(var(--bank-head) + 1.5cqh) auto max(3.6cqh,var(--bp-safe-bottom,0px)) var(--bank-side);
+  width:36.7%;
+  display:flex; flex-direction:column;
+  gap:var(--bank-gap);
+  font-size:clamp(13px,1.27cqw,21px);
+}
+.kisaragi-page-switch,.kisaragi-presets,.kisaragi-term-presets,.kisaragi-mode-choice {
+  display:flex;
+  gap:5px;
+  flex:none;
+}
+.kisaragi-page-switch button,
+.kisaragi-presets button,
+.kisaragi-term-presets button,
+.kisaragi-mode-choice button {
+  flex:1;
+  font-weight:900; line-height:1.2;
+  background:var(--bank-field);
+  box-shadow:inset 0 -3px var(--bank-line);
+  color:var(--bank-ink);
+  clip-path:var(--bank-cut);
+  min-width:0;
+  min-height:clamp(34px,4.7cqh,56px);
+  padding:3px 7px;
+  white-space:nowrap;
+}
+.kisaragi-presets button,.kisaragi-term-presets button,.kisaragi-mode-choice button {
+  font-size:.86em;
+  font-variant-numeric:tabular-nums;
+}
+.kisaragi-page-switch button { min-height:clamp(41px,5.9cqh,69px); font-size:1.12em; }
+.kisaragi-page-switch button[aria-pressed=true] {
+  background:#0c215e;
+  box-shadow: inset 0 -4px #da335b;
+  color: white;
+}
+.kisaragi-page-switch button[aria-pressed=true] svg { color:var(--bank-gold); }
+.kisaragi-page-switch b {
+  min-width:18px; padding:.11em .45em;
+  background:#bc1740; color:white;
+  font:900 .82em/1.3 var(--bank-number);
+}
+.kisaragi-bank-layout button.active {
+  background:#a3103d;
+  box-shadow: inset 0 -3px var(--bank-gold); color:white;
+}
+.kisaragi-bank-layout :is(.kisaragi-page-switch,.kisaragi-presets,.kisaragi-term-presets,.kisaragi-mode-choice) button:is(:focus-visible,:hover) {
+  background:var(--bank-gold); color:#061951;
+}
+.kisaragi-panel {
+  display:flex; flex-direction:column; min-height:0; flex:1;
+  gap:var(--bank-gap);
+}
+.kisaragi-bank-layout:not(.shows-account) .kisaragi-account,
+.kisaragi-bank-layout.shows-account .kisaragi-application { display:none; }
+.kisaragi-panel-content {
+  display:flex; flex-direction:column;
+  gap:var(--bank-gap);
+  min-height:0; flex:1;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin; scrollbar-color:var(--bank-key) transparent;
+}
+.kisaragi-panel-content > * { flex:none; }
+.kisaragi-panel-content::-webkit-scrollbar {width:4px}
+.kisaragi-panel-content::-webkit-scrollbar-thumb {background:var(--bank-key)}
+.kisaragi-rate {
+  display:flex; gap:1.4em; align-items:center;
+  padding:.36em 0 .75em;
+  border-bottom:1.5px dashed var(--bank-line);
+}
+.kisaragi-rate > div { display:grid; gap:1px; }
+.kisaragi-rate small { color:var(--bank-muted); font-weight:850;}
+.kisaragi-rate strong {
+  display:block;
+  font:400 clamp(39px,min(5.25cqw,8.5cqh),86px)/1 Impact,var(--bank-number);
+  color:var(--bank-key); transform:skew(-8deg);
+}
+.kisaragi-rate strong span { font-size:.53em; }
+.kisaragi-rate p { font-weight:950; line-height:1.3; font-size:1.27em; }
+.kisaragi-rate p span { display:block; color:var(--bank-muted); font-size:.65em; font-weight:650; margin-top:.4em; }
+.kisaragi-open-note { display:none; }
+.kisaragi-fields { display:grid; gap:calc(var(--bank-gap) * 1.5); }
+.kisaragi-fields > div { display:grid; gap:.5em; }
+.kisaragi-field-label { display:flex; align-items:baseline; justify-content:space-between; font-weight:900; line-height:1.3; }
+.kisaragi-field-label small { font-size:.76em; font-weight:650; color:var(--bank-muted); }
+.kisaragi-amount-input,.kisaragi-term-control {
+  display:flex; align-items:center;
+  min-width:0; height:clamp(46px,6.55cqh,74px);
+  background:var(--bank-field); color:var(--bank-ink);
+  box-shadow:inset 0 0 0 1px var(--bank-line),inset 0 -4px var(--bank-key);
+}
+.kisaragi-amount-input:focus-within { box-shadow:inset 0 0 0 2px #1b7dff; }
+.kisaragi-amount-input .kisaragi-moon { width:2.3em; height:2.3em; margin-left:.62em; }
+.kisaragi-amount-input input {
+  color:inherit;
+  background:none;
+  border:0;
+  min-width:0; padding:0 .28em; height:100%; width:100%;
+  flex:1; font:850 clamp(24px,2.82cqw,44px)/1 var(--bank-number);
+  outline:none; box-shadow:none; appearance:textfield;
+}
+.kisaragi-amount-input input::-webkit-inner-spin-button,.kisaragi-amount-input input::-webkit-outer-spin-button { appearance:none; }
+.kisaragi-term-control { align-items:stretch; text-align:center; }
+.kisaragi-term-control > div { display:flex; justify-content:center; align-items:center; gap:.38em; flex:1; }
+.kisaragi-term-control strong { font:900 1.9em/1 var(--bank-number); }
+.kisaragi-term-control button { width:14%; min-width:40px; color:#fff; background:#10286d; }
+.kisaragi-term-control button:is(:hover,:focus-visible):not(:disabled) { color:#071849; background:var(--bank-gold); }
+.kisaragi-rule { font-weight:600; color:var(--bank-muted); line-height:1.6; font-size:.82em; }
+.kisaragi-application-action { flex:none; display:grid; gap:.6em; }
+.kisaragi-quote {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:.68em 1em;
+  gap:.5em;
+  color:white; background:#0b2055; border-bottom:3px solid var(--bank-gold);
+}
+.kisaragi-quote > div { display:grid; min-width:0; gap:.24em; overflow-wrap:anywhere; }
+.kisaragi-quote > div:last-child{text-align:right;}
+.kisaragi-quote span { font-size:.76em; font-weight:700; color:#dbedff; }
+.kisaragi-quote strong {font:900 1.45em/1.15 var(--bank-number); color:var(--bank-gold); }
+.kisaragi-quote strong small {font-size:.58em;}
+.kisaragi-quote b {font:800 .95em var(--bank-number);}
+.kisaragi-primary,.kisaragi-secondary,.kisaragi-cancel {
+  min-height:clamp(41px,6cqh,68px);
+  width:100%;
+  padding:.4em 1.1em;
+  font-size:1.12em; font-weight:950;
+  line-height:1.3;
+  background:var(--bank-crimson); color:white;
+  clip-path:var(--bank-cut); box-shadow:inset 0 -4px #ff805d;
+}
+.kisaragi-primary .amami-map-icon:last-child { margin-left:auto; }
+.kisaragi-primary .amami-map-icon:first-child { margin-right:auto; color:var(--bank-gold); }
+.kisaragi-secondary,.kisaragi-cancel { font-size:1em; background:#112970; color:white; box-shadow:inset 0 -3px #497ee7; }
+.kisaragi-cancel { min-height:33px; }
+.kisaragi-bank :is(.kisaragi-primary,.kisaragi-secondary,.kisaragi-cancel):is(:hover,:focus-visible):not(:disabled) {
+  background:#d51a4a; box-shadow:inset 0 -4px var(--bank-gold);
+}
+.kisaragi-confirm-quote {
+  font-weight:850; padding:.5em .7em; color:var(--bank-key); font-size:.93em;
+  border-top:1px dashed var(--bank-line); background:var(--bank-field);
+}
+
+.kisaragi-bill {
+  position:absolute;
+  right:3.8cqw; bottom:4.6cqh;
+  width:48.2cqw;
+  filter:drop-shadow(3px 5px 3px #27153355);
+}
+.kisaragi-note {
+  --bill-base:#611032; --bill-mid:#a81941;
+  position:relative; isolation:isolate;
+  color:white;
+  display:grid; align-content:center;
+  gap:.48em;
+  padding:1.24em 5.6%;
+  font:700 clamp(14px,1.42cqw,22px)/1.3 var(--bank-face);
+}
+.kisaragi-note.is-single { gap:.36em; }
+.kisaragi-panel-art { z-index:-1; transform:rotate(-1.25deg) scale(1.012); }
+.kisaragi-note > :is(header,footer),.kisaragi-note-body div,.kisaragi-contract-heading,.kisaragi-progress > div,.kisaragi-next-payment,
+.kisaragi-account-total,.kisaragi-account-rows div {
+  display:flex;
+  justify-content:space-between; align-items:center;
+  gap:.6em;
+}
+.kisaragi-note > header strong {
+  font-style:italic; letter-spacing:.04em;
+  font-size:1.2em; font-weight:950;
+}
+.kisaragi-note > header span { font-size:.82em; color:var(--bank-gold); }
+.kisaragi-note-body { flex:1; min-width:0; overflow-wrap:anywhere; }
+.kisaragi-note-body b,.kisaragi-note footer strong {
+  font:900 1.66em/1.24 var(--bank-number); color:#ffe38e;
+  font-variant-numeric:tabular-nums; text-align:right;
+}
+.kisaragi-note-body div span,.kisaragi-note footer > span { flex:none; }
+.kisaragi-note-body b small, .kisaragi-note footer small { font-size:.56em; }
+.kisaragi-stub { display:flex; gap:.72em; align-items:center; }
+.kisaragi-stub .kisaragi-moon { width:23%; max-height:12.2cqh; flex:none; }
+.kisaragi-note-body p { font-size:.83em; color:#fff3cc; display:flex; flex-wrap:wrap; gap:.3em .84em; justify-content:space-between; }
+.kisaragi-note > footer {
+  padding-top:.42em; border-top:1.6px dashed #ffdfa390;
+}
+.kisaragi-note footer strong { font-size:1.23em; color:white; overflow-wrap:anywhere; }
+.kisaragi-note-close {display:none;}
+.kisaragi-ruler {
+  height:clamp(40px,6.6cqh,76px);
+  display:flex; gap:4px;
+}
+.kisaragi-ruler button {
+  display:flex; align-items:center; flex:1; flex-direction:column; min-width:0;
+  gap:2px; height:100%;
+  font:700 .78em var(--bank-number); color:#ffe29c;
+  border-bottom:2px solid transparent;
+}
+.kisaragi-ruler button svg { width:100%; min-height:0; flex:1; opacity:.62; }
+.kisaragi-ruler button:is(:hover,:focus-visible,[aria-pressed=true]) { color:#fff; border-color:white; }
+.kisaragi-ruler button:is(:hover,:focus-visible,[aria-pressed=true]) svg { opacity:1; }
+.kisaragi-ruler-caption { opacity:.92; }
+.kisaragi-contract-heading select {
+  min-width:0; padding:.4em .5em;
+  border:1px solid var(--bank-line); font-size:.88em; background:var(--bank-field);
+}
+.kisaragi-status,.kisaragi-plan-preview > span {
+  display:inline-block;
+  padding:.3em .8em; font-weight:900; color:white;
+  background:var(--bank-crimson); transform:skew(-8deg); white-space:nowrap;
+}
+.kisaragi-status.settled,.kisaragi-plan-preview > span { background:#153c8b; }
+.kisaragi-account-total { padding-block:.65em; }
+.kisaragi-account-total strong{ font:900 1.74em var(--bank-number); color:var(--bank-key); overflow-wrap:anywhere; }
+.kisaragi-account-total span { flex:none; }
+.kisaragi-account-total small, .kisaragi-next-payment strong small { font-size:.6em; }
+.kisaragi-account-rows { display:grid; padding:.38em 1em; background:var(--bank-field); }
+.kisaragi-account-rows div { padding:.58em 0; font-size:.94em; }
+.kisaragi-account-rows div + div { border-top:1px solid var(--bank-line); }
+.kisaragi-account-rows dt { color:var(--bank-muted); flex:none; }
+.kisaragi-account-rows dd { font-weight:900; overflow-wrap:anywhere; }
+.kisaragi-progress { display:grid; gap:.5em; }
+.kisaragi-progress-track { background:var(--bank-edge); height:8px; }
+.kisaragi-progress-track i { height:100%; background:#df385b; }
+.kisaragi-next-payment {
+  background:#0c215e; padding:.94em; color:white; gap:.5em;
+  border-bottom:3px solid var(--bank-gold);
+}
+.kisaragi-next-payment strong { color:var(--bank-gold); font:900 1.3em var(--bank-number); overflow-wrap:anywhere; }
+.kisaragi-next-payment small { display:block; color:#c1e0fe; }
+.kisaragi-next-payment strong small { display:inline; }
+.kisaragi-repayment-actions,.kisaragi-empty {display:grid;gap:.45em;}
+.kisaragi-empty { justify-items:center; align-content:center; padding: .6em 0; }
+.kisaragi-empty > svg { width:5.8em; height:5.8em; }
+.kisaragi-empty h3 { font-size:1.3em; font-style:italic; font-weight:950; }
+.kisaragi-empty button { width:auto; margin-top:.3em; font-size:.92em; min-height:36px; }
+.kisaragi-repaid { color:var(--bank-key);display:flex;align-items:center;justify-content:center;gap:6px;padding:1em; }
+.kisaragi-schedule summary {
+  display:flex; align-items:center; justify-content:space-between;
+  min-height:40px; color:var(--bank-key); font-size:.9em; font-weight:900; cursor:pointer;
+  border-block:1px dashed var(--bank-line); padding-bottom:2px;
+}
+.kisaragi-schedule[open] summary svg { rotate:90deg; }
+.kisaragi-schedule-list > div {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto;
+  gap:.85em; align-items:center; padding:.4em 0;
+  font-size:.84em; border-bottom:1px solid var(--bank-line); overflow-wrap:anywhere;
+}
+.kisaragi-schedule-list small { display:block; color:var(--bank-muted); }
+.kisaragi-account-footnote { display:flex; justify-content:space-between; font-size:.82em; color:var(--bank-muted); }
+.kisaragi-notice {
+  position:absolute; z-index:8; left:50%; top:12%;
+  translate:-50%; max-width:92%; width:max-content;
+  color:#fff; background:#10215b; padding:.82em 1.5em;
+  border-bottom:4px solid var(--bank-gold); font-weight:800;
+  box-shadow:0 8px 16px #00113345;
+}
+@container kisaragi-bank (max-width:1000px) {
+  .kisaragi-bank-layout { width:40.4%; left:1.55cqw; }
+  .kisaragi-curtain {width:108%;}
+  .kisaragi-bill {width:48%;right:2.3%;}
+  .kisaragi-note { font-size:14px; }
+  .kisaragi-rate { gap:.66em; }
+}
+@container kisaragi-bank (min-width:581px) and (max-height:640px) {
+  .kisaragi-bank-layout {
+    --bank-gap:7px;
+    top:calc(var(--bank-head) + 4px);bottom:15px;
+    font-size:clamp(12px,1.65cqw,15px);
+  }
+  .kisaragi-bank-header {height:clamp(42px,8.4cqh,56px);padding-bottom:5px;}
+  .kisaragi-fields {gap:9px;}
+  .kisaragi-rate {gap:.85em;padding:0 0 .45em;}
+  .kisaragi-rate > div {display:flex;align-items:center;gap:.42em;}
+  .kisaragi-rate strong {font-size:28px;}
+  .kisaragi-rate p {font-size:1.03em;}
+  .kisaragi-amount-input,.kisaragi-term-control {height:38px;}
+  .kisaragi-amount-input input {font-size:22px;}
+  .kisaragi-page-switch button { min-height:34px; }
+  .kisaragi-bank-layout :is(.kisaragi-presets,.kisaragi-mode-choice,.kisaragi-term-presets) button {min-height:30px;padding-inline:3px;}
+  .kisaragi-quote {padding:5px 9px;}
+  .kisaragi-quote > div {gap:1px;}
+  .kisaragi-rule {font-size:11.5px;line-height:1.4;}
+  .kisaragi-application-action {gap:5px;}
+  .kisaragi-primary,.kisaragi-secondary {min-height:36px;}
+  .kisaragi-note {font-size:clamp(12px,1.5cqw,15px);padding:1em 5%;gap:.2em;}
+  .kisaragi-note-body b {font-size:1.5em;}
+  .kisaragi-note > footer {padding-top:.2em;}
+  .kisaragi-note.is-single { gap:.27em; }
+  .kisaragi-ruler {height:34px;}
+  .kisaragi-stub .kisaragi-moon {height:50px; width:50px;}
+  .kisaragi-empty {padding:0;}
+  .kisaragi-empty > svg {width:4.5em;height:4.5em;}
+  .kisaragi-account-rows div {padding:.3em 0;}
+}
+@container kisaragi-bank (min-width:736px) and (max-height:490px) {
+  .kisaragi-bank-layout { width:46.5%; left:max(var(--bp-safe-left,0px),1.4cqw); bottom:max(10px,var(--bp-safe-bottom,0px)); top:46px; font-size:13px; }
+  .kisaragi-curtain { width:119%; }
+  .kisaragi-bank-background { left:24%;width:99%; }
+  .kisaragi-bill { width:42.8%; bottom:max(11px,var(--bp-safe-bottom,0px)); right:max(2.2%,var(--bp-safe-right,0px)); }
+  .kisaragi-back {min-height:28px; font-size:14px;}
+  .kisaragi-fields { grid-template-columns:1.22fr 1fr; gap:10px; }
+  .kisaragi-fields > div { gap:5px; min-width:0; }
+  .kisaragi-fields button {clip-path:none;}
+  .kisaragi-amount-input,.kisaragi-term-control {height:34px;}
+  .kisaragi-field-label small { font-size:10px; }
+  .kisaragi-bank-layout :is(.kisaragi-presets,.kisaragi-mode-choice,.kisaragi-term-presets) button {min-height:27px;padding:0 1px;}
+  .kisaragi-amount-input .kisaragi-moon { width:25px; height:25px; margin-left:3px; }
+  .kisaragi-amount-input input {font-size:18px;}
+  .kisaragi-term-control strong {font-size:18px;}
+  .kisaragi-term-control button { min-width:31px; }
+  .kisaragi-rate p span {display:inline; margin-left: 1em;}
+  .kisaragi-rate {padding-bottom:4px;}
+  .kisaragi-rule { font-size:11px; }
+  .kisaragi-note { font-size:12px; }
+  .kisaragi-quote {padding:5px 9px;}
+  .kisaragi-quote > div { display:flex; align-items:baseline; gap:5px; }
+  .kisaragi-quote strong {font-size:1.2em;}
+  .kisaragi-application-action { gap:4px; }
+  .kisaragi-application-action:has(.kisaragi-cancel) { grid-template-columns:1fr auto; }
+  .kisaragi-confirm-quote { grid-column:1/-1; padding:4px; }
+}
+
+@container kisaragi-bank (max-width:580px) {
+  .kisaragi-bank-header {
+    height:46px; padding:0 2cqw 8px;
+    font-size:12px;
+    gap:6px;
+  }
+  .kisaragi-back { font-size:14px; width:39px; min-height:29px; }
+  .kisaragi-bank-brand strong { font-size:18px; white-space:nowrap; }
+  .kisaragi-wallet {padding:.18em .55em;gap:4px;font-size:11px;}
+  .kisaragi-wallet small { display:none; }
+  .kisaragi-wallet strong {font-size:17px;}
+  .kisaragi-bank-background { left:0; top:20px; width:100%; height:48%; object-position:50% 13%; }
+  .kisaragi-curtain {display:none;}
+  .kisaragi-bank-layout {
+    inset:24% 0 0 0; width:100%;
+    padding:0 11px 10px; font-size:14px;
+    --bank-gap:7px;
+    background:var(--bank-paper);
+  }
+  .kisaragi-page-switch { margin-top:-10px; }
+  .kisaragi-page-switch button { min-height:38px; font-size:14px; }
+  .kisaragi-panel-content { gap:6px; }
+  .kisaragi-rate {gap:9px; padding:1px 0 6px;}
+  .kisaragi-rate p { font-size:14px; }
+  .kisaragi-rate p span { font-size:10.5px; }
+  .kisaragi-rate strong {font-size:30px;}
+  .kisaragi-rate > div {gap:0;}
+  .kisaragi-open-note { display:flex; margin-left:auto; padding:0 7px; min-height:36px; font-size:12px; color:var(--bank-key); white-space:nowrap; }
+  .kisaragi-fields {gap:7px;}
+  .kisaragi-fields > div {gap:4px;}
+  .kisaragi-amount-input,.kisaragi-term-control {height:39px;}
+  .kisaragi-amount-input input {font-size:22px;}
+  .kisaragi-term-control strong {font-size:21px;}
+  .kisaragi-bank-layout :is(.kisaragi-presets,.kisaragi-mode-choice,.kisaragi-term-presets) button {min-height:32px;}
+  .kisaragi-application-action {gap:6px;}
+  .kisaragi-quote { padding:6px 10px; }
+  .kisaragi-quote > div {gap:1px;}
+  .kisaragi-note {font-size:14px; padding:22px 18px; gap:11px;}
+  .kisaragi-note-body b {font-size:1.3em;}
+  .kisaragi-note-body p {font-size:12px;}
+  .kisaragi-stub .kisaragi-moon {width:18%;}
+  .kisaragi-note > header { gap:4px; }
+  .kisaragi-bill {display:none;}
+  .kisaragi-bank-layout:has(.kisaragi-confirm-quote) .kisaragi-application-action { grid-template-columns:1fr auto; }
+  .kisaragi-confirm-quote { grid-column:1/-1; }
+  .kisaragi-cancel { padding-inline:9px; font-size:12px; }
+  .kisaragi-application-action:has(.kisaragi-cancel) .kisaragi-primary {padding-inline:8px;font-size:13px;}
+}
+.kisaragi-bank.shows-note .kisaragi-bill {
+  position:absolute; inset:0; width:auto;
+  transform:none;
+  display:grid; place-items:center;
+  filter:none;
+  padding:3.6%;
+  z-index:7;
+}
+.kisaragi-veil {
+  position:absolute; inset:0; width:100%; background:#021449cb;
+}
+.kisaragi-bank.shows-note .kisaragi-note { width:min(100%,540px); }
+.kisaragi-bank.shows-note .kisaragi-note-close { display:grid; place-items:center; width:35px;height:35px; background:#fff4cd; color:#79173a; }
+@media (prefers-reduced-motion:no-preference) {
+  .kisaragi-bank { animation: moon-bank-enter .38s cubic-bezier(.12,.77,.21,1); }
+  .kisaragi-curtain { animation: moon-counter .5s cubic-bezier(.12,.77,.21,1); }
+  .kisaragi-panel { animation: moon-leaf .35s cubic-bezier(.18,.77,.21,1); }
+  .kisaragi-note { animation: moon-invoice .56s .1s cubic-bezier(.18,.83,.27,1) backwards; }
+  .kisaragi-ruler button svg { animation: moon-bar .32s ease-out;transform-origin:bottom; }
+  .kisaragi-polish { animation: moon-lustre 1.2s .42s ease-in-out backwards; transform:translateX(180px); }
+  .kisaragi-confirm-quote { animation: moon-confirm .26s ease-out; }
+  @keyframes moon-bank-enter { from{opacity:0;clip-path:polygon(0 0,112% 0,100% 5%,0 25%)} to{opacity:1;clip-path:polygon(0 0,122% 0,100% 100%,0 130%)} }
+  @keyframes moon-counter { from{translate:-17% 0;} }
+  @keyframes moon-leaf { from{translate:-28px 4px;opacity:0;} }
+  @keyframes moon-invoice { from{translate:34% 34%;rotate:11deg;opacity:0;} }
+  @keyframes moon-confirm { from{translate:0 -7px;opacity:0;} }
+  @keyframes moon-lustre { from{transform:translateX(-60px);} }
+  @keyframes moon-bar { from{scale:1 .15;} }
+}

@@ -1,0 +1,840 @@
+.amami-jobs {
+  --jobs-ink: #1a2a46;
+  --jobs-hint: #5a6072;
+  --jobs-rule: #c7bda7;
+  --jobs-sheet: #fffaf0;
+  --jobs-board: #0f6c71;
+  --jobs-navy: #102341;
+  --jobs-sun: #ffe275;
+  --jobs-cut: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  container: amami-jobs / size;
+  background: #162d49;
+  font:
+    600 15px/1.45 'MiSans',
+    'Noto Sans SC',
+    'Microsoft YaHei',
+    sans-serif;
+  color: var(--jobs-ink);
+  color-scheme: light;
+}
+.amami-jobs *,
+.amami-jobs *::before,
+.amami-jobs *::after {
+  box-sizing: border-box;
+}
+.amami-jobs button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+  padding: 0;
+  transition:
+    transform 0.2s,
+    background 0.2s;
+}
+.amami-jobs button:focus-visible {
+  outline: 3px solid #ffb640;
+  outline-offset: -3px;
+}
+.amami-jobs button:active {
+  transform: scale(0.96);
+}
+.amami-jobs .amami-map-icon {
+  width: 1.26em;
+  height: 1.26em;
+  flex: none;
+}
+.amami-jobs-background {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 70% top;
+  user-select: none;
+}
+.amami-jobs-board {
+  position: relative;
+  z-index: 1;
+  width: 57cqw;
+  height: 100%;
+  padding: calc(1.9cqh + var(--bp-safe-top, 0px)) 5.2cqw max(1.9cqh, var(--bp-safe-bottom, 0px))
+    max(1.65cqw, var(--bp-safe-left, 0px));
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+}
+.amami-jobs-cork,
+.amami-jobs-service > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+.amami-jobs-header {
+  display: flex;
+  align-items: center;
+  gap: 1.1cqw;
+  color: white;
+  padding: 0 0.5cqw 1cqh;
+}
+.amami-jobs-header .amami-jobs-back {
+  display: grid;
+  place-items: center;
+  width: clamp(44px, 4.85cqw, 80px);
+  height: clamp(39px, 5.5cqh, 64px);
+  clip-path: var(--jobs-cut);
+  background: var(--jobs-navy);
+  color: white;
+  font-size: clamp(18px, 1.7cqw, 30px);
+  box-shadow: inset 0 -3px var(--jobs-sun);
+}
+.amami-jobs-header .amami-jobs-back:hover {
+  color: var(--jobs-sun);
+}
+.amami-jobs-horn {
+  width: clamp(48px, 5.5cqw, 116px);
+  height: clamp(43px, 7.4cqh, 100px);
+  margin-left: 0.25cqw;
+  overflow: visible;
+  animation: jobs-horn 0.45s cubic-bezier(0.3, 0.98, 0.35, 1.42) backwards;
+}
+.amami-jobs-header h1 {
+  margin: 0;
+  font-size: clamp(29px, min(3.55cqw, 5.75cqh), 70px);
+  font-weight: 1000;
+  white-space: nowrap;
+  letter-spacing: 0.045em;
+  line-height: 1.1;
+  transform: rotate(-3deg) skewX(-9deg);
+  text-shadow:
+    1px 3px var(--jobs-navy),
+    2px 4px var(--jobs-navy);
+}
+.amami-jobs-count {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  white-space: nowrap;
+  font-size: clamp(12px, 1.1cqw, 19px);
+  font-weight: 800;
+}
+.amami-jobs-count b {
+  color: var(--jobs-sun);
+  font:
+    italic 950 2.2em/1 'Bahnschrift',
+    sans-serif;
+}
+.amami-jobs-filters,
+.amami-job-detail-nav,
+.amami-job-turn,
+.amami-job-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+}
+.amami-jobs-filters {
+  padding: 0.65cqh 0.44cqw;
+  gap: 0.48cqw;
+  font-size: clamp(14px, 1.18cqw, 21px);
+}
+.amami-jobs-filters button {
+  flex: 1;
+  min-width: 0;
+  padding: 0.46em 0 0.58em;
+  font-weight: 850;
+  clip-path: var(--jobs-cut);
+  color: #fff;
+  background: #113557;
+  box-shadow: inset 0 -3px #112839;
+}
+.amami-jobs-filters button[aria-pressed='true'] {
+  background: var(--jobs-sun);
+  color: var(--jobs-navy);
+  box-shadow: inset 0 -4px #ef9747;
+}
+.amami-jobs-filters button:hover:not([aria-pressed='true']) {
+  background: #0d2642;
+}
+.amami-jobs-postings {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: max(30.8%, 132px);
+  align-content: start;
+  gap: 3.6% 4%;
+  padding: 2.3cqh 1.26cqw 1.6cqh 1cqw;
+  margin-inline: -0.46cqw;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #f7d581 transparent;
+}
+.amami-jobs [data-icon='gift'] {
+  --job-color: #c42c5a;
+}
+.amami-jobs [data-icon='dress'] {
+  --job-color: #6552b1;
+}
+.amami-jobs [data-icon='meal'] {
+  --job-color: #cb5118;
+}
+.amami-jobs [data-icon='beach'] {
+  --job-color: #007c9d;
+}
+.amami-jobs [data-icon='book'] {
+  --job-color: #127554;
+}
+.amami-jobs [data-icon='onsen'] {
+  --job-color: #b93532;
+}
+.amami-jobs .amami-job-posting {
+  --tilt: -1.7deg;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(5px, 0.55cqw, 12px);
+  min-width: 0;
+  text-align: left;
+  background: var(--jobs-sheet);
+  box-shadow:
+    2px 5px #051b3873,
+    0 9px 19px #06274038;
+  transform: rotate(var(--tilt));
+  animation: jobs-pin 0.42s calc(var(--order) * 48ms) cubic-bezier(0.21, 0.9, 0.19, 1.07) backwards;
+}
+.amami-job-posting:nth-child(2n) {
+  --tilt: 1.3deg;
+}
+.amami-job-posting:nth-child(3n) {
+  --tilt: 0.65deg;
+}
+.amami-job-posting:nth-child(4n) {
+  --tilt: -1.35deg;
+}
+.amami-job-posting:not(:active):is(:hover, :focus-visible) {
+  transform: translateY(-2px) rotate(0) scale(1.035);
+  z-index: 2;
+  box-shadow:
+    1px 3px #07192c52,
+    0 12px 24px #02153150;
+}
+.amami-job-posting .job-print {
+  width: 100%;
+  min-height: 0;
+  height: 0;
+  flex: 1;
+  overflow: hidden;
+  background: #7f9aa2;
+}
+.amami-job-pin {
+  position: absolute;
+  width: clamp(26px, 3cqw, 56px);
+  top: -0.96cqw;
+  left: 45%;
+  pointer-events: none;
+  transform: rotate(5deg);
+  transform-origin: 50% 82%;
+}
+.amami-job-posting:nth-child(even) .amami-job-pin {
+  transform: rotate(-30deg);
+}
+.amami-job-number {
+  position: absolute;
+  top: 0.42em;
+  left: 0.42em;
+  padding: 0.14em 0.46em 0.1em 0.38em;
+  font:
+    italic 960 clamp(19px, min(2.3cqw, 3.1cqh), 42px)/1 'Bahnschrift',
+    sans-serif;
+  color: white;
+  background: var(--job-color);
+  clip-path: polygon(0 0, 100% 0, 87% 100%, 0 100%);
+}
+.amami-job-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  flex: none;
+  font-size: clamp(15px, min(1.6cqw, 2.7cqh), 33px);
+  padding: 0.36em 0.4em 0.12em;
+}
+.amami-job-seal {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.98em;
+  height: 1.98em;
+  border-radius: 50%;
+  background: var(--job-color);
+  color: white;
+}
+.amami-job-seal svg {
+  width: 70%;
+  height: 70%;
+}
+.amami-job-strip > span:nth-child(2) {
+  min-width: 0;
+}
+.amami-job-strip strong,
+.amami-job-strip small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  line-height: 1.24;
+}
+.amami-job-strip strong {
+  font-weight: 950;
+}
+.amami-job-strip small {
+  font-size: max(0.61em, 11px);
+  margin-top: 0.16em;
+  font-weight: 650;
+  color: var(--jobs-hint);
+}
+.amami-job-strip > .amami-map-icon {
+  width: 1em;
+  height: 1em;
+  margin-left: auto;
+  color: var(--jobs-hint);
+  stroke-width: 2.4;
+}
+.amami-jobs-service {
+  position: absolute;
+  right: max(3.1cqw, var(--bp-safe-right, 0px));
+  bottom: max(4cqh, var(--bp-safe-bottom, 0px));
+  width: min(37.6cqw, 790px);
+  min-height: clamp(157px, 24cqh, 310px);
+  display: flex;
+  align-items: center;
+  padding: clamp(56px, 8cqh, 110px) 3.2cqw clamp(23px, 3.8cqh, 50px);
+  z-index: 1;
+  transform: rotate(-1deg);
+  font-size: clamp(18px, min(2.03cqw, 3.25cqh), 36px);
+  animation: jobs-pin 0.42s 0.14s backwards;
+}
+.amami-jobs-attendant {
+  position: absolute;
+  left: 2.4cqw;
+  top: 5%;
+  padding: 0.28em 1.4em;
+  background: var(--jobs-navy);
+  color: white;
+  font-size: 0.76em;
+  font-weight: 930;
+  transform: rotate(-2deg);
+  clip-path: var(--jobs-cut);
+  box-shadow: inset 0 -3px #fa9e49;
+}
+.amami-jobs-service p {
+  font-weight: 900;
+  margin: 0;
+  line-height: 1.42;
+  animation: jobs-speech 0.28s ease-out both;
+}
+.amami-job-detail {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  margin: 1cqh 0.48cqw 1.4cqh;
+  background: var(--jobs-sheet);
+  box-shadow: 5px 6px 0 var(--jobs-navy);
+  padding: clamp(9px, 1.17cqw, 25px);
+  gap: 1.48cqh;
+  font-size: clamp(14px, 1.21cqw, 22px);
+  outline: none;
+}
+.amami-job-detail-nav {
+  flex: none;
+  font-size: 0.87em;
+}
+.amami-job-detail-nav button,
+.amami-job-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  padding: 0.63em 0.9em;
+  background: var(--jobs-navy);
+  color: white;
+  min-height: 37px;
+  clip-path: var(--jobs-cut);
+  font-weight: 850;
+}
+.amami-job-detail-nav button:hover,
+.amami-job-actions button:hover {
+  background: #0d5875;
+}
+.amami-job-turn {
+  gap: 0.75em;
+}
+.amami-job-turn strong {
+  font:
+    italic 900 1.14em 'Bahnschrift',
+    sans-serif;
+  white-space: nowrap;
+}
+.amami-job-turn button {
+  padding: 0.5em;
+  width: 3em;
+}
+.amami-job-turn button:first-child svg {
+  transform: rotate(180deg);
+}
+.amami-job-sheet {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  line-height: 1.63;
+  animation: jobs-speech 0.24s ease-out backwards;
+}
+.amami-job-sheet > .job-print {
+  display: block;
+  width: 100%;
+  flex: 1 0 0;
+  height: 0;
+  max-height: 45cqh;
+  min-height: clamp(114px, 23cqh, 374px);
+  overflow: hidden;
+}
+.amami-job-description {
+  flex: none;
+  padding: 0.83em 1em 0.6em;
+}
+.amami-job-name,
+.amami-job-location,
+.amami-job-description li {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+}
+.amami-job-name {
+  font-size: 1.55em;
+  line-height: 1.16;
+}
+.amami-job-name h2 {
+  font-size: 1.2em;
+  font-weight: 950;
+  margin: 3px 0 0;
+}
+.amami-job-name small {
+  display: block;
+  color: var(--jobs-hint);
+  font-size: 0.6em;
+}
+.amami-job-name > strong {
+  font-size: 0.59em;
+  color: var(--jobs-hint);
+  margin-left: auto;
+  white-space: nowrap;
+}
+.amami-job-location {
+  font-size: 0.9em;
+  color: var(--jobs-hint);
+  margin-top: 0.82em;
+}
+.amami-job-summary {
+  display: none;
+}
+.amami-job-description ul {
+  padding: 0.6em 0 0;
+  margin: 0.72em 0 0;
+  border-top: 1.5px dashed var(--jobs-rule);
+}
+.amami-job-description li {
+  padding: 0.17em 0;
+}
+.amami-job-description li .amami-map-icon {
+  color: var(--job-color);
+  stroke-width: 2.5;
+}
+.amami-job-description .amami-job-error {
+  color: #bb2540;
+  font-size: 0.9em;
+}
+.amami-job-actions {
+  gap: 0.7em;
+  border-top: 1.5px dashed var(--jobs-rule);
+  padding-top: 0.74em;
+}
+.amami-job-actions button {
+  flex: 1;
+  padding: 0.78em 0.6em;
+  font-size: 1.05em;
+}
+.amami-job-actions .amami-job-consult {
+  background: var(--jobs-sun);
+  color: var(--jobs-navy);
+  box-shadow: inset 0 -4px #f0aa30;
+}
+.amami-job-actions .amami-job-consult:hover {
+  background: #ffcc44;
+}
+@keyframes jobs-pin {
+  from {
+    transform: translateY(-22px) rotate(-5deg) scale(1.06);
+    opacity: 0;
+  }
+}
+@keyframes jobs-horn {
+  from {
+    transform: rotate(-21deg) scale(0.6);
+    opacity: 0;
+  }
+}
+@keyframes jobs-speech {
+  from {
+    transform: translateX(12px);
+    opacity: 0;
+  }
+}
+@container amami-jobs (aspect-ratio > 1.42) and (width >= 560px) {
+  .amami-jobs-background {
+    transform: translateX(3.8cqw);
+  }
+}
+@container amami-jobs (width < 1060px) {
+  .amami-jobs-board {
+    padding-left: max(9px, var(--bp-safe-left, 0px));
+    padding-right: 4.65cqw;
+  }
+  .amami-jobs-header {
+    gap: 0.78cqw;
+  }
+  .amami-job-strip {
+    padding-inline: 0.12em;
+    gap: 0.33em;
+  }
+  .amami-job-strip .amami-job-seal {
+    width: 1.74em;
+    height: 1.74em;
+  }
+  .amami-jobs-service {
+    width: 38.5cqw;
+    right: 2.8cqw;
+  }
+}
+@container amami-jobs (width < 760px) and ((width < 560px) or (height > 500px)) {
+  .amami-jobs-background {
+    height: clamp(112px, 23cqh, 210px);
+    object-position: 73% 10%;
+  }
+  .amami-jobs-board {
+    width: 100%;
+    height: 100%;
+    overflow: clip;
+    padding: calc(12px + var(--bp-safe-top, 0px)) 0 0;
+  }
+  .amami-jobs-cork {
+    width: 111%;
+    height: 82%;
+    top: auto;
+    bottom: 0;
+    border-top: 4px solid #ffcc54;
+    box-shadow: 0 -3px #152541;
+  }
+  .amami-jobs-header {
+    display: grid;
+    grid-template-columns: 44px 1fr;
+    align-content: start;
+    height: calc(18cqh - 12px - var(--bp-safe-top, 0px));
+    min-height: 75px;
+    gap: 3px 6px;
+    padding: 0 5px 0 max(9px, var(--bp-safe-left, 0px));
+    flex: none;
+    background: linear-gradient(94deg, #082340a8, transparent 65%);
+  }
+  .amami-jobs-header .amami-jobs-back {
+    width: 44px;
+    height: 38px;
+  }
+  .amami-jobs-header h1 {
+    font-size: clamp(21px, 6.8cqw, 30px);
+    letter-spacing: 0.025em;
+  }
+  .amami-jobs-count {
+    grid-column: 2;
+    margin-left: 0;
+    justify-self: start;
+    color: white;
+    background: #08243bde;
+    padding: 0 14px 0 11px;
+    clip-path: var(--jobs-cut);
+    font-size: 11px;
+  }
+  .amami-jobs-count b {
+    font-size: 1.6em;
+  }
+  .amami-jobs-horn,
+  .amami-jobs-service {
+    display: none;
+  }
+  .amami-jobs-filters {
+    padding: 10px 10px 4px;
+    font-size: 13px;
+  }
+  .amami-jobs-filters button {
+    min-height: 38px;
+  }
+  .amami-jobs-postings {
+    margin: 0;
+    padding: 12px max(12px, var(--bp-safe-right, 0px)) max(13px, var(--bp-safe-bottom, 0px))
+      max(12px, var(--bp-safe-left, 0px));
+    grid-auto-rows: max(30.6%, 122px);
+    gap: 3.7% 12px;
+  }
+  .amami-jobs .amami-job-posting {
+    padding: 4px;
+  }
+  .amami-job-number {
+    font-size: 16px;
+    top: 5px;
+    left: 5px;
+  }
+  .amami-job-pin {
+    width: 21px;
+    top: -7px;
+  }
+  .amami-job-strip {
+    font-size: clamp(14px, 3.9cqw, 21px);
+    padding: 0.45em 0.24em 0.22em;
+  }
+  .amami-job-strip > .amami-map-icon {
+    width: 14px;
+  }
+  .amami-job-strip small {
+    font-size: clamp(10px, 2.75cqw, 13px);
+  }
+  .amami-job-detail {
+    margin: 11px 11px max(14px, var(--bp-safe-bottom, 0px));
+    gap: 9px;
+  }
+  .amami-job-detail-nav {
+    font-size: 12px;
+  }
+  .amami-job-turn {
+    gap: 7px;
+  }
+  .amami-job-turn button {
+    width: 39px;
+  }
+  .amami-job-summary {
+    display: block;
+    color: var(--jobs-hint);
+    margin: 0.48em 0 0.25em;
+    font-size: 13px;
+  }
+  .amami-job-sheet > .job-print {
+    min-height: clamp(90px, 16cqh, 190px);
+  }
+  .amami-job-description {
+    padding: 10px 4px 0;
+  }
+  .amami-job-name {
+    font-size: 1.23em;
+    gap: 0.45em;
+  }
+  .amami-job-name small,
+  .amami-job-name > strong {
+    font-size: 11px;
+  }
+  .amami-job-actions {
+    gap: 6px;
+    padding-top: 8px;
+  }
+  .amami-job-actions button {
+    min-height: 44px;
+    font-size: 13px;
+    padding: 0.62em 0.45em;
+    gap: 3px;
+  }
+  .amami-job-location {
+    margin-top: 0.65em;
+  }
+  .amami-job-description li {
+    font-size: 13px;
+  }
+  .amami-job-description ul {
+    margin: 0.45em 0 0;
+    padding: 0.43em 0 0;
+  }
+}
+@container amami-jobs (width <= 355px) {
+  .amami-job-strip > .amami-map-icon,
+  .amami-job-name > strong {
+    display: none;
+  }
+  .amami-job-strip {
+    font-size: 13px;
+  }
+  .amami-job-actions button {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+}
+@container amami-jobs (width >= 560px) and (height <= 500px) {
+  .amami-jobs-board {
+    padding: calc(5px + var(--bp-safe-top, 0px)) 4.68cqw max(6px, var(--bp-safe-bottom, 0px))
+      max(8px, var(--bp-safe-left, 0px));
+  }
+  .amami-jobs-header {
+    gap: 8px;
+    padding-block: 0;
+  }
+  .amami-jobs-header .amami-jobs-back {
+    width: 39px;
+    height: 33px;
+    font-size: 16px;
+  }
+  .amami-jobs-header h1 {
+    font-size: clamp(20px, 3.2cqw, 26px);
+  }
+  .amami-jobs-horn {
+    width: 40px;
+    height: 34px;
+  }
+  .amami-jobs-count {
+    font-size: 11px;
+  }
+  .amami-jobs-filters {
+    padding-block: 5px 1px;
+    font-size: 12px;
+  }
+  .amami-jobs-filters button {
+    min-height: 31px;
+    padding-block: 4px;
+  }
+  .amami-jobs-postings {
+    padding-top: 13px;
+    grid-auto-rows: max(46.5%, 114px);
+    gap: 5% 10px;
+  }
+  .amami-job-strip {
+    font-size: 14px;
+  }
+  .amami-job-strip small {
+    font-size: 10px;
+  }
+  .amami-jobs .amami-job-posting {
+    padding: 4px;
+  }
+  .amami-job-pin {
+    width: 21px;
+    top: -7px;
+  }
+  .amami-job-number {
+    font-size: 15px;
+  }
+  .amami-jobs-service {
+    min-height: 116px;
+    padding: 42px 3.6cqw 20px 2.5cqw;
+    font-size: clamp(14px, 2.05cqw, 18px);
+  }
+  .amami-jobs-attendant {
+    font-size: 12px;
+  }
+  .amami-job-detail {
+    padding: 7px;
+    margin: 7px 5px 4px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .amami-job-detail-nav {
+    font-size: 12px;
+  }
+  .amami-job-detail-nav button {
+    min-height: 31px;
+    padding: 5px 11px;
+  }
+  .amami-job-sheet > .job-print {
+    min-height: max(65px, 15cqh);
+  }
+  .amami-job-description {
+    padding: 8px 6px;
+  }
+  .amami-job-name {
+    font-size: 1.1em;
+  }
+  .amami-job-name > strong,
+  .amami-job-name small {
+    font-size: 11px;
+  }
+  .amami-job-location {
+    margin-top: 0.4em;
+  }
+  .amami-job-description ul {
+    margin: 0.42em 0 0;
+    padding: 0.35em 0 0;
+  }
+  .amami-job-actions {
+    padding-top: 5px;
+  }
+  .amami-job-actions button {
+    padding: 6px;
+  }
+}
+@container amami-jobs (height <= 500px) and (560px <= width <= 675px) {
+  .amami-jobs-horn,
+  .amami-job-strip > .amami-map-icon,
+  .amami-job-name > strong {
+    display: none;
+  }
+  .amami-job-strip {
+    font-size: 13px;
+  }
+  .amami-job-actions button {
+    font-size: 12px;
+    gap: 3px;
+  }
+}
+:is(.is-midnight-ui, .theme-midnight) .amami-jobs {
+  --jobs-ink: #fff9e2;
+  --jobs-hint: #d1dcf3;
+  --jobs-board: #092e45;
+  --jobs-sheet: #142949;
+  --jobs-rule: #567291;
+  color-scheme: dark;
+}
+:is(.is-midnight-ui, .theme-midnight) .amami-jobs-background {
+  filter: brightness(0.78) saturate(0.89);
+}
+:is(.is-midnight-ui, .theme-midnight) .amami-jobs .job-print {
+  filter: brightness(0.86);
+}
+:is(.is-midnight-ui, .theme-midnight) .amami-jobs .amami-job-posting {
+  box-shadow:
+    0 0 0 1px #508ba5,
+    1px 5px #02132e98;
+}
+:is(.is-midnight-ui, .theme-midnight) .amami-jobs .amami-job-description li .amami-map-icon {
+  color: #ffe273;
+}
+:is(.is-midnight-ui, .theme-midnight) .amami-jobs .amami-job-error {
+  color: #ff8796;
+}
+@media (prefers-reduced-motion: reduce) {
+  .amami-jobs * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

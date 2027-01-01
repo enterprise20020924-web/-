@@ -1,0 +1,139 @@
+/* Coordinates are relative to the stage. Portraits keep their native aspect ratio.
+   The dialogue is always foreground, independent of the person in focus. */
+.ContentChatRenderer .bp-galgame-screen[data-camera] {
+  --left-x: 31cqw;
+  --right-x: 69cqw;
+  --left-zoom: .96;
+  --right-zoom: .96;
+  --left-y: 8cqh;
+  --right-y: 9.5cqh;
+  --dolly: 1.04;
+  --pan: 0%;
+  --lens: 0px;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera] .bp-galgame-scene-bg {
+  transform: scale(var(--dolly)) translateX(var(--pan));
+  transition: transform .74s var(--tide-ease);
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera] .bp-galgame-scene-bg .bp-scene-background-image {
+  filter: blur(var(--lens)) saturate(1.05);
+}
+.ContentChatRenderer.is-midnight-ui .bp-galgame-screen[data-camera] .bp-galgame-scene-bg .bp-scene-background-image {
+  filter: brightness(.53) saturate(1.26) hue-rotate(17deg) blur(var(--lens));
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera] .bp-galgame-sprites { z-index: 0; }
+.ContentChatRenderer .bp-galgame-screen[data-camera] .cast-ripple { display: none; }
+.ContentChatRenderer .bp-galgame-screen[data-camera] .tide-dialogue.has-route {
+  isolation: isolate;
+  z-index: 5;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera] .tide-dialogue.has-route .tide-line { margin-right: 33%; }
+.ContentChatRenderer .bp-galgame-screen[data-camera] .tide-dialogue.has-route :is(.tide-ink,.tide-film:not(.is-crossing),.tidal-rim) {
+  height: 127%;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera] .bp-galgame-sprites .bp-actor-sprite {
+  --place: var(--left-x);
+  --level: var(--left-y);
+  --zoom: var(--left-zoom);
+  width: min(25cqw, 42cqh);
+  height: 100cqh;
+  inset: 0 auto auto 50%;
+  translate: -50% 0;
+  transform-origin: center top;
+  transform: translate3d(calc(var(--place) - 50cqw), var(--level), 0) scale(var(--zoom));
+  transition: transform .6s var(--tide-ease), opacity .32s ease-out, filter .5s;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera] .bp-galgame-sprites .bp-actor-sprite.is-npc {
+  --place: var(--right-x);
+  --level: var(--right-y);
+  --zoom: var(--right-zoom);
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera] .bp-actor-sprite .bp-actor-portrait {
+  filter: drop-shadow(2px 7px 7px #01154747);
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera] .bp-actor-sprite.is-muted .bp-actor-portrait {
+  filter: saturate(.82) brightness(.88) drop-shadow(2px 5px 5px #01154733);
+}
+.ContentChatRenderer.is-midnight-ui .bp-galgame-screen[data-camera] .bp-galgame-sprites {
+  filter: brightness(.92);
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera]:not(.has-pair) { --left-x: 50cqw; }
+.ContentChatRenderer .bp-galgame-screen[data-camera][data-shot='wide'] {
+  --dolly: 1.015;
+  --left-zoom: .708;
+  --left-y: 2.8cqh;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera][data-target='user'] { --pan: 2.15%; }
+.ContentChatRenderer .bp-galgame-screen[data-camera][data-target='npc'] { --pan: -2.15%; }
+.ContentChatRenderer .bp-galgame-screen[data-camera][data-shot='medium'] {
+  --dolly: 1.1;
+  --lens: 1.65px;
+}
+.ContentChatRenderer .bp-galgame-screen[data-shot='medium'].has-pair[data-target='user'] {
+  --left-x: 37cqw;
+  --right-x: 75cqw;
+  --right-y: 10cqh;
+}
+.ContentChatRenderer .bp-galgame-screen[data-shot='medium'].has-pair[data-target='npc'] {
+  --right-x: 63cqw;
+  --left-x: 25cqw;
+  --left-y: 10cqh;
+}
+.ContentChatRenderer .bp-galgame-screen[data-shot='medium'][data-target='user'] { --left-zoom: 1.29; }
+.ContentChatRenderer .bp-galgame-screen[data-shot='medium'][data-target='npc'] { --right-zoom: 1.29; }
+.ContentChatRenderer .bp-galgame-screen[data-camera][data-shot='close'] {
+  --left-x: 50cqw;
+  --right-x: 50cqw;
+  --dolly: 1.23;
+  --lens: 3.5px;
+}
+.ContentChatRenderer .bp-galgame-screen[data-shot='close'][data-target='user'] {
+  --left-zoom: 1.91;
+  --right-x: 113cqw;
+}
+.ContentChatRenderer .bp-galgame-screen[data-shot='close'][data-target='npc'] {
+  --right-zoom: 1.91;
+  --left-x: -13cqw;
+}
+.ContentChatRenderer .bp-galgame-screen[data-shot='close'] .bp-galgame-sprites .is-muted {
+  opacity: 0;
+  pointer-events: none;
+}
+.ContentChatRenderer .bp-galgame-screen[data-camera][data-shot='over'] {
+  --dolly: 1.17;
+  --lens: 2.7px;
+}
+.ContentChatRenderer .bp-galgame-screen[data-shot='over'][data-target='user'] {
+  --left-x: 40cqw;
+  --left-zoom: 1.55;
+  --right-x: 96cqw;
+  --right-zoom: 1.98;
+  --right-y: 3cqh;
+}
+.ContentChatRenderer .bp-galgame-screen[data-shot='over'][data-target='npc'] {
+  --left-x: 4cqw;
+  --left-zoom: 1.98;
+  --left-y: 3cqh;
+  --right-x: 60cqw;
+  --right-zoom: 1.55;
+}
+.ContentChatRenderer .bp-galgame-screen[data-shot='over'] .bp-galgame-sprites .bp-actor-sprite.is-muted {
+  filter: blur(2.5px) brightness(.58) saturate(.8);
+}
+@container theatre (max-width: 820px) {
+  .ContentChatRenderer .bp-galgame-screen[data-camera] {
+    --left-y: 11cqh;
+    --right-y: 11cqh;
+  }
+}
+@container theatre (max-height: 450px) {
+  .ContentChatRenderer .bp-galgame-screen[data-camera][data-shot='wide'] { --left-zoom: .63; }
+  .ContentChatRenderer .bp-galgame-screen[data-camera][data-shot='close'] {
+    --left-zoom: 1.65;
+    --right-zoom: 1.65;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ContentChatRenderer .bp-galgame-screen[data-camera] .bp-galgame-sprites .bp-actor-sprite,
+  .ContentChatRenderer .bp-galgame-screen[data-camera] .bp-galgame-scene-bg { transition: none; }
+}

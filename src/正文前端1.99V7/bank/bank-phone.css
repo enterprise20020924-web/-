@@ -1,0 +1,218 @@
+.kisaragi-bank.moon-desk {
+  --wine: #9c2545;
+  --figure: 'Bahnschrift', 'Arial', sans-serif;
+  position: absolute; inset: 0; z-index: 6; container: moon / size;
+  display: flex; flex-direction: column; overflow: hidden;
+  background: radial-gradient(ellipse at 12% 18%, #e2b88128, transparent 78%), var(--hh-bed);
+  font-variant-numeric: tabular-nums;
+}
+.moon-desk :where(h3,p,dl,dd) { margin: 0; padding: 0; border: 0; color: inherit; }
+.moon-desk :where(button,select,input) { font: inherit; color: inherit; background: none; border: none; margin: 0; }
+.moon-desk button { display: flex; align-items: center; justify-content: center; padding: 0; gap: 5px; cursor: pointer; font-weight: 650; touch-action: manipulation; }
+.moon-desk button:active:not(:disabled) { filter: brightness(.87); transform: scale(.98); }
+.moon-desk .amami-map-icon { width: 18px; height: 18px; flex: none; stroke-width: 2; }
+.moon-desk .kisaragi-moon { width: 28px; height: 28px; flex: none; }
+.moon-desk .kisaragi-bank-header {
+  flex: none; position: relative; isolation: isolate; display: grid; grid-template-columns: auto minmax(0,1fr) auto;
+  align-items: center; height: 57px; gap: 10px; padding: 0 max(13px,var(--bp-safe-right,0px)) 4px max(9px,var(--bp-safe-left,0px));
+  color: #fff4d5; line-height: 1.2;
+}
+.moon-sky { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; }
+.moon-desk .kisaragi-back { border: 1px solid #f5cd8a99; border-radius: 20px; background: #601531a1; padding: 0 10px; font-size: 13px; min-height: 38px; }
+.moon-desk .kisaragi-bank-brand strong { font: 850 18px/1.25 'Songti SC','Noto Serif SC','SimSun',serif; letter-spacing: .09em; white-space: nowrap; }
+.moon-desk .kisaragi-wallet { display: flex; align-items: center; gap: 4px; color: #f6d99d; font: bold 12px/1.2 var(--figure); max-width: 44cqw; }
+.moon-desk .kisaragi-wallet strong { line-height: 1; font-size: 16px; overflow-wrap: anywhere; }
+.moon-desk .kisaragi-wallet small { display: none; }
+.moon-desk .kisaragi-bank-layout {
+  flex: 1; min-height: 0; display: grid; grid-template-areas: 'switch' 'form'; grid-template-rows: auto minmax(0,1fr);
+  grid-template-columns: minmax(0,1fr);
+}
+.moon-desk .kisaragi-page-switch {
+  grid-area: switch; display: flex; gap: 6px; padding: 5px 12px;
+}
+.moon-desk .kisaragi-page-switch button {
+  flex: 1; height: 43px; color: var(--hh-detail); border: 1px solid var(--hh-rule); border-radius: 24px;
+  background: var(--hh-paper); font-size: 14px;
+}
+.moon-desk .kisaragi-page-switch button[aria-pressed=true] { color: #fff0c4; background: linear-gradient(123deg,#77203d,#aa2949); border-color: #b99a5d; box-shadow: inset 0 0 0 2px #7f1a36,inset 0 0 0 3px #e8c68e6e; }
+.moon-desk .kisaragi-page-switch b { padding: 1px 6px; border-radius: 12px; color: #781933; background: #f8db9e; font-size: 12px; }
+.moon-desk .kisaragi-panel { grid-area: form; min-height: 0; display: flex; flex-direction: column; }
+.moon-desk .shows-account .kisaragi-application, .moon-desk .kisaragi-bank-layout:not(.shows-account) .kisaragi-account { display: none; }
+.moon-desk .kisaragi-panel-content { flex: 1; padding: 6px 12px 12px; }
+.moon-desk .kisaragi-rate {
+  display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; column-gap: 13px;
+  min-height: 95px; padding: 11px 27% 10px 13px; border-radius: 5px 19px 5px 5px; overflow: hidden;
+  background: radial-gradient(ellipse at 90% 15%, #46678c,transparent 58%),#172744;
+  color: #ffdfa3; position: relative; isolation: isolate; border: 1px solid #ae965e;
+}
+.moon-desk .kisaragi-rate::before {
+  content: ''; position: absolute; inset: 4px 30% 4px 4px; border-block: 1px solid #ffdf9e63; z-index: -1;
+  background: linear-gradient(117deg, transparent 38%, #fbf6dc0b 38% 64%, transparent 64%);
+}
+.moon-desk .moon-clerk {
+  position: absolute; z-index: -1; inset: 0 0 0 auto; width: 42%; height: 100%; object-fit: cover; object-position: 62% 11%;
+  mask-image: linear-gradient(107deg, transparent 16%, #000 53%);
+}
+.moon-desk .kisaragi-rate > div { grid-row: 1/3; align-self: center; display: grid; gap: 4px; }
+.moon-desk .kisaragi-rate small { color: #fff9ea; font-size: 13px; }
+.moon-desk .kisaragi-rate strong { font: bold 31px/1 var(--figure); }
+.moon-desk .kisaragi-rate strong span { font-size: .65em; }
+.moon-desk .kisaragi-rate p { font-size: 14px; color: #fff9ed; }
+.moon-desk .kisaragi-rate p span { display: block; font-size: 11px; color: #d6deed; font-weight: 500; }
+.moon-desk .kisaragi-open-note { font-size: 13px; border-bottom: 1px solid #f6dbad94; min-height: 36px; justify-self: start; }
+.moon-desk .kisaragi-fields { display: grid; gap: 9px; margin-top: 9px; }
+.moon-desk .kisaragi-fields > div, .moon-desk .kisaragi-account-rows, .moon-desk .kisaragi-schedule, .moon-desk .kisaragi-empty {
+  padding: 10px 12px; background: var(--hh-paper); border: 1px solid var(--hh-rule); border-radius: 5px 14px 5px 5px;
+  box-shadow: 0 2px 3px #1124400a;
+}
+.moon-desk .kisaragi-field-label { display: flex; align-items: center; gap: 11px; color: var(--hh-ink); font: 700 14px/1.5 var(--hh-face); }
+.moon-desk .kisaragi-field-label small { color: var(--hh-detail); font-size: 12px; font-weight: 500; }
+.moon-desk .kisaragi-amount-input, .moon-desk .kisaragi-term-control {
+  display: flex; align-items: center; margin-block: 6px; gap: 10px; min-height: 46px;
+  border-radius: 6px; border: 1px solid var(--hh-rule); background: var(--hh-frost);
+}
+.moon-desk .kisaragi-amount-input { padding-left: 10px; }
+.moon-desk .kisaragi-amount-input:focus-within { border-color: var(--hh-accent); }
+.moon-desk .kisaragi-amount-input input {
+  min-width: 0; width: 100%; height: 44px; padding: 0; background: transparent; box-shadow: none;
+  border: 0; color: var(--hh-ink); font: 700 23px/1 var(--figure);
+}
+.moon-desk .kisaragi-term-control { justify-content: space-between; }
+.moon-desk .kisaragi-term-control button { background: #1f3355; color: #ffedbf; width: 53px; height: 44px; border-radius: 6px; }
+.moon-desk .kisaragi-term-control strong { font: 700 23px/1 var(--figure); margin-right: 5px; }
+.moon-desk :is(.kisaragi-presets,.kisaragi-term-presets,.kisaragi-mode-choice) { display: flex; gap: 6px; }
+.moon-desk .kisaragi-mode-choice { margin-top: 9px; }
+.moon-desk :is(.kisaragi-presets,.kisaragi-term-presets,.kisaragi-mode-choice) button {
+  flex: 1; min-height: 40px; color: var(--hh-ink); border: 1px solid var(--hh-rule);
+  background: var(--hh-frost); border-radius: 7px; font-size: 13px;
+}
+.moon-desk :is(.kisaragi-presets,.kisaragi-term-presets,.kisaragi-mode-choice) button.active {
+  background: #ffeecc; color: #84213c; border-color: #bc9058; box-shadow: inset 0 -3px #daae72;
+}
+.moon-desk .kisaragi-rule { font: 500 13px/1.65 var(--hh-face); color: var(--hh-detail); margin: 9px 4px 0; }
+.moon-desk .kisaragi-application-action, .moon-desk .kisaragi-repayment-actions {
+  border-top: 1px solid #d6b479; background: linear-gradient(112deg,#122442,#273753);
+  display: grid; flex: none; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 12px;
+  padding: 11px max(13px,var(--bp-safe-right,0px)) max(11px,var(--bp-safe-bottom,0px)) 13px;
+  color: #fff4dc; box-shadow: 0 -4px 12px #10203f1b;
+}
+.moon-desk .kisaragi-quote { display: grid; gap: 4px; font-size: 12px; }
+.moon-desk .kisaragi-quote > div { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; column-gap: 6px; }
+.moon-desk .kisaragi-quote strong { color: #ffdf99; font: 700 17px/1.2 var(--figure); }
+.moon-desk .kisaragi-quote small { font-size: 12px; }
+.moon-desk button.kisaragi-primary, .moon-desk button.kisaragi-secondary {
+  border: 1px solid #bb9359; background: linear-gradient(145deg,#fffbef,#f1d5a0);
+  box-shadow: inset 0 0 0 2px #fff1d5, inset 0 0 0 3px #ae895a; border-radius: 25px;
+  color: #601d34; font-weight: 750; min-height: 47px; padding: 6px 14px;
+}
+.moon-desk button.kisaragi-secondary { color: var(--hh-ink); background: var(--hh-frost); box-shadow: none; border-color: var(--hh-rule); }
+.moon-desk .kisaragi-contract-heading, .moon-desk .kisaragi-account-total, .moon-desk .kisaragi-account-footnote,
+.moon-desk .kisaragi-progress > div:first-child, .moon-desk .kisaragi-next-payment, .moon-desk dl div, .moon-desk .kisaragi-repaid {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+.moon-desk .kisaragi-contract-heading { padding: 0 1px 10px; min-height: 46px; }
+.moon-desk .kisaragi-status { flex: none; font-size: 13px; background: var(--wine); color: #fff7da; border-radius: 5px; padding: 5px 10px; }
+.moon-desk .kisaragi-status.settled { background: #22615d; }
+.moon-desk select { min-width: 0; padding: 7px; border: 1px solid var(--hh-edging); background: var(--hh-paper); color: var(--hh-ink); height: 42px; border-radius: 6px; font-size: 15px; }
+.moon-desk .kisaragi-account-total { padding: 12px; background: linear-gradient(125deg,#6e1a37,#a32546 62%,#811f41); color: #fff5df; border-radius: 6px 16px 0 0; }
+.moon-desk .kisaragi-account-total strong { font-size: 21px; color: #ffe5a8; }
+.moon-desk .kisaragi-account-rows { padding-block: 4px; border-radius: 0 0 6px 6px; }
+.moon-desk dl div { min-height: 37px; padding: 5px 0; }
+.moon-desk dl div + div { border-top: 1px dashed var(--hh-rule); }
+.moon-desk dt { flex: none; color: var(--hh-detail); }
+.moon-desk dd { font-weight: 700; text-align: right; }
+.moon-desk .kisaragi-progress { padding: 9px 6px 2px; }
+.moon-desk .kisaragi-progress-track { height: 6px; margin-top: 6px; background: var(--hh-rule); border-radius: 8px; overflow: hidden; }
+.moon-desk .kisaragi-progress-track i { display: block; height: 100%; background: #bd8e4b; }
+.moon-desk .kisaragi-next-payment, .moon-desk .kisaragi-repaid { margin-top: 10px; padding: 12px; background: var(--hh-paper); }
+.moon-desk .kisaragi-next-payment span small { display: block; font-size: 12px; color: var(--hh-detail); }
+.moon-desk .kisaragi-next-payment strong { color: var(--hh-accent); font-size: 18px; }
+.moon-desk .kisaragi-repaid { justify-content: center; color: var(--hh-blue); }
+.moon-desk .kisaragi-repayment-actions { position: sticky; z-index: 1; bottom: 0; grid-template-columns: minmax(0,1fr) auto; border-radius: 7px; padding: 9px; }
+.moon-desk .kisaragi-repayment-actions button { font-size: 13px; }
+.moon-desk .kisaragi-repayment-actions .kisaragi-secondary { flex-direction: column; line-height: 1.16; gap: 2px; }
+.moon-desk .kisaragi-empty { display: grid; justify-items: center; gap: 11px; padding-block: 22px; }
+.moon-desk .kisaragi-empty .kisaragi-moon { width: 56px; height: 56px; }
+.moon-desk .kisaragi-empty h3 { font-size: 18px; }
+.moon-desk .kisaragi-plan-preview > span { display: block; font-weight: 700; padding: 14px 0 6px; }
+.moon-desk .kisaragi-schedule { margin-top: 10px; padding-block: 2px; }
+.moon-desk .kisaragi-schedule summary { display: flex; justify-content: space-between; align-items: center; min-height: 44px; cursor: pointer; }
+.moon-desk .kisaragi-schedule summary::-webkit-details-marker { display: none; }
+.moon-desk .kisaragi-schedule[open] summary svg { transform: rotate(90deg); }
+.moon-desk .kisaragi-schedule-list > div { display: grid; align-items: center; grid-template-columns: auto 1fr auto; gap: 10px; border-top: 1px solid var(--hh-rule); padding: 9px 0; font-size: 13px; }
+.moon-desk .kisaragi-schedule-list small { display: block; color: var(--hh-detail); font-size: 12px; }
+.moon-desk .kisaragi-account-footnote { font-size: 12px; margin-top: 9px; color: var(--hh-detail); }
+.moon-desk .kisaragi-bill, .moon-desk .moon-veil {
+  position: absolute; inset: 0; z-index: 9; display: grid; justify-items: center; align-items: end; padding: 10px;
+  background: #091229b8; grid-template-rows: minmax(0,1fr); grid-template-columns: minmax(0,1fr);
+}
+.moon-desk .kisaragi-veil { position: absolute; inset: 0; background: transparent; width: 100%; height: 100%; }
+.moon-desk .kisaragi-note, .moon-desk .moon-sign {
+  position: relative; isolation: isolate; width: min(100%, 480px); max-height: 100%; overflow: auto; overscroll-behavior: contain;
+  border: 1px solid #d0b587; border-radius: 17px 17px 8px 8px; color: var(--hh-ink); background: var(--hh-paper); padding: 0 15px 13px;
+}
+.moon-desk .kisaragi-note header, .moon-desk .moon-sign header {
+  background: linear-gradient(130deg,#761a39,#a32648 73%,#77203c); color: #fff0d6; display: flex;
+  align-items: center; gap: 10px; margin: 0 -15px 11px; padding: 6px 10px 6px 14px; min-height: 54px; font-size: 13px;
+}
+.moon-desk .kisaragi-note header strong, .moon-desk .moon-sign header strong { font: 700 17px/1.3 var(--hh-face); }
+.moon-desk .moon-sign footer, .moon-desk .kisaragi-note footer { display: flex; align-items: center; gap: 8px; justify-content: space-between; margin-top: 10px; border-top: 1px solid var(--hh-edging); padding-top: 11px; }
+.moon-desk .moon-sign footer button { flex: 1; }
+.moon-desk .moon-sign dl div:last-child dd, .moon-desk .kisaragi-note footer strong { font-size: 18px; color: var(--hh-accent); }
+.moon-desk .kisaragi-panel-art, .moon-desk .kisaragi-ruler-caption { display: none; }
+.moon-desk .kisaragi-note-close { margin-left: auto; width: 40px; height: 40px; border-radius: 50%; background: #fff1; }
+.moon-desk .kisaragi-ruler { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; touch-action: pan-x; padding-bottom: 6px; }
+.moon-desk .kisaragi-ruler button { flex: 1 0 39px; flex-direction: column; color: var(--hh-detail); padding: 4px; border-radius: 5px; }
+.moon-desk .kisaragi-ruler button[aria-pressed=true] { color: #812344; background: #ffebc4; }
+.moon-desk .kisaragi-ruler svg { width: 100%; height: 38px; }
+.moon-desk .kisaragi-stub { display: flex; align-items: center; gap: 8px; margin-top: 9px; }
+.moon-desk .kisaragi-note-body { flex: 1; display: grid; gap: 6px; }
+.moon-desk .kisaragi-note-body :is(div,p) { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.moon-desk .kisaragi-note-body p { font-size: 13px; color: var(--hh-detail); }
+.moon-desk .kisaragi-notice { position: absolute; inset: 18% 8% auto; z-index: 12; padding: 12px; text-align: center; background: #162338f7; color: #ffeac4; border-block: 1px solid #dbbd84; pointer-events: none; }
+@container moon (max-width: 357px) {
+  .moon-desk .kisaragi-bank-header { gap: 6px; }
+  .moon-desk .kisaragi-bank-brand strong { letter-spacing: 0; font-size: 16px; }
+  .moon-desk .kisaragi-rate { column-gap: 10px; padding-right: 19%; }
+  .moon-desk .kisaragi-rate p span { display: none; }
+  .moon-desk .kisaragi-wallet { gap: 2px; }
+  .moon-desk .kisaragi-wallet strong { font-size: 14px; }
+  .moon-desk .kisaragi-wallet .kisaragi-moon { width: 20px; height: 20px; }
+  .moon-desk button.kisaragi-primary { padding-inline: 10px; }
+}
+@container moon (min-width: 550px) and (orientation: landscape) {
+  .moon-desk .kisaragi-bank-header { height: 46px; }
+  .moon-desk .kisaragi-wallet small { display: inline; font: 500 13px/1 var(--hh-face); }
+  .moon-desk .kisaragi-bank-layout { grid-template-areas: 'switch form'; grid-template-columns: minmax(126px,21%) minmax(0,1fr); grid-template-rows: minmax(0,1fr); }
+  .moon-desk .kisaragi-page-switch { background: #1a2b47; flex-direction: column; padding: 10px 7px; }
+  .moon-desk .kisaragi-page-switch button { flex: none; border-radius: 7px 18px 18px 7px; font-size: 13px; }
+  .moon-desk .kisaragi-panel-content { padding: 6px 9px 9px; }
+  .moon-desk .kisaragi-rate {
+    position: absolute; left: 6px; bottom: 9px; width: calc(max(126px,21%) - 12px); height: calc(100% - 162px);
+    min-height: 0; grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) auto; align-items: end;
+    padding: 4px; text-align: center; border-radius: 10px;
+  }
+  .moon-desk .kisaragi-rate > div { grid-row: auto; display: flex; align-items: baseline; justify-content: center; gap: 5px; align-self: end; }
+  .moon-desk .kisaragi-rate strong { font-size: 18px; }
+  .moon-desk .moon-clerk { width: 100%; object-position: 61% 17%; mask-image: linear-gradient(#000 0%,#0008 57%,transparent 82%); }
+  .moon-desk .kisaragi-rate p { display: none; }
+  .moon-desk .kisaragi-open-note { justify-self: center; }
+  .moon-desk .kisaragi-fields { grid-template-columns: repeat(2, minmax(0,1fr)); margin: 0; }
+  .moon-desk .kisaragi-fields > div { padding: 6px 9px; }
+  .moon-desk .kisaragi-field-label { gap: 6px; font-size: 13px; }
+  .moon-desk .kisaragi-field-label small { font-size: 11px; }
+  .moon-desk .kisaragi-application-action { padding: 6px 11px; }
+  .moon-desk .kisaragi-quote { display: flex; justify-content: space-around; }
+  .moon-desk .kisaragi-quote > div { display: grid; }
+  .moon-desk .kisaragi-term-presets button { font-size: 12px; }
+  .moon-desk .kisaragi-note, .moon-desk .moon-sign { border-radius: 12px; }
+  .moon-desk .kisaragi-bill, .moon-desk .moon-veil { align-items: center; }
+  .moon-desk .kisaragi-account-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+  .moon-desk .kisaragi-account-rows div:nth-child(2) { border-top: 0; }
+  .moon-desk .kisaragi-empty { display: flex; padding: 14px; }
+  .moon-desk .kisaragi-empty button { margin-left: auto; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .moon-desk .kisaragi-note, .moon-desk .moon-sign { animation: moon-receipt .2s ease-out; }
+}
+@keyframes moon-receipt { from { transform: translateY(14px); opacity: .38; } }

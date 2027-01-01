@@ -1,0 +1,422 @@
+/* The lettering and the reader stay upright while the paper angles behind them. */
+.bp-standalone-panel-content .bp-choice-options-mirror {
+  --flank: clamp(105px, 12.38cqi, 196px);
+  --frame-inset: clamp(13px, 1.7cqi, 28px);
+  --turn-gap: clamp(9px, 1.06cqi, 18px);
+  isolation: isolate;
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  padding: clamp(10px, 1.1cqi, 19px) 0 clamp(14px, 1.45cqi, 25px);
+  background: var(--brief-canvas);
+  overflow: clip;
+}
+.briefing-scene,
+.bp-choice-options-title svg,
+.bp-action-advice .advice-paper,
+.bp-choice-option-card .route-slip,
+.route-letter > svg,
+.route-wing > svg,
+.route-wing .wing-crop {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+.bp-choice-options-mirror .bp-choice-options-header {
+  display: flex;
+  align-items: center;
+  position: relative;
+  gap: clamp(3px, 0.6cqi, 14px);
+  padding: 0 var(--frame-inset);
+  margin-bottom: var(--turn-gap);
+}
+.bp-choice-options-mirror.has-cast .bp-choice-options-header {
+  padding: 0 calc(var(--flank) * 0.93) 0 calc(var(--flank) * 0.78);
+}
+.bp-choice-options-mirror .bp-choice-options-header:has(.route-rays) {
+  justify-content: center;
+}
+.bp-choice-options-header .route-rays {
+  position: absolute;
+  inset: 0 8%;
+  width: 84%;
+  height: 100%;
+  pointer-events: none;
+}
+.bp-choice-options-mirror .bp-choice-options-title {
+  flex: none;
+  position: relative;
+  isolation: isolate;
+  width: clamp(176px, 20.4cqi, 298px);
+  aspect-ratio: 234/72;
+  display: grid;
+  place-items: center;
+  padding: 0 3px 2px 0;
+  margin: 0;
+  color: #fff;
+  white-space: nowrap;
+  font: 1000 clamp(25px, 2.84cqi, 42px)/1 var(--bp-body-font);
+  letter-spacing: 0.035em;
+  transform: rotate(-3deg);
+}
+.bp-choice-options-title > span {
+  transform: skewX(-12deg);
+  -webkit-text-stroke: 0.028em currentColor;
+  text-shadow: 0.075em 0.085em var(--brief-primary);
+}
+.bp-action-advice {
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  position: relative;
+  flex: 1;
+  gap: clamp(10px, 1.1cqi, 19px);
+  min-width: 0;
+  padding: clamp(12px, 1.1cqi, 18px) 4.8% clamp(14px, 1.45cqi, 20px) 4%;
+  margin-right: 0.4%;
+}
+.bp-action-advice .advice-label {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3em;
+  padding: 0.32em 0.78em 0.4em;
+  clip-path: polygon(5% 0, 100% 0, 94% 90%, 65% 89%, 61% 100%, 0 94%);
+  background: var(--brief-primary);
+  font: 900 clamp(12px, 1.25cqi, 18px)/1.1 var(--bp-body-font);
+  color: #fff;
+  transform: skew(-7deg);
+  white-space: nowrap;
+}
+.advice-label svg {
+  width: 1.28em;
+  height: 1.28em;
+}
+.bp-standalone-panel-content .bp-action-advice p {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  color: var(--brief-text);
+  text-shadow: none;
+  font: 650 calc(clamp(14px, 1.44cqi, 20px) * var(--bp-reading-scale, 1))/1.54 var(--bp-body-font);
+}
+.bp-route-stage {
+  position: relative;
+  padding: 0 var(--frame-inset);
+}
+.has-cast .bp-route-stage {
+  padding-inline: var(--flank);
+}
+.bp-standalone-panel-content .bp-choice-options-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--turn-gap) clamp(8px, 1.25cqi, 22px);
+}
+.bp-choice-option-card:last-child:nth-child(odd) {
+  grid-column: 1/-1;
+}
+.route-wing {
+  --wing-deep: var(--brief-ink);
+  --wing-color: var(--brief-primary);
+  --wing-strike: var(--brief-edge);
+  position: absolute;
+  z-index: 0;
+  isolation: isolate;
+  top: 50%;
+  width: calc(var(--flank) * 1.14);
+  aspect-ratio: 170 / 208;
+  transform: translateY(-50%);
+  pointer-events: none;
+  user-select: none;
+}
+.wing-arona {
+  left: 0;
+}
+.wing-plana {
+  right: 0;
+  --wing-strike: var(--brief-punch);
+  --wing-color: var(--brief-rival);
+}
+.wing-plana > svg {
+  transform: scaleX(-1);
+}
+.route-wing .wing-crop {
+  z-index: 0;
+  overflow: hidden;
+  clip-path: polygon(0 0, 100% 0, 100% 78%, 74% 85%, 14% 91%, 0 85%);
+}
+.wing-plana .wing-crop {
+  clip-path: polygon(0 0, 100% 0, 100% 85%, 86% 91%, 26% 85%, 0 78%);
+}
+.route-wing > .wing-ink {
+  z-index: 1;
+}
+.bp-standalone-panel-content .wing-crop > img {
+  position: absolute;
+  display: block;
+  width: 169%;
+  aspect-ratio: 1;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  max-inline-size: none;
+  top: 0;
+  left: 46%;
+  translate: -50% 0;
+  rotate: -5deg;
+  transform-origin: 50% 48%;
+  filter: drop-shadow(1.5px 0 0 white) drop-shadow(-1.5px 0 0 white) drop-shadow(2px 3px 0 var(--brief-ink));
+}
+.bp-standalone-panel-content .wing-plana .wing-crop > img {
+  top: -0.3%;
+  left: 55%;
+  width: 161%;
+  rotate: 5deg;
+}
+.bp-standalone-panel-content .bp-choice-option-card {
+  --route-paper: var(--brief-paper);
+  --route-accent: var(--brief-edge);
+  --route-seal: var(--brief-primary);
+  --route-line: var(--brief-primary);
+  --badge: clamp(53px, 5.9cqi, 88px);
+  --arrow: clamp(29px, 3.11cqi, 47px);
+  position: relative;
+  isolation: isolate;
+  align-items: center;
+  display: grid;
+  grid-template-columns: var(--badge) minmax(0, 1fr) var(--arrow);
+  column-gap: clamp(4px, 0.42cqi, 7px);
+  width: 100%;
+  min-width: 0;
+  min-height: clamp(68px, 6.85cqi, 105px);
+  margin: 0;
+  padding: 0 clamp(12px, 1.22cqi, 22px) 0 0;
+  border: 0;
+  background: none;
+  color: var(--brief-text);
+  text-align: left;
+  font: 800 calc(clamp(14px, 1.48cqi, 22px) * var(--bp-reading-scale, 1))/1.48 var(--bp-body-font);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.bp-standalone-panel-content .bp-choice-option-card.is-plana {
+  --route-accent: var(--brief-punch);
+  --route-seal: var(--brief-rival);
+  --route-line: var(--brief-rival);
+}
+.bp-choice-option-card .route-letter {
+  position: relative;
+  display: grid;
+  align-self: stretch;
+  place-items: center;
+  padding: 0 13% 0.12em 0;
+  color: white;
+  font:
+    400 clamp(29px, 3.45cqi, 50px)/1 Impact,
+    'Bahnschrift Condensed',
+    sans-serif;
+}
+.route-letter span {
+  transform: skewX(-10deg) rotate(-3deg);
+  text-shadow: 0.065em 0.08em var(--brief-ink);
+}
+.bp-standalone-panel-content .bp-choice-option-card > strong {
+  min-width: 0;
+  padding: 0.78em 0 1.05em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  text-shadow: none;
+  font-weight: inherit;
+  letter-spacing: 0.006em;
+}
+.bp-choice-option-card .route-trigger {
+  display: block;
+  width: var(--arrow);
+  height: auto;
+  transform: translate(-3%, -5%);
+}
+.route-flight {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.bp-standalone-panel-content .bp-choice-option-card:is(:hover, :focus-visible, [aria-pressed='true']) {
+  --route-paper: var(--brief-ink);
+  --route-line: var(--brief-ink);
+  --route-accent: var(--brief-spark);
+  color: white;
+}
+.bp-standalone-panel-content .bp-choice-option-card.is-plana:is(:hover, :focus-visible, [aria-pressed='true']) {
+  --route-seal: var(--brief-punch-deep);
+}
+.bp-choice-option-card:is(:hover, :focus-visible, [aria-pressed='true']) .route-flight {
+  stroke-dashoffset: 0;
+}
+.bp-choice-option-card:is(:hover, :focus-visible, [aria-pressed='true']) .route-letter {
+  color: var(--brief-spark);
+}
+.bp-choice-option-card[aria-pressed='true'] .route-trigger {
+  --key-face: var(--brief-spark);
+  scale: 1.12;
+}
+.bp-choice-options-mirror button:focus-visible {
+  outline: 3px solid var(--brief-focus);
+  outline-offset: 2px;
+}
+.bp-choice-options-mirror .bp-choice-sex-battle-panel {
+  position: relative;
+  margin: var(--turn-gap) 0 0;
+  padding: 0 var(--frame-inset);
+}
+.bp-choice-options-mirror.has-cast .bp-choice-sex-battle-panel {
+  padding-inline: var(--flank);
+}
+.bp-choice-options-header + .bp-choice-sex-battle-panel {
+  margin-top: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bp-standalone-panel-content .bp-choice-option-card {
+    animation: brief-arrive 0.26s var(--bp-ease) backwards;
+    transition:
+      transform 0.19s var(--bp-ease),
+      color 0.12s;
+  }
+  .bp-choice-options-grid .bp-choice-option-card:nth-child(n + 3) {
+    animation-delay: 55ms;
+  }
+  .bp-choice-option-card .route-trigger,
+  .bp-choice-option-card .route-letter span {
+    transition: transform 0.24s cubic-bezier(0.15, 0.7, 0.23, 1.35);
+  }
+  .route-flight {
+    transition: stroke-dashoffset 0.33s var(--bp-ease);
+  }
+  .bp-standalone-panel-content .wing-crop > img {
+    transition:
+      scale 0.25s var(--bp-ease),
+      rotate 0.25s var(--bp-ease);
+  }
+  .bp-standalone-panel-content .bp-choice-option-card:is(:hover, :focus-visible) {
+    transform: translateY(-2px);
+  }
+  .bp-choice-option-card:is(:hover, :focus-visible) .route-trigger {
+    transform: translate(6%, -5%) rotate(-4deg);
+  }
+  .bp-choice-option-card:is(:hover, :focus-visible) .route-letter span {
+    transform: skewX(-9deg) rotate(3deg) scale(1.09);
+  }
+  .bp-standalone-panel-content .bp-choice-option-card:active {
+    transform: translateY(1px) scale(0.989);
+  }
+  .bp-route-stage:has(.is-arona:is(:hover, :focus-visible)) .wing-arona img {
+    scale: 1.055;
+    rotate: -1deg;
+  }
+  .bp-route-stage:has(.is-plana:is(:hover, :focus-visible)) .wing-plana img {
+    scale: 1.055;
+    rotate: 1deg;
+  }
+  @keyframes brief-arrive {
+    from {
+      opacity: 0;
+      translate: -13px 4px;
+    }
+  }
+}
+@container bp-host (max-width: 889px) {
+  .bp-choice-options-mirror.has-cast .bp-choice-options-header {
+    padding-inline: var(--frame-inset);
+  }
+  .bp-standalone-panel-content .bp-choice-options-mirror {
+    --flank: clamp(91px, 12cqi, 107px);
+  }
+  .bp-standalone-panel-content .bp-choice-option-card {
+    --badge: 51px;
+    --arrow: 29px;
+    padding-right: 12px;
+  }
+  .bp-action-advice .advice-label {
+    padding-inline: 0.64em;
+  }
+  .advice-label svg {
+    display: none;
+  }
+}
+@container bp-host (max-width: 799px) {
+  .bp-choice-options-mirror.has-cast .bp-route-stage,
+  .bp-choice-options-mirror.has-cast .bp-choice-sex-battle-panel {
+    padding-inline: var(--frame-inset);
+  }
+  .bp-choice-options-mirror.has-cast .bp-route-stage {
+    position: static;
+  }
+  .bp-choice-options-mirror .route-wing {
+    top: 2px;
+    width: clamp(53px, 8cqi, 64px);
+    transform: none;
+  }
+  .bp-choice-options-mirror.has-cast .bp-choice-options-header {
+    padding: 0 68px;
+    min-height: 58px;
+  }
+  .bp-choice-options-mirror .bp-choice-options-title {
+    width: 138px;
+    font-size: 20px;
+  }
+  .bp-action-advice .advice-label {
+    display: none;
+  }
+  .bp-action-advice {
+    padding: 10px 6% 14px;
+  }
+}
+@container bp-host (max-width: 685px) {
+  .bp-standalone-panel-content .bp-choice-options-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bp-choice-options-mirror .bp-choice-options-header {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 5px;
+  }
+  .bp-choice-options-mirror:has(.bp-action-advice) .route-wing {
+    width: 75px;
+  }
+  .bp-choice-options-mirror.has-cast .bp-choice-options-header {
+    padding-inline: 78px;
+  }
+  .bp-choice-options-mirror .bp-choice-options-title {
+    width: 155px;
+    font-size: 22px;
+  }
+  .bp-standalone-panel-content .bp-choice-option-card {
+    min-height: 58px;
+    --badge: 55px;
+    --arrow: 32px;
+  }
+  .bp-action-advice {
+    flex-basis: 100%;
+  }
+}
+@container bp-host (max-width: 490px) {
+  .bp-choice-options-mirror.has-cast .bp-choice-options-header {
+    padding: 0 10px;
+  }
+  .bp-choice-options-mirror.has-cast .route-wing {
+    width: 46px;
+    top: 4px;
+  }
+  .bp-standalone-panel-content .bp-choice-option-card {
+    --badge: 48px;
+    --arrow: 26px;
+    padding-right: 12px;
+  }
+}

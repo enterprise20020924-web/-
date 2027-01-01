@@ -1,0 +1,45 @@
+/* =========================================================
+   Midnight Refined Velvet-Obsidian Comic Mode (clean, high-craft contrast)
+   ========================================================= */
+.bp-chat-thread.is-midnight {
+  color-scheme: dark;
+  --p5-paper: linear-gradient(142deg, #05091d 0%, #091234 48%, #060a22 100%);
+  --p5-ink: #f4f9ff;
+}
+
+.bp-chat-thread.is-midnight .bp-chat-thread-viewport::-webkit-scrollbar-thumb {
+  background: rgba(36, 226, 248, 0.44);
+}
+
+.bp-chat-thread.is-midnight .bp-chat-thread-viewport::-webkit-scrollbar-thumb:hover {
+  background: rgba(36, 226, 248, 0.82);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .bp-chat-thread.is-midnight .bp-chat-thread-viewport {
+    scrollbar-color: rgba(36, 226, 248, 0.48) transparent;
+  }
+}
+.bp-chat-thread.is-midnight .bp-chat-narration {
+  color: #f4fbff;
+}
+
+.bp-chat-thread.is-midnight .bp-chat-latest-button {
+  background: #f43252;
+  border-color: #ffffff;
+  box-shadow: 5px 5px 0 #24e2f8;
+}
+
+.bp-chat-thread.is-midnight .bp-chat-latest-button:hover {
+  background: #24e2f8;
+  color: #060d30;
+  box-shadow: 7px 7px 0 #f43252;
+}
+
+.bp-chat-thread.is-midnight .bp-chat-empty-state {
+  color: #9cb8e4;
+}
+
+.bp-chat-thread.is-midnight .bp-chat-empty-state strong {
+  color: #ffffff;
+}

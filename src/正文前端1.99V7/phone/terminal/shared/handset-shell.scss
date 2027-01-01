@@ -1,0 +1,281 @@
+.status-bar-overlay.skylink-phone.sda-phone-ui.is-handset {
+  --hs-rail: #16243f;
+  --hs-foil: #c7ac7d;
+  --hs-gold: #ffe5a9;
+  --hs-cream: #fff6e0;
+  --hs-ui: 'MiSans','HarmonyOS Sans SC','PingFang SC','Microsoft YaHei',sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  &:not(.is-docked) {
+    background: #101b31ed !important;
+    pointer-events: auto !important;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    .status-bar-container { width: min(100%, 1140px); height: 100%; }
+    .phone-frame { border: 0; box-shadow: none; border-radius: 0; padding: 0; }
+    .phone-wallpaper, .phone-tint { border-radius: 0; }
+    .phone-device { filter: none; animation: none; }
+    .phone-device::before, .phone-device::after { display: none; }
+  }
+  .phone-frame {
+    --hs-bed: #e6eaef;
+    --hs-paper: #fdfcf7;
+    --hs-frost: #ecf0f5;
+    --hs-ink: #1c2a42;
+    --hs-hint: #53627a;
+    --hs-key: #2d587b;
+    --hs-rule: #bec7d2;
+    --hs-accent: #885f22;
+    --hs-danger: #a93452;
+    --sk-paper: var(--hs-paper);
+    --sk-soft: var(--hs-frost);
+    --sk-line: var(--hs-rule);
+    --sk-ink: var(--hs-ink);
+    --sk-muted: var(--hs-hint);
+    --sk-blue: var(--hs-key);
+    --phone-ink: var(--hs-ink);
+    --phone-accent: var(--hs-key);
+    --phone-accent-soft: #6196c217;
+    container: skylink / size;
+    &.theme-midnight {
+      --hs-bed: #0f192d;
+      --hs-paper: #1e2d46;
+      --hs-frost: #293953;
+      --hs-ink: #f6f7fa;
+      --hs-hint: #b9cae6;
+      --hs-key: #9fcefc;
+      --hs-rule: #4f6481;
+      --hs-accent: #ffda96;
+      --hs-danger: #ffacbd;
+      color-scheme: dark;
+    }
+  }
+  .phone-screen { width: 100%; padding: 0; border-radius: 0; }
+  .phone-frame :is(button,select,summary) { -webkit-tap-highlight-color: transparent; }
+  .phone-frame button:focus-visible { outline: 2px solid #d6a252; outline-offset: -3px; }
+  .phone-screen .app-page-shell {
+    flex: 1; margin: 0; border-radius: 0; min-width: 0;
+    background: radial-gradient(ellipse at top right,#72b1e51b,transparent 67%),var(--hs-bed);
+  }
+  &.is-docked .phone-frame:not(.is-page-backstreet) .phone-screen .app-page-shell {
+    background: color-mix(in srgb,var(--hs-bed) 86%,transparent);
+  }
+  .phone-frame .phone-screen .app-page-header {
+    isolation: isolate; display: flex; align-items: center; gap: 9px; flex: none; padding: 5px 10px;
+    height: 55px; min-height: 0; color: var(--hs-cream); font-family: var(--hs-ui);
+    background: linear-gradient(115deg,#19334f,#2a3d5d 46%,#1a2942); border-bottom: 1px solid var(--hs-foil);
+    &::after {
+      inset: auto 0 2px; z-index: -1; width: auto; height: 4px; background: #e4c689;
+      clip-path: polygon(0 75%,28% 75%,29% 0,30% 75%,61% 75%,62% 100%,0 100%);
+    }
+  }
+  .phone-screen .app-page-title { display: flex; align-items: center; justify-content: flex-start; gap: 6px; min-width: 0; flex: 1; color: inherit; }
+  .phone-frame .phone-screen .app-page-shell .app-page-header .app-page-title .app-page-title-copy > span {
+    font: 700 17px/1.25 var(--hs-ui); color: var(--hs-cream); white-space: nowrap; text-shadow: none;
+  }
+  .app-page-title .shittim-nav-app-icon { width: 31px; height: 31px; display: grid; place-items: center; }
+  .shittim-nav-app-icon img { width: 100%; height: 100%; object-fit: contain; }
+  .phone-screen .app-page-header .back-button, .orbit-picker, .orbit-dismiss, .orbit-location {
+    display: inline-flex; align-items: center; gap: 4px; justify-content: center; flex: none;
+    color: var(--hs-cream); background: #233a59e6; border: 1px solid #ecd29d8f; border-radius: 22px;
+    height: 40px; min-width: 0; width: auto; margin: 0; padding: 0 11px;
+    box-shadow: inset 0 0 0 2px #1726407a; font: 650 13px/1 var(--hs-ui); text-shadow: none;
+    svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    &:active { background: var(--hs-gold); color: #142644; }
+  }
+  .phone-screen .app-page-header .shittim-back-label { font: inherit; color: inherit; }
+  .phone-screen .status-content:not(.status-content-flush) {
+    padding: 10px 11px max(14px,var(--bp-safe-bottom,0px)); overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain;
+    scroll-padding-block: 10px 22px; scrollbar-gutter: auto; touch-action: pan-x pan-y; scrollbar-width: thin; scrollbar-color: var(--hs-foil) transparent;
+    background: none; color: var(--hs-ink); font: 500 14px/1.5 var(--phone-font-family); overflow-wrap: anywhere;
+  }
+  .orbit-launcher {
+    width: 100%; height: 100%; display: grid; grid-template-columns: minmax(0,1fr); gap: 11px; padding: 0 13px 16px;
+    grid-template-areas: 'scene' 'meters' 'mail' 'apps'; grid-template-rows: minmax(132px,1fr) auto auto minmax(175px,auto);
+    background: radial-gradient(ellipse at top right,#7598bc3d,transparent 80%),color-mix(in srgb,var(--hs-bed) 86%,transparent);
+    font-family: var(--phone-font-family); color: var(--hs-ink); overflow-y: auto; overscroll-behavior-y: contain;
+    .airmail { grid-area: mail; align-self: center; --airmail-height: 58px; }
+  }
+  .orbit-glimpse {
+    grid-area: scene; position: relative; isolation: isolate; overflow: hidden; margin-inline: -13px;
+    background: linear-gradient(115deg,#253860 0%,#7fbbd0);
+    &::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(110deg,#071833b8,transparent 74%),linear-gradient(transparent 53%,#172743ad); }
+    > img { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; object-fit: cover; object-position: center 33%; }
+    .orbit-etch { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .7; pointer-events: none; }
+    .orbit-dismiss { position: absolute; right: 11px; top: 11px; }
+    .orbit-light {
+      position: absolute; right: 11px; bottom: 12px; z-index: 2; display: flex; align-items: center;
+      padding: 4px 11px; min-height: 40px; gap: 6px; border-radius: 22px; border: 1px solid #f3d596aa;
+      font: 650 13px/1 var(--hs-ui); color: var(--hs-cream); background: #142842dd;
+      svg { width: 17px; height: 17px; color: var(--hs-gold); }
+    }
+    .orbit-location {
+      position: absolute; left: 12px; bottom: 12px; max-width: calc(100% - 108px); line-height: 1.3; gap: 7px;
+      span { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+      small { color: #fce3af; font-size: 12px; }
+    }
+  }
+  .phone-frame.has-custom-wallpaper {
+    .orbit-glimpse { background: none; }
+    .orbit-launcher { background: linear-gradient(transparent 25%,color-mix(in srgb,var(--hs-bed) 88%,transparent) 76%); }
+  }
+  .orbit-clock {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+    position: absolute; inset: 12% auto auto 15px; color: #fff7de; border: 0;
+    padding: 0; background: none; text-shadow: 0 2px 10px #142442a6;
+    strong { font: 750 clamp(33px,13cqw,60px)/1 'Bahnschrift',Arial,sans-serif; letter-spacing: .02em; }
+    span { font: 650 14px/1.25 var(--hs-ui); }
+  }
+  .orbit-gauges {
+    grid-area: meters; display: grid; grid-template-columns: 1.2fr 1fr; border-radius: 6px 16px 6px 6px;
+    color: var(--hs-cream); background: linear-gradient(116deg,#1c3454,#344f72 56%,#1c2e47 56%); border: 1px solid var(--hs-foil);
+    button {
+      display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px;
+      min-height: 68px; min-width: 0; border: 0; padding: 7px 13px; background: none; color: inherit;
+      strong { max-width: 100%; font: 750 17px/1.2 var(--phone-font-family); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      span { font: 550 13px/1.4 var(--phone-font-family); color: #cddcf4; }
+      &:last-child { align-items: flex-end; color: var(--hs-gold); }
+    }
+  }
+  .orbit-grid {
+    grid-area: apps; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); align-content: center;
+    padding: 6px 0; gap: clamp(6px,1.6cqh,19px) 3px; min-height: 0; overflow: hidden auto; overscroll-behavior-y: contain;
+    scrollbar-width: thin; scrollbar-color: var(--hs-foil) transparent; touch-action: pan-y;
+    button {
+      display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 6px;
+      background: none; color: inherit; border: 0; font: 650 13px/1.3 var(--phone-font-family);
+      margin: 0; min-width: 0; padding: 5px 1px; border-radius: 14px;
+      > span {
+        position: relative; display: grid; place-items: center; width: clamp(41px,min(15cqw,7.4cqh),65px); aspect-ratio: 1;
+        border-radius: 25%; border: 1px solid var(--hs-rule); background: linear-gradient(140deg,#fff3,transparent),var(--hs-paper);
+        box-shadow: 0 3px 5px #1935561f,inset 0 0 0 2px #fff5;
+      }
+      img,svg { width: 95%; height: 95%; object-fit: contain; }
+      svg { color: var(--hs-key); fill: none; stroke: currentColor; stroke-width: 1.7; }
+      &:active, &[aria-pressed=true] { background: color-mix(in srgb,var(--hs-foil) 27%,transparent); }
+    }
+    .orbit-dot { position: absolute; right: -2px; top: -2px; width: 11px; height: 11px; background: #ec5174; border: 2px solid #fff6ec; border-radius: 50%; }
+  }
+  .orbit-scrim {
+    position: absolute; z-index: 40; inset: 0; padding: 10px; display: grid; grid-template: minmax(0,1fr) / minmax(0,1fr);
+    align-items: end; justify-items: center; background: #0b162dba;
+  }
+  .orbit-switcher {
+    padding: 7px 10px 13px; border-radius: 18px 18px 7px 7px; border: 1px solid var(--hs-foil);
+    background: var(--hs-bed); width: min(100%,710px); max-height: 100%; display: flex; flex-direction: column;
+    color: var(--hs-ink);
+    header { display: flex; justify-content: space-between; align-items: center; padding-inline: 4px; font: 700 17px/1.4 var(--hs-ui); }
+    .orbit-grid { align-content: start; }
+  }
+  .orbit-progress {
+    position: absolute; z-index: 41; inset: auto 14% 12%; background: #13233cf5; border-block: 1px solid var(--hs-foil);
+    color: var(--hs-cream); padding: 9px; text-align: center; font: 650 14px/1.45 var(--hs-ui); pointer-events: none;
+  }
+  .shittim-pane {
+    --auto-delay: 18000ms;
+    .desk-top .dynamic-island { min-height: 37px; }
+    .hud-tool-pill .hud-tool-btn { min-width: 38px; min-height: 36px; }
+    .lock-bar .lock-swipe-rail { height: 39px; }
+    .lock-swipe-rail button { height: 38px; font-size: 13px; }
+    .app-tile-label { font-size: 13px; font-weight: 650; }
+    .phone-home-body { overscroll-behavior-y: contain; }
+    .phone-page-dots { min-height: 41px; gap: 4px; border-radius: 22px; padding-inline: 6px; }
+    .phone-page-dots .page-dot-active { display: none; }
+    .phone-page-dots .page-dot-lock {
+      width: auto; height: 40px; padding-inline: 7px; display: flex; align-items: center; gap: 4px;
+      color: var(--hs-ink); font: 700 13px/1.3 var(--hs-ui); white-space: nowrap;
+      .ic { width: 15px; height: 15px; }
+    }
+    .desk-top .desk-lock-icon-btn { width: 39px; height: 39px; }
+    .lock-dock-wrap .lock-bar, .desk-hero-card, .bento-square-widget { outline: 1px solid #ffe8b59e; }
+  }
+  @container skylink (max-height: 650px) and (orientation: portrait) {
+    .orbit-grid { align-content: start; }
+    .orbit-clock { inset-block-start: 8px; }
+    .orbit-clock strong { font-size: 32px; }
+  }
+  @container skylink (max-width: 364px) {
+    .phone-screen .app-page-header { gap: 5px; padding-inline: 7px; }
+    .phone-screen .app-page-title-copy > span { font-size: 15px; }
+    .phone-screen .app-page-header .back-button, .orbit-picker, .orbit-dismiss { padding-inline: 8px; }
+    .orbit-picker svg { display: none; }
+    .orbit-grid button { font-size: 12px; }
+  }
+  @container skylink (orientation: landscape) and (min-width: 540px) {
+    .phone-frame:not(.has-custom-wallpaper) .shittim-pane .live-bg-layer .live-video { object-position: 50% 20%; }
+    .phone-screen .status-content:not(.status-content-flush) { padding-block-start: 6px; }
+    .phone-frame .phone-screen .app-page-header { height: 47px; padding-block: 3px; }
+    .orbit-launcher {
+      grid-template-areas: 'scene apps' 'meters apps' 'mail apps';
+      grid-template-columns: 42% minmax(0,1fr); grid-template-rows: minmax(116px,1fr) auto auto; gap: 7px 13px; padding: 8px 12px;
+      .airmail { --airmail-height: 52px; }
+    }
+    .orbit-glimpse { margin: 0; border-radius: 6px 17px 6px 6px; }
+    .orbit-clock { top: 9px; }
+    .orbit-clock strong { font-size: 34px; }
+    .orbit-clock span { font-size: 12px; }
+    .orbit-glimpse :is(.orbit-location,.orbit-light) { bottom: 8px; }
+    .orbit-gauges button { min-height: 59px; }
+    .orbit-grid { align-content: safe center; gap: 6px; }
+    .orbit-switcher .orbit-grid { grid-template-columns: repeat(6,minmax(0,1fr)); }
+    .orbit-grid button > span { width: clamp(40px,15cqh,59px); }
+    .orbit-grid button { font-size: 12px; }
+  }
+  @container handset (orientation: landscape) and (min-width: 540px) {
+    .shittim-pane .layer-locked {
+      display: grid; grid-template-columns: minmax(0,37%) 1fr minmax(0,41%);
+      grid-template-areas: 'time water apps'; padding: 8px 12px; align-items: center;
+    }
+    .shittim-pane .hud-top { grid-area: time; max-height: none; gap: 10px; }
+    .shittim-pane .hud-row-primary { flex-direction: column; align-items: flex-start; gap: 9px; }
+    .shittim-pane .hud-primary-right { width: 100%; align-items: stretch; }
+    .shittim-pane .hud-id-line { align-self: flex-start; }
+    .shittim-pane .hud-id-line .hud-date { font-size: 13px; }
+    .shittim-pane .hud-id-line .hud-name { font-size: 14px; }
+    .shittim-pane .hud-clock { --clock-size: clamp(32px,11cqh,52px); margin-left: 6px; }
+    .shittim-pane .hud-row-secondary { grid-template-columns: 1fr; gap: 7px; }
+    .shittim-pane .hud-loc-card, .shittim-pane .hud-vitals-card { min-height: 50px; }
+    .shittim-pane .water-touch-stage { grid-area: water; height: 100%; }
+    .shittim-pane .lock-dock-wrap { grid-area: apps; width: 100%; }
+    .shittim-pane .lock-bar { --airmail-height: 54px; gap: 7px; padding: 9px; }
+    .shittim-pane .lock-quick-row { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px 4px; }
+    .shittim-pane .lock-quick-row .app-tile-box { width: clamp(40px,13cqh,55px); height: clamp(40px,13cqh,55px); }
+    .shittim-pane .lock-quick-row .app-tile-label { font-size: 12px; }
+    .shittim-pane .layer-desktop {
+      --home-pad-x: 11px; --icon-sz: clamp(38px,12cqh,55px); --tile-label-h: 22px;
+      display: grid; grid-template-rows: 48px minmax(0,1fr); grid-template-columns: minmax(0,1fr) minmax(152px,22%);
+    }
+    .shittim-pane .desk-top { grid-column: 1/-1; padding: 4px 12px; }
+    .shittim-pane .phone-home-body { padding: 4px 11px 12px; }
+    .shittim-pane .home-bento-grid {
+      display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: clamp(9px,5cqh,26px) 9px;
+      align-items: stretch; justify-items: stretch;
+    }
+    .shittim-pane .desk-hero-card { grid-column: 1/5; grid-row: 1; margin: 0; padding: 9px 12px; justify-content: space-between; }
+    .shittim-pane .bento-square-widget { grid-column: 5/8; grid-row: 1; padding: 9px 12px; align-self: stretch; height: auto; }
+    .shittim-pane .bsw-main { gap: 5px; }
+    .shittim-pane .bsw-sender { min-width: 0; }
+    .shittim-pane .bsw-msg { font-size: 14px; white-space: normal; overflow-wrap: anywhere; }
+    .shittim-pane .bsw-loc-foot { min-height: 36px; margin-top: 6px; font-size: 13px; }
+    .shittim-pane .phone-app-row { display: contents; }
+    .shittim-pane .app-tile.is-home { justify-self: center; }
+    .shittim-pane .phone-bottom-chrome { gap: 7px; padding-right: 11px; align-self: center; }
+    .shittim-pane .phone-float-dock { grid-template-columns: 1fr 1fr; padding: 8px; row-gap: 11px; }
+    .shittim-pane .phone-float-dock .app-tile-box { width: var(--icon-sz); height: var(--icon-sz); }
+    .shittim-pane .phone-home-bar { display: none; }
+  }
+  @container handset (orientation: landscape) and (min-width: 540px) and (max-width: 736px) {
+    .shittim-pane .home-bento-grid { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+    .shittim-pane .desk-hero-card { grid-column: 1/-1; grid-row: 1; }
+    .shittim-pane .bento-square-widget { grid-column: 1; grid-row: 2; width: 100%; }
+    .shittim-pane .bento-icon-quad { display: grid; grid-template-columns: 1fr 1fr; grid-column: 2; grid-row: 2; }
+    .shittim-pane .phone-app-row { grid-column: 1/-1; display: flex; gap: 7px; }
+    .shittim-pane .home-bento-grid { gap: 8px; }
+    .shittim-pane .phone-page-dots .page-dot-lock { padding-inline: 5px; }
+    .shittim-pane .layer-locked { grid-template-columns: 44% 1fr 45%; }
+    .shittim-pane .lock-swipe-rail button { font-size: 11px; }
+  }
+  @container handset (max-height: 290px) and (orientation: landscape) {
+    .shittim-pane .layer-locked { overflow: hidden auto; }
+    .shittim-pane .lock-quick-row { grid-template-columns: repeat(6,minmax(0,1fr)); }
+    .shittim-pane .hud-row-secondary { grid-template-columns: 1fr 1fr; }
+  }
+}

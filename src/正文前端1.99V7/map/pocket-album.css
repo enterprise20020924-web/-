@@ -1,0 +1,112 @@
+/* The print stays uncropped; only the contact sheet uses cropped thumbnails. */
+.pocket-atlas .campus-postcards {
+  grid-template-rows:auto minmax(0,1fr) auto auto; grid-template-columns:minmax(0,1fr);
+  gap:7px; color:#fff3d4; font:600 14px/1.4 var(--hh-face);
+  padding:max(6px,var(--bp-safe-top,0px)) max(9px,var(--bp-safe-right,0px)) max(8px,var(--bp-safe-bottom,0px)) max(9px,var(--bp-safe-left,0px));
+  background:
+    radial-gradient(circle at 82% 21%,transparent 0 96px,#f4dfb630 96.5px 97px,transparent 98px 117px,#f4dfb621 118px,transparent 119px),
+    linear-gradient(129deg,#588bb529 0 32%,transparent 32.2% 67%,#1421374f 67.1%),
+    radial-gradient(ellipse at 30% 10%,#345977,#192f50 54%,#0c1a32);
+}
+.pocket-atlas .campus-postcards::before {
+  content:''; position:absolute; inset:0; z-index:-1; pointer-events:none;
+  background:linear-gradient(#afd8f310 1px,transparent 1px),linear-gradient(90deg,#afd8f310 1px,transparent 1px);
+  background-size:32px 32px; mask-image:linear-gradient(155deg,transparent,#000 70%);
+}
+.pocket-atlas .album-heading {
+  grid-column:1/-1; min-width:0; gap:7px; padding:0 0 5px; border-bottom:1px solid #f1d09875;
+}
+.album-heading .chart-rose { width:34px; flex:none; }
+.pocket-atlas .album-heading .album-label {
+  max-width:none; padding:0; color:#fff4d4; background:none; transform:none; box-shadow:none; text-shadow:none;
+  font:600 clamp(16px,4.9cqw,22px)/1.15 var(--chart-face); letter-spacing:.04em;
+}
+.pocket-atlas .album-counter { font:600 14px/1 var(--chart-face); transform:none; color:#efcb93; white-space:nowrap; }
+.pocket-atlas .campus-postcards :is(.album-close,.album-choose,.album-switch) {
+  clip-path:none; height:40px; padding:0 12px; border:1px solid #e1c18c; border-radius:22px;
+  color:#fff1cc; background:linear-gradient(#334f6b,#112340); box-shadow:inset 0 0 0 2px #10203a;
+  font:600 15px/1.2 var(--chart-face); gap:5px; white-space:nowrap;
+}
+.pocket-atlas .campus-postcards .album-choose {
+  margin-left:auto; background:linear-gradient(120deg,#ecc686,#fff3ca); color:#152842; box-shadow:inset 0 0 0 2px #fff3d2;
+}
+.pocket-atlas .album-stage { padding:0; min-height:0; min-width:0; grid-area:2 / 1; }
+.pocket-atlas .album-stage:has(.album-switch)::before {
+  content:''; position:absolute; width:97%; height:min(calc(53cqw + 48px),98%);
+  transform:rotate(-3deg); background:#d9cfb8; box-shadow:0 4px 11px #05163166;
+}
+.pocket-atlas .campus-print {
+  height:min(calc(53cqw + 48px),100%); width:100%; padding:6px;
+  grid-template-rows:minmax(0,1fr) 36px; color:#182b46; background:#fffaf0;
+  transform:none; box-shadow:0 2px #c5b394,0 5px #254768,0 10px 25px #040e258c;
+  border-radius:2px;
+}
+.pocket-atlas .campus-print figcaption { padding:3px 5px 0; gap:3px; }
+.pocket-atlas .campus-print figcaption b { font:700 15px/1.2 var(--hh-face); transform:none; }
+.pocket-atlas .album-stamp { flex:none; width:21%; color:#9a5047; transform:translateY(-9%); }
+.pocket-atlas .album-folio { background:#10223b; }
+.pocket-atlas .album-status { font-size:13px; background:#132540ed; color:#f8dfad; white-space:nowrap; border:1px solid #d3bf934f; border-radius:5px; }
+.pocket-atlas .album-stage .album-switch {
+  width:40px; padding:0; top:50%; bottom:auto; transform:translateY(-50%); background:#0d1d36b3;
+}
+.pocket-atlas .album-switch svg { width:18px; height:18px; stroke-width:2; }
+.pocket-atlas .album-stage .album-switch.is-prev { left:0; }
+.pocket-atlas .album-stage .album-switch.is-next { right:0; }
+.chart-negatives {
+  grid-area:3 / 1; position:relative; min-width:0; min-height:0; overflow-x:auto; touch-action:pan-x;
+  display:flex; align-items:center; gap:6px; padding:8px; overscroll-behavior:contain; scrollbar-width:none;
+  border-block:1px solid #697d9482; background:#081527b8; scroll-snap-type:x proximity;
+}
+.chart-negatives::-webkit-scrollbar {display:none;}
+.pocket-atlas .chart-negatives button {
+  flex:none; width:clamp(64px,19cqw,98px); height:clamp(44px,7.5cqh,68px); padding:2px;
+  display:grid; position:relative; scroll-snap-align:center; border:1px solid #7089a1; border-radius:3px 8px;
+  overflow:hidden; color:#fef8e7; touch-action:inherit;
+  background:linear-gradient(150deg,transparent 0 59%,#5e839f 60% 62%,#1e3859 63%),
+    radial-gradient(circle at 41% 30%,#eac38d 4px,transparent 5px),linear-gradient(32deg,#32537a,#10233c);
+}
+.chart-negatives img { width:100%; height:100%; min-width:0; min-height:0; object-fit:cover; border-radius:2px 6px; opacity:.64; }
+.chart-negatives button b {
+  position:absolute; left:2px; bottom:2px; min-width:21px; padding:2px 4px; font:600 12px/1 var(--chart-face);
+  background:#10213dcc; border-top-right-radius:6px;
+}
+.pocket-atlas .chart-negatives button[aria-current=true] { border-color:#ffe3a7; background:#ffe3a7; color:#172744; }
+.chart-negatives [aria-current=true] img { opacity:1; }
+.chart-negatives [aria-current=true] b { background:#ffe3a7; }
+.pocket-atlas .album-caption {
+  grid-area:4 / 1 / 5 / -1; display:flex; flex-direction:row; gap:8px; min-height:44px;
+  align-items:center; padding:0 2px;
+}
+.pocket-atlas .album-caption p:empty { display:none; }
+.pocket-atlas .album-caption p:not(:empty) {
+  margin:0; min-width:0; padding:1px 8px; max-height:min(6.6em,15cqh); background:none; color:#e9f2ff;
+  border-left:2px solid #e6bb78; touch-action:pan-y; font:500 14px/1.55 var(--hh-face); scrollbar-width:thin;
+}
+.pocket-atlas .campus-postcards button:is(:active,:focus-visible) { filter:brightness(1.15); border-color:#fff4b9; }
+@container fmap (orientation:portrait) and (min-height:530px) {
+  .pocket-atlas .album-stage:has(.album-switch) { padding-bottom:47px; }
+  .pocket-atlas .album-stage .album-switch.is-prev { top:auto; bottom:0; left:calc(50% - 58px); transform:none; }
+  .pocket-atlas .album-stage .album-switch.is-next { top:auto; bottom:0; right:calc(50% - 58px); transform:none; }
+  .pocket-atlas .album-stage:has(.album-switch)::after {
+    content:''; width:7px; height:7px; position:absolute; bottom:16px; left:calc(50% - 4px);
+    background:#edc88e; border:1px solid #172842; box-shadow:0 0 0 1px #edc88e; transform:rotate(45deg);
+  }
+}
+@container fmap (orientation:landscape) {
+  .pocket-atlas .album-stage:has(.album-switch)::before { display:none; }
+  .pocket-atlas .campus-postcards { gap:5px 10px; }
+  .pocket-atlas .campus-postcards:has(.chart-negatives) { grid-template-columns:minmax(0,1fr) 94px; }
+  .pocket-atlas .campus-print { height:100%; width:min(100%,117cqh); grid-template-rows:minmax(0,1fr) 27px; padding:4px; }
+  .pocket-atlas .album-heading { padding-bottom:3px; }
+  .pocket-atlas .album-caption p:not(:empty) { font-size:13px; max-height:3.25em; }
+  .chart-negatives {
+    grid-area:2 / 2; flex-direction:column; padding:6px; overflow:hidden auto;
+    touch-action:pan-y; scroll-snap-type:y proximity; border-block:0; border-inline:1px solid #7187a169;
+  }
+  .pocket-atlas .chart-negatives button { width:80px; height:52px; }
+}
+@container fmap (max-width:356px) {
+  .album-heading .chart-rose { width:26px; }
+  .pocket-atlas .campus-postcards .album-close { padding-inline:8px; }
+  .pocket-atlas .album-heading { gap:5px; }
+}
