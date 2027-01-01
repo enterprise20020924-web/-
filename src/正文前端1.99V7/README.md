@@ -2,6 +2,14 @@
 
 V7 是正文前端 V1.99 的独立发布版，包含正文舞台、同层战斗、SKYLINK 手机和入学档案。
 
+## 酒馆助手导入
+
+启用 V7 前，先停用旧版正文脚本。将以下 GitHub Pages 入口粘贴到酒馆助手：
+
+```js
+import 'https://enterprise20020924-web.github.io/-/dist/正文前端1.99V7/index.js';
+```
+
 ## 构建与使用
 
 源码入口为 `src/正文前端1.99V7/index.ts`。在完整开发工作区根目录构建：
